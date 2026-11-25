@@ -1,0 +1,345 @@
+# Lịch ôn FSRS trong app iOS
+
+Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Baobao/Model/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/ReviewView.swift`, `Views/Shell.swift` và `Support/Reminders.swift`.
+
+App dùng **FSRS-6**, cùng thuật toán với web (thư viện `ts-fsrs` 5.4.2) và Anki. Công thức và tham số giống hệt web; chỗ khác duy nhất là **cách tính ngày** (mục 6).
+
+---
+
+## 1. Ý tưởng chính
+
+Mỗi từ đã học là một **thẻ** (`Card`). FSRS mô tả trí nhớ của bạn về thẻ đó bằng hai con số:
+
+| Con số | Ý nghĩa | Khoảng |
+|---|---|---|
+| **Stability (S)** | Số ngày cho tới khi khả năng nhớ còn 90%. S = 10 nghĩa là sau 10 ngày, bạn còn 90% khả năng nhớ. | 0,001 – 36500 |
+| **Difficulty (D)** | Độ khó của từ với bạn. Càng khó thì S càng tăng chậm sau mỗi lần nhớ. | 1 – 10 |
+
+Từ hai con số này, FSRS tính được **Retrievability (R)**: xác suất bạn còn nhớ từ đó sau *t* ngày.
+
+Mục tiêu: hẹn thẻ quay lại **đúng lúc R rơi xuống mức bạn chọn** (Desired retention, mặc định 90%). Quá sớm thì phí công ôn; quá muộn thì đã quên.
+
+Mỗi lần ôn, bạn chọn một trong 4 mức:
+
+| Nút | Nghĩa |
+|---|---|
+| **Again** | Không nhớ |
+| **Hard** | Nhớ nhưng rất vất vả |
+| **Good** | Nhớ bình thường |
+| **Easy** | Nhớ ngay, không cần nghĩ |
+
+Trên màn Review, bạn bấm nút hoặc vuốt: trái = Again, xuống = Hard, phải = Good, lên = Easy. Dòng chữ nhỏ dưới mỗi nút (ví dụ `10m`, `3d`, `2mo`) là thời gian thẻ sẽ quay lại nếu bạn chọn nút đó.
+
+---
+
+## 2. Bốn trạng thái của thẻ
+
+```
+           Again / Hard / Good (bước 1)              Good (bước cuối) / Easy
+  New ───────────────────────────────► Learning ─────────────────────────────► Review
+   │                                    ▲   │                                  │   ▲
+   │ Easy                               └───┘ Again / Hard                     │   │ Hard / Good / Easy
+   └───────────────────────────────────────────────────────────────────────────┘   │ (hẹn theo ngày)
+                                                                         Again │   │
+                                                                               ▼   │
+                                                                         Relearning┘
+                                                                          (Good / Easy)
+```
+
+| Trạng thái | Khi nào | Hẹn lại theo |
+|---|---|---|
+| **New** | Vừa đánh dấu "đã học" trong bài, chưa ôn lần nào. Đến hạn ngay. | — |
+| **Learning** | Đang qua các bước học ngắn lần đầu. | Phút |
+| **Review** | Đã thuộc, đang được giãn ra theo ngày. | Ngày (4 giờ sáng) |
+| **Relearning** | Thẻ Review bị quên (Again), đang học lại. | Phút |
+
+Một thẻ được coi là **"known" (đã nhớ lâu)** khi ở trạng thái Review và S ≥ 21 ngày, giống web.
+
+---
+
+## 3. Các bước học ngắn (tính bằng phút)
+
+Giống mặc định của ts-fsrs, web và Anki: **bước học 1 phút, 10 phút**; **bước học lại 10 phút**.
+
+### Thẻ New
+
+| Bấm | Kết quả |
+|---|---|
+| Again | Learning, bước 1, quay lại sau **1 phút** |
+| Hard | Learning, bước 1, quay lại sau **6 phút** (trung bình của 1 và 10) |
+| Good | Learning, bước 2, quay lại sau **10 phút** |
+| Easy | Bỏ qua các bước, sang **Review**, hẹn theo ngày |
+
+### Thẻ Learning
+
+| Bấm | Kết quả |
+|---|---|
+| Again | Về bước 1, sau **1 phút** |
+| Hard | Giữ nguyên bước, sau **6 phút** |
+| Good ở bước 1 | Lên bước 2, sau **10 phút** |
+| Good ở bước 2 / Easy | **Tốt nghiệp** sang Review, hẹn theo ngày |
+
+### Thẻ Relearning (chỉ có một bước 10 phút)
+
+| Bấm | Kết quả |
+|---|---|
+| Again | Ở lại, sau **10 phút** |
+| Hard | Ở lại, sau **15 phút** (1,5 × 10) |
+| Good / Easy | Đã qua bước cuối, về **Review**, hẹn theo ngày |
+
+Vì vậy bấm Good ở bước cuối là thẻ được hẹn sang ngày. Các lần ôn trong cùng ngày giúp trí nhớ rất ít, nên app chỉ cần vài bước ngắn để chắc bạn đã nhớ lại, rồi để FSRS giãn ra theo ngày.
+
+### Thẻ Review bị quên
+
+Bấm **Again** trên thẻ Review: số lần quên (`lapses`) tăng 1, thẻ sang **Relearning** và quay lại sau **10 phút**.
+
+---
+
+## 4. Công thức FSRS-6
+
+### 4.1. Tham số
+
+21 trọng số mặc định của FSRS-6 (giống `generatorParameters().w` của ts-fsrs):
+
+```
+w = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
+     1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542]
+```
+
+App chưa tự huấn luyện trọng số theo lịch sử ôn của riêng bạn. Đó là việc nên làm khi đã có đủ nhiều lượt ôn.
+
+Kí hiệu: G là mức bấm (Again = 1, Hard = 2, Good = 3, Easy = 4), t là số ngày đã trôi qua kể từ lần ôn trước.
+
+### 4.2. Đường quên (retrievability)
+
+```
+DECAY  = −w[20] = −0.1542
+FACTOR = 0.9^(1/DECAY) − 1
+R(t, S) = (1 + FACTOR · t / S)^DECAY
+```
+
+FACTOR được chọn để **R(S, S) = 90%**. Ví dụ với S = 10 ngày:
+
+| t (ngày) | 1 | 2 | 5 | 10 | 20 |
+|---|---|---|---|---|---|
+| R | 98,6% | 97,3% | 94,0% | 90,0% | 84,6% |
+
+### 4.3. Lần chấm đầu tiên (thẻ New)
+
+```
+S₀(G) = max(w[G−1], 0.1)
+D₀(G) = clamp(w[4] − e^(w[5]·(G−1)) + 1, 1, 10)
+```
+
+| Bấm | S₀ (ngày) | D₀ |
+|---|---|---|
+| Again | 0,212 | 6,41 |
+| Hard | 1,293 | 5,11 |
+| Good | 2,307 | 2,12 |
+| Easy | 8,296 | 1,00 (công thức ra −4,77, bị chặn về 1) |
+
+### 4.4. Difficulty sau mỗi lần chấm
+
+```
+ΔD      = −w[6] · (G − 3)                  (Again/Hard làm D tăng, Easy làm D giảm, Good giữ nguyên)
+D'      = D + ΔD · (10 − D) / 9            (càng gần 10 càng khó tăng thêm)
+D_mới   = clamp(w[7] · D₀(Easy) + (1 − w[7]) · D', 1, 10)
+```
+
+Dòng cuối kéo D rất nhẹ về mức của Easy (w[7] = 0,001), để D không bị kẹt mãi ở 10.
+
+### 4.5. Stability sau mỗi lần chấm
+
+Có ba trường hợp. Trường hợp nào được dùng phụ thuộc vào **t** và **G**:
+
+**a) Ôn trong cùng ngày (t = 0)**, áp dụng cho mọi trạng thái:
+
+```
+SInc = e^(w[17] · (G − 3 + w[18])) · S^(−w[19])
+nếu G ≥ Hard: SInc = max(SInc, 1)        (Hard/Good/Easy trong ngày không bao giờ làm giảm S)
+S_mới = S · SInc
+```
+
+**b) Nhớ được (Hard/Good/Easy) sau ít nhất 1 ngày:**
+
+```
+S_mới = S · (1 + e^w[8] · (11 − D) · S^(−w[9]) · (e^(w[10]·(1 − R)) − 1) · hệ_số)
+hệ_số = w[15] = 0,60 nếu Hard;  w[16] = 1,87 nếu Easy;  1 nếu Good
+```
+
+Theo công thức này, S tăng nhiều hơn khi:
+- **D thấp** (từ dễ);
+- **S hiện tại nhỏ** (lúc mới học, mỗi lần nhớ được tăng mạnh hơn);
+- **R thấp**, tức đã để lâu gần quên mà vẫn nhớ ra. Đây là lý do ôn lại quá sớm gần như vô ích.
+
+**c) Quên (Again) sau ít nhất 1 ngày:**
+
+```
+S_sau_quên = w[11] · D^(−w[12]) · ((S + 1)^w[13] − 1) · e^(w[14]·(1 − R))
+S_mới      = min(max(S / e^(w[17]·w[18]), 0.001), S_sau_quên)
+```
+
+Tất cả giá trị S đều bị chặn trong khoảng 0,001 – 36500.
+
+### 4.6. Từ Stability ra khoảng hẹn (số ngày)
+
+```
+khoảng = round( S / FACTOR · (retention^(1/DECAY) − 1) )
+khoảng = clamp(khoảng, 1, Maximum interval)
+```
+
+Với retention 90%, khoảng hẹn **bằng đúng S** (làm tròn). Retention khác thì nhân thêm một hệ số:
+
+| Desired retention | 80% | 85% | **90%** | 95% | 97% | 99% |
+|---|---|---|---|---|---|---|
+| Khoảng hẹn so với mức 90% | ×3,32 | ×1,91 | **×1** | ×0,40 | ×0,22 | ×0,07 |
+
+Ví dụ: thẻ có S = 30 ngày, ở 95% sẽ hẹn sau khoảng 12 ngày; ở 80% sẽ hẹn sau khoảng 100 ngày.
+
+### 4.7. Thứ tự Hard ≤ Good < Easy
+
+Khi thẻ Review được ôn, app tính khoảng hẹn cho cả ba nút rồi ép:
+
+```
+hard = min(hard, good)
+good = max(good, hard + 1)
+easy = max(easy, good + 1)
+```
+
+Nhờ vậy, ba nút luôn cách nhau ít nhất 1 ngày (ví dụ `1d / 2d / 3d`), kể cả khi S còn nhỏ và cả ba cùng làm tròn về 1.
+
+---
+
+## 5. Fuzz: dàn thẻ ra các ngày khác nhau
+
+Nếu không có fuzz, 20 từ học cùng một buổi sẽ luôn quay lại cùng một ngày. Fuzz cộng hoặc trừ ngẫu nhiên vài ngày, giống ts-fsrs:
+
+```
+delta = 1 + 0,15 · (phần của khoảng hẹn nằm trong 2,5–7 ngày)
+          + 0,10 · (phần nằm trong 7–20 ngày)
+          + 0,05 · (phần trên 20 ngày)
+min = max(2, round(khoảng − delta)),  max = min(round(khoảng + delta), Maximum interval)
+nếu khoảng > t: min ≥ t + 1          (không hẹn sớm hơn lần trước)
+khoảng_thật = số nguyên ngẫu nhiên trong [min, max]
+```
+
+- Khoảng hẹn **dưới 2,5 ngày không bị fuzz**: lệch ±1 ngày đã là ±50%, quá nhiều.
+- Ví dụ: 3 ngày → 2–4; 7 ngày → 5–9; 30 ngày → 27–33; 100 ngày → 93–107.
+- Số ngẫu nhiên được **gieo từ mã từ và thời điểm ôn trước**. Nhờ vậy, chữ nhỏ dưới nút luôn khớp với kết quả khi bấm. Web dùng bộ sinh ngẫu nhiên khác, nên cùng một thẻ có thể lệch 1–2 ngày giữa hai app.
+
+---
+
+## 6. Ngày học bắt đầu lúc 4 giờ sáng (khác web)
+
+Giống Anki, một **ngày học** chạy từ **4:00 sáng hôm nay đến 3:59 sáng hôm sau**, theo giờ của máy. Học lúc 2 giờ sáng vẫn tính là tối hôm trước.
+
+Mốc 4 giờ sáng dùng cho hai việc:
+
+1. **Giờ đến hạn của thẻ Review.** Khoảng hẹn N ngày nghĩa là thẻ đến hạn lúc **4:00 sáng** của ngày học thứ N kể từ hôm nay, bất kể bạn chấm lúc mấy giờ.
+   - Chấm Good lúc 9:00, hẹn 1d → đến hạn 4:00 sáng mai. Sáng mai học lúc nào cũng gặp.
+   - Mọi thẻ của một ngày đều đến hạn cùng lúc 4:00 sáng, nên bạn biết ngay khối lượng của cả ngày và ôn một lượt là xong.
+2. **Số ngày đã trôi qua (t)** trong công thức là số ngày học, không phải số giờ chia 24. Thẻ hẹn 1d mà ôn lúc 4:30 sáng vẫn được tính t = 1.
+
+Các bước tính bằng phút (1m, 6m, 10m, 15m) **không** theo mốc này.
+
+**Khác với web:** web (ts-fsrs) hẹn đúng giờ chấm (chấm 9:00 thì 9:00 hôm sau mới đến hạn) và đếm ngày theo giờ UTC (ở Việt Nam, ngày mới bắt đầu lúc 7:00 sáng). Công thức S và D vẫn giống nhau; chỉ giờ đến hạn trên iOS có thể sớm hơn web vài tiếng.
+
+---
+
+## 7. Màn Review chọn thẻ nào
+
+### Thẻ nào được coi là đến hạn (`Progress.isDue`)
+
+- Thẻ có giờ đến hạn ≤ bây giờ.
+- **Learn ahead:** thẻ Learning hoặc Relearning có hạn trong vòng *Learn ahead* phút tới (mặc định 20) cũng được tính là đến hạn. Vì vậy, thẻ vừa bấm Again hoặc Hard thường hiện lại gần như ngay. Web chỉ cho học trước khi không còn thẻ nào khác; iOS cố ý giữ cách hiện tại.
+- Chỉ tính thẻ của khoá đang chọn (HSK 2.0 hoặc 3.0). Tiến độ hai khoá tách riêng.
+
+### Thứ tự hiện thẻ
+
+Giống web: **thẻ Review đến hạn trước** (quá hạn lâu nhất trước), **rồi tới thẻ đang học** (theo giờ đến hạn).
+
+### Trong một ngày
+
+- **Thẻ Review chỉ ra một đợt mỗi ngày.** Đã chấm Hard/Good/Easy thì sớm nhất 4:00 sáng mai mới quay lại.
+- Trong ngày vẫn có thêm: thẻ vừa bấm Again hoặc Hard (sau 10–15 phút), các bước 1m/10m của từ mới, và từ mới bạn vừa đánh dấu đã học.
+- Muốn ôn thêm thẻ chưa đến hạn thì dùng **Custom study**: lật thẻ tuỳ thích, lịch ôn không thay đổi.
+
+### Chip "N today"
+
+Đếm số lượt ôn trong ngày học hiện tại (từ 4:00 sáng), chỉ tính khoá đang chọn. Thời gian học, mục tiêu mỗi ngày và chuỗi ngày học (streak) vẫn tính theo ngày lịch bắt đầu từ nửa đêm, để khớp với backup của web.
+
+### Số trên tab Review
+
+Số đỏ trên tab Review là số thẻ đang đến hạn. Bộ đếm thời gian học của app (cứ 15 giây một lần khi app mở) kiểm tra lại con số này, nên thẻ đến hạn theo thời gian cũng làm số tăng.
+
+---
+
+## 8. Cài đặt (Settings › Spaced repetition)
+
+| Cài đặt | Lựa chọn | Mặc định | Tác dụng |
+|---|---|---|---|
+| **Desired retention** | 80, 85, 90, 95, 97, 99% | 90% | Mức nhớ mục tiêu khi thẻ quay lại. Cao hơn thì khoảng hẹn ngắn hơn và nhiều lượt ôn hơn (bảng ở mục 4.6). App chặn trong khoảng 70–99%. |
+| **Maximum interval** | 1, 3, 5, 8, 10 năm | 10 năm | Khoảng hẹn dài nhất. App chặn trong khoảng 1–36500 ngày. |
+| **Learn ahead** | Tắt, 10, 20, 30, 60 phút | 20 phút | Cho thẻ đang học hiện sớm (mục 7). |
+| **Restore Defaults** | — | — | Trả ba cài đặt trên về mặc định. |
+
+- Thay đổi chỉ áp dụng **cho các lần chấm sau**. Thẻ đã có giờ hẹn giữ nguyên, giống web và Anki.
+- Mặc định và khoảng giới hạn giống web. Web không có mức 97%, nhưng giá trị này vẫn hợp lệ khi khôi phục backup.
+- Web có "New cards/day"; iOS không có, vì từ mới chỉ vào lịch ôn khi bạn tự đánh dấu đã học.
+
+---
+
+## 9. Thông báo nhắc ôn
+
+Settings › **Review reminders** (mặc định bật). Đây là thông báo cục bộ trên máy, không cần server.
+
+- **Mỗi lần thoát app**, app xoá lịch nhắc cũ và đặt tối đa **8** thông báo mới:
+  - Giờ đến hạn của mỗi thẻ được **làm tròn lên giờ chẵn**.
+  - Giờ rơi vào **22:00 – 8:00** dời sang **8:00 sáng**. Vì thẻ Review đến hạn lúc 4:00, nhắc cho chúng thường đến lúc 8:00.
+  - Mỗi thông báo ghi tổng số thẻ đã đến hạn tính tới lúc đó, ví dụ "12 words are due", và đặt con số đó lên icon app.
+- **Thẻ đã quá hạn khi bạn thoát app** được cộng vào số đếm, nhưng không tự tạo một thông báo riêng.
+- **Mở app** thì số trên icon về 0.
+- Nếu bạn tắt thông báo của Baobao trong Cài đặt iOS, Settings của app sẽ báo và có nút mở thẳng trang cài đặt đó.
+
+---
+
+## 10. Backup với web
+
+Backup (Settings › Export / Restore) dùng định dạng của web (`learn-chinese`, version 5), nên tiến độ chuyển qua lại được giữa hai app.
+
+- Mỗi thẻ mang theo S, D, trạng thái, bước học, giờ đến hạn, lần ôn cuối và số lần quên. Ba cài đặt retention, maximum interval và learn ahead cũng đi kèm.
+- iOS chỉ lưu ngày và mức chấm của từng lượt ôn. Khi export, mỗi lượt ôn được gắn trạng thái hiện tại của thẻ đó. Đây là giới hạn đã biết; nên lưu đủ từng lượt ôn nếu sau này muốn huấn luyện trọng số riêng.
+
+---
+
+## 11. Ví dụ thật
+
+Các con số dưới đây là kết quả chạy thật (không fuzz, retention 90%); mỗi lần ôn đều đúng lúc thẻ đến hạn.
+
+**Từ dễ, lần nào cũng Good:**
+
+| Lần | Bấm | Sau khi chấm | Hẹn lại |
+|---|---|---|---|
+| 1 | Good | Learning, S 2,31, D 2,12 | 10 phút |
+| 2 | Good | Review, S 2,31 | 2 ngày |
+| 3 | Good | S 10,97 | 11 ngày |
+| 4 | Good | S 46,3 | 46 ngày |
+| 5 | Good | S 163 | ~5 tháng |
+| 6 | Good | S 498 | ~16 tháng |
+
+**Biết rồi, bấm Easy ngay lần đầu:** S 8,30, D 1,00 → 8 ngày; Good tiếp → S 38,9 → 39 ngày.
+
+**Quên giữa chừng:** sau ba lần Good (S 10,97), bấm Again → S 1,54, D tăng từ 2,10 lên 7,39, học lại sau 10 phút. Từ đó các khoảng hẹn ngắn hơn hẳn, vì D cao làm S tăng chậm.
+
+---
+
+## 12. Kiểm tra
+
+- **Tự kiểm tra lúc mở app (bản DEBUG)**: `FSRS.selfCheck()` gồm các bài sau.
+  - Các bước 1m/6m/10m.
+  - Easy bỏ qua bước học.
+  - Hard < Good < Easy, cách nhau ít nhất 1 ngày.
+  - Again làm S giảm.
+  - Fuzz trong khoảng 27–33 ngày cho thẻ 30 ngày.
+  - Mốc 4 giờ sáng theo giờ Việt Nam.
+- **Đối chiếu với ts-fsrs**: 5 chuỗi chấm điểm khác nhau cho ra S và D **giống hệt** ts-fsrs 5.4.2 (khi tắt fuzz). Giờ đến hạn khác web là do mốc 4 giờ sáng, như đã nói ở mục 6.

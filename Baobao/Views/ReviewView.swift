@@ -1,0 +1,429 @@
+import SwiftUI
+import SwiftData
+
+/// Words picked for custom study: flipped through in order, outside the FSRS schedule.
+struct CustomDeck: Equatable {
+    var title: String
+    var ids: [String]
+    var index = 0
+}
+
+struct ReviewView: View {
+    @Binding var path: NavigationPath
+    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
+    @Query(sort: \Card.due) private var cards: [Card]
+    @Environment(\.modelContext) private var context
+    @Environment(\.selectTab) private var selectTab
+    @State private var now = Date.now
+    @State private var flipped = false
+    @State private var graded = 0
+    @State private var custom: CustomDeck?
+    @State private var picking = false
+    /// The card's drag while answering by swipe, and where it flies when let go.
+    @State private var drag = CGSize.zero
+    /// A card is on its way off; extra answers wait until it's gone.
+    @State private var flying = false
+    /// The card just thrown off. It stays hidden until the next takes its place: the review list updates a beat
+    /// after the answer, and without this the old card would snap back to centre, back face up, for a moment.
+    @State private var gone: String?
+    /// Baobao's reaction to the last answer, held a moment in the space under the buttons.
+    @State private var reaction: Rating?
+
+    var body: some View {
+        let prefix = (HSKVersion(rawValue: versionRaw) ?? .v3).prefix
+        let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
+        let due = Progress.queue(mine, prefix: prefix, now: now)
+        NavigationStack(path: $path) {
+            VStack(alignment: .leading, spacing: 14) {
+                PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
+                HStack(spacing: 8) {
+                    if let custom {
+                        Self.chip("\(min(custom.index + 1, custom.ids.count)) of \(custom.ids.count)", "rectangle.stack")
+                        Spacer()
+                        Button { withAnimation(.smooth) { self.custom = nil; flipped = false } } label: {
+                            Label("End", systemImage: "xmark").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 32)
+                        }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
+                    } else {
+                        Self.chip("\(due.count) due", "rectangle.on.rectangle")
+                        ReviewedToday(prefix: prefix)
+                        Spacer()
+                        if !mine.isEmpty {
+                            Button { picking = true } label: {
+                                Label("Custom study", systemImage: "rectangle.stack").font(.footnote.weight(.semibold)).padding(.horizontal, 4).frame(minHeight: 24)
+                            }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
+                        }
+                    }
+                }
+                if let deck = custom {
+                    if deck.index < deck.ids.count, let entry = Catalog.wordIndex[deck.ids[deck.index]] {
+                        card(entry.word, id: "custom-\(deck.index)", rated: false) { _ in }
+                        if flipped {
+                            Button { nextCustom() } label: { Text("Next") }
+                                .buttonStyle(.inkPillFull)
+                        }
+                    } else {
+                        empty(mood: .happy, art: "baobao-cheer", title: "Deck done", text: "You went through \(deck.ids.count) words. Your review schedule is unchanged.") {
+                            HStack(spacing: 10) {
+                                Button { withAnimation(.smooth) { custom?.ids.shuffle(); custom?.index = 0 } } label: { Label("Again", systemImage: "shuffle") }.buttonStyle(.inkPill)
+                                Button("End") { withAnimation(.smooth) { custom = nil } }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.label)
+                            }
+                        }
+                    }
+                } else if let card = due.first, let entry = Catalog.wordIndex[card.wordId] {
+                    self.card(entry.word, id: card.wordId) { r in grade(card, r, last: due.count == 1) }
+                        // Under the buttons so he never covers a card: the answer being swiped toward, then the one given.
+                        // An overlay, so he takes no room from the card; it hangs below the card by the buttons' height.
+                        // shortcut: assumes the 62pt button row; at the largest text sizes he may touch it.
+                        .overlay(alignment: .bottom) {
+                            ZStack {
+                                if let shown = (flipped ? Self.rating(drag) : nil) ?? reaction {
+                                    RatingReaction(rating: shown).frame(width: 130, height: 130)
+                                        .id(shown)
+                                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                                }
+                            }
+                            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: (flipped ? Self.rating(drag) : nil) ?? reaction)
+                            .frame(height: 130)
+                            .offset(y: 130 + 14 + 62 + 24)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    answerBar(card, last: due.count == 1)
+                } else if mine.isEmpty {
+                    empty(mood: .idle, art: "baobao-empty", title: "No words yet", text: "Learn words in a lesson and they come here for review at the right time.") {
+                        Button { selectTab(.lessons) } label: { Label("Open Lessons", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
+                    }
+                } else {
+                    empty(mood: .happy, art: "baobao-sleep", title: "All caught up", text: mine.first.map { "Next card \($0.due.formatted(.relative(presentation: .named)))." } ?? "") {
+                        Button { picking = true } label: { Label("Custom study", systemImage: "rectangle.stack") }.buttonStyle(.inkPill)
+                    }
+                }
+            }
+            .foregroundStyle(Ink.label)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 96)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Ink.paper)
+            .rootChrome()
+            .appDestinations()
+            .sensoryFeedback(.impact(weight: .light), trigger: graded)
+            #if DEBUG
+            // Screenshot hook: `-reaction 3` holds Baobao's Good reaction on screen.
+            .onAppear { if let r = Rating(rawValue: UserDefaults.standard.integer(forKey: "reaction")) { reaction = r } }
+            #endif
+            .sheet(isPresented: $picking) {
+                CustomStudySheet(cards: mine) { deck in
+                    picking = false
+                    withAnimation(.smooth) { custom = deck; flipped = false }
+                }
+            }
+            // Learning steps come due within minutes; look again every half minute.
+            .task { while !Task.isCancelled { now = .now; try? await Task.sleep(for: .seconds(30)) } }
+        }
+    }
+
+    /// The card, a little wider than tall. Once turned over it answers by swipe:
+    /// left Again, down Hard, right Good, up Easy, flying off that way.
+    private func card(_ word: Word, id: String, rated: Bool = true, answer: @escaping (Rating) -> Void) -> some View {
+        let r = Self.rating(drag)
+        let reach = min(1, hypot(drag.width, drag.height) / Self.threshold)
+        return Flashcard(word: word, flipped: $flipped)
+            .aspectRatio(1.12, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
+            .overlay {
+                if let r, flipped {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Ink.card.opacity(0.88))
+                        VStack(spacing: 10) {
+                            Text(r.label).font(.headline).foregroundStyle(.white)
+                                .padding(.horizontal, 18).frame(minHeight: 38)
+                                .background(color(r), in: .capsule)
+                        }
+                        .scaleEffect(0.7 + 0.3 * reach)
+                    }
+                    .opacity(reach)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: r)
+                    .allowsHitTesting(false)
+                }
+            }
+            // The edge takes the colour of the answer it's heading for, firming up as the drag nears the threshold.
+            .overlay {
+                if let r, flipped {
+                    RoundedRectangle(cornerRadius: 36, style: .continuous)
+                        .strokeBorder(color(r), lineWidth: 2)
+                        .opacity(reach)
+                        .animation(.easeOut(duration: 0.15), value: r)
+                        .allowsHitTesting(false)
+                }
+            }
+            // Each answer sits on the edge it's swiped toward; the one being dragged to lights up, the rest fade.
+            .overlay {
+                if flipped && rated {
+                    ZStack { ForEach(Rating.allCases) { e in edgeLabel(e, toward: r, reach: reach) } }
+                        .padding(12)
+                        .transition(.opacity.animation(.easeOut(duration: 0.25).delay(0.2)))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .offset(drag)
+            .rotationEffect(.degrees(Double(drag.width) / 22), anchor: .bottom)
+            .gesture(DragGesture(minimumDistance: 12)
+                .onChanged { drag = $0.translation }
+                .onEnded { v in
+                    let end = CGSize(width: v.translation.width + (v.predictedEndTranslation.width - v.translation.width) * 0.4,
+                                     height: v.translation.height + (v.predictedEndTranslation.height - v.translation.height) * 0.4)
+                    if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
+                    else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { drag = .zero } }
+                },
+                including: flipped && rated ? .all : .subviews)
+            .sensoryFeedback(.selection, trigger: reach >= 1 ? r : nil)
+            .opacity(gone == id ? 0 : 1)
+            .id(id)
+            .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity).combined(with: .offset(y: 12)), removal: .identity))
+            .padding(.top, 4)
+    }
+
+    private func edgeLabel(_ e: Rating, toward r: Rating?, reach: CGFloat) -> some View {
+        let edge: Alignment = switch e { case .again: .leading; case .good: .trailing; case .easy: .top; case .hard: .bottom }
+        let rest = 0.45
+        return Text(e.label)
+        .font(.caption.weight(.bold))
+        .foregroundStyle(color(e))
+        .opacity(r == nil ? rest : r == e ? rest + (1 - rest) * reach : rest * (1 - reach))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
+    }
+
+    private static let threshold: CGFloat = 100
+    private static func rating(_ d: CGSize) -> Rating? {
+        guard hypot(d.width, d.height) > 24 else { return nil }
+        return abs(d.width) > abs(d.height) ? (d.width < 0 ? .again : .good) : (d.height < 0 ? .easy : .hard)
+    }
+
+    /// Throws the card off screen toward its rating's side, then runs `then` (the answer), and the next card comes in.
+    private func fly(_ r: Rating, id: String, then: @escaping () -> Void) {
+        guard !flying else { return }
+        flying = true
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { reaction = r }
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            withAnimation(.easeOut(duration: 0.25)) { if reaction == r { reaction = nil } }
+        }
+        let far: CGFloat = 700
+        let to: CGSize = switch r { case .again: CGSize(width: -far, height: drag.height); case .good: CGSize(width: far, height: drag.height)
+                                    case .easy: CGSize(width: drag.width, height: -far); case .hard: CGSize(width: drag.width, height: far) }
+        withAnimation(.easeIn(duration: 0.24)) { drag = to } completion: {
+            gone = id
+            then()
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { drag = .zero }
+            flying = false
+            // The same word can come straight back (Again, learn ahead); let it show again once it's turned to the front.
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                withAnimation(.easeOut(duration: 0.2)) { if gone == id { gone = nil } }
+            }
+        }
+    }
+
+    private func nextCustom() {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { custom?.index += 1; flipped = false; graded += 1 }
+    }
+
+    fileprivate static func chip(_ text: String, _ icon: String) -> some View {
+        Label(text, systemImage: icon).font(.footnote.weight(.semibold)).monospacedDigit()
+            .padding(.horizontal, 12).frame(minHeight: 32).glassCard(radius: 16)
+    }
+
+    private func empty<A: View>(mood: Mood, art: String? = nil, title: String, text: String, @ViewBuilder action: () -> A) -> some View {
+        // Same size as the flashcard it stands in for; grows only if large text needs the room.
+        ZStack {
+            Color.clear.aspectRatio(1.12, contentMode: .fit)
+            VStack(spacing: 10) {
+                if let art { Image(art).resizable().scaledToFit().frame(width: 120).accessibilityHidden(true) }
+                else { BaobaoMark(mood: mood, live: true).frame(width: 100, height: 100) }
+                Text(title).font(.display(24, .heavy))
+                Text(text).font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                action().padding(.top, 4)
+            }
+            .padding(24)
+        }
+        .frame(maxWidth: .infinity)
+        .glassCard(radius: 36)
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder private func answerBar(_ card: Card, last: Bool) -> some View {
+        if flipped {
+            HStack(spacing: 8) {
+                ForEach(Rating.allCases) { r in
+                    Button { fly(r, id: card.wordId) { grade(card, r, last: last) } } label: {
+                        VStack(spacing: 2) {
+                            Text(r.label).font(.headline).foregroundStyle(color(r))
+                            Text(wait(card, r)).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 62)
+                    }
+                    .buttonStyle(SoftStyle(radius: 22))
+                }
+            }
+        }
+    }
+
+    private func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
+
+    /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
+    private func grade(_ card: Card, _ r: Rating, last: Bool) {
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            Progress.grade(card, r, in: context)
+            flipped = false
+            now = .now
+            graded += 1
+        }
+        // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
+        if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
+        LiveStudy.review(answered: true)
+    }
+
+    /// When the card would come back after this answer: "1m", "10m", "3d", "2mo".
+    private func wait(_ card: Card, _ r: Rating) -> String {
+        let next = FSRS.next(card.memory, r, now: now, id: card.wordId)
+        // Day intervals are due at the start of a study day, so count days, not hours.
+        if next.state == .review {
+            let d = FSRS.dayCount(from: now, to: next.due)
+            switch d {
+            case ..<30: return "\(d)d"
+            case ..<365: return "\(Int((Double(d) / 30).rounded()))mo"
+            default: return "\(Int((Double(d) / 365).rounded()))y"
+            }
+        }
+        let s = next.due.timeIntervalSince(now)
+        return s < 3600 ? "\(max(1, Int(s / 60)))m" : "\(Int(s / 3600))h"
+    }
+}
+
+/// Today's answers in this course. Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review
+/// screen every frame doesn't run through the whole review history.
+private struct ReviewedToday: View {
+    let prefix: String
+    @Query private var logs: [ReviewLog]
+    init(prefix: String) {
+        self.prefix = prefix
+        // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
+        let start = FSRS.studyDay(.now)
+        _logs = Query(filter: #Predicate<ReviewLog> { $0.date >= start })
+    }
+    var body: some View { ReviewView.chip("\(logs.filter { $0.wordId.hasPrefix(prefix) }.count) today", "checkmark") }
+}
+
+/// The card turns over like a real one; each face shows only while it faces the viewer.
+private struct Flashcard: View {
+    let word: Word
+    @Binding var flipped: Bool
+
+    var body: some View {
+        ZStack {
+            face {
+                Text(word.hanzi).font(.han(96)).minimumScaleFactor(0.4).lineLimit(1)
+                Text("Tap to turn over").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+            }
+            .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
+            face {
+                Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
+                Text(word.pinyin).font(.title2.weight(.semibold))
+                Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
+                HStack(spacing: 14) {
+                    if let e = word.emoji { Text(e).font(.largeTitle) }
+                    SpeakButton(text: word.hanzi, size: 48)
+                }
+                .padding(.top, 6)
+            }
+            .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: true))
+            .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+        }
+        .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        .animation(.spring(response: 0.55, dampingFraction: 0.82), value: flipped)
+        .onTapGesture { flipped.toggle() }
+        .sensoryFeedback(.impact(weight: .light), trigger: flipped)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(flipped ? "" : "Double tap to show the answer")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func face<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: 10, content: content)
+            .foregroundStyle(Ink.label)
+            .padding(22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .glassCard(radius: 36)
+    }
+}
+
+/// Swaps the faces exactly when the card is edge-on (90°), following the animated angle frame by frame.
+private struct FaceVisibility: ViewModifier, Animatable {
+    var angle: Double
+    let back: Bool
+    var animatableData: Double { get { angle } set { angle = newValue } }
+    func body(content: Content) -> some View { content.opacity((angle >= 90) == back ? 1 : 0) }
+}
+
+/// Custom study (as Anki's): every learned word, or one lesson's, picked by HSK level.
+private struct CustomStudySheet: View {
+    let cards: [Card]
+    let start: (CustomDeck) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
+    @State private var level: Int?
+
+    var body: some View {
+        let ids = Set(cards.map(\.wordId))
+        let books = Catalog.books(HSKVersion(rawValue: versionRaw) ?? .v3)
+        let shown = books.first { $0.level == (level ?? books.first { b in b.lessons.contains { l in l.words.contains { ids.contains($0.id) } } }?.level) } ?? books.first
+        NavigationStack {
+            List {
+                Section {
+                    Button { start(CustomDeck(title: "All learned", ids: ids.sorted().shuffled())) } label: {
+                        LabeledContent { Text("\(ids.count) words") } label: { Label("All learned words", systemImage: "rectangle.stack") }
+                    }
+                } footer: { Text("Flip through words you have learned. It does not change your review schedule.") }
+
+                if let shown {
+                    Section {
+                        Picker("HSK level", selection: Binding(get: { shown.level }, set: { level = $0 })) {
+                            ForEach(books) { Text("\($0.level)").tag($0.level) }
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                        let lessons = shown.lessons.filter { $0.words.contains { ids.contains($0.id) } }
+                        if lessons.isEmpty {
+                            Text("No HSK \(shown.level) words learned yet.").foregroundStyle(Ink.secondary)
+                        }
+                        ForEach(lessons) { lesson in
+                            let mine = lesson.words.filter { ids.contains($0.id) }
+                            Button { start(CustomDeck(title: lesson.title, ids: mine.map(\.id).shuffled())) } label: {
+                                HStack(spacing: 12) {
+                                    Text("\(lesson.number)").font(.footnote.weight(.bold)).monospacedDigit()
+                                        .frame(width: 30, height: 30).background(Palette.level(shown.level), in: .circle).foregroundStyle(Color(hex: 0x15120f))
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(lesson.title).font(.han(17)).lineLimit(1)
+                                        Text("\(mine.count)/\(lesson.words.count) words learned").font(.footnote).foregroundStyle(Ink.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    } header: { Text("By lesson") }
+                }
+            }
+            .tint(Ink.label)
+            .foregroundStyle(Ink.label)
+            .navigationTitle("Custom study")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

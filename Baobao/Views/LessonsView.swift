@@ -1,0 +1,676 @@
+import SwiftUI
+import SwiftData
+
+struct LessonsView: View {
+    @Binding var path: NavigationPath
+    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
+    @Query private var cards: [Card]
+    @Environment(\.modelContext) private var context
+    @State private var open: Set<String> = []
+    @State private var opened = false
+
+    var body: some View {
+        let version = HSKVersion(rawValue: versionRaw) ?? .v3
+        let books = Catalog.books(version)
+        let learned = Set(cards.map(\.wordId))
+        let next = Course.next(books, learned)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    PageHeader(eyebrow: "HSK Standard Course \(version.rawValue)", title: "Lessons")
+                    CourseHero(books: books, learned: learned, next: next)
+                    SectionTitle(text: "Levels")
+                    // One grouped list, like iOS settings: rows split by hairlines, each opening into its lessons.
+                    VStack(spacing: 0) {
+                        ForEach(Array(books.enumerated()), id: \.element.id) { i, book in
+                            if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 72) }
+                            LevelSection(book: book, learned: learned, isNext: book.id == next?.book.id, expanded: Binding {
+                                open.contains(book.id)
+                            } set: { on in
+                                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { if on { open.insert(book.id) } else { open.remove(book.id) } }
+                            }, setLesson: { lesson, done in
+                                withAnimation(.smooth) { Progress.setLesson(lesson, done: done, cards: cards, in: context) }
+                            })
+                        }
+                    }
+                    .glassCard()
+                    .clipShape(.rect(cornerRadius: 28, style: .continuous))
+                }
+                .foregroundStyle(Ink.label)
+                .page()
+            }
+            .background(Ink.paper)
+            .rootChrome()
+            .appDestinations()
+            .onAppear { if !opened { opened = true; open = [next?.book.id ?? books[0].id] } }
+            .onChange(of: versionRaw) { open = [Course.next(Catalog.books(HSKVersion(rawValue: versionRaw) ?? .v3), learned)?.book.id ?? ""] }
+        }
+    }
+}
+
+/// The whole course at a glance, on the same sun-yellow glow tile as Home's Continue card, Baobao beside the button.
+/// Progress and the next lesson over a painting: the whole course on Lessons, one level on its own page.
+private struct CourseHero: View {
+    let books: [Book]
+    let learned: Set<String>
+    let next: (lesson: Lesson, book: Book)?
+    var tint = Palette.sun
+    var art = "path-hero"
+
+    var body: some View {
+        let lessons = books.flatMap(\.lessons)
+        let done = lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count
+        let words = lessons.flatMap(\.words)
+        let wordsDone = words.filter { learned.contains($0.id) }.count
+        let share = Double(done) / Double(max(1, lessons.count))
+        let percent = Int((share * 100).rounded())
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                ZStack {
+                    Circle().stroke(Glow.track(tint), lineWidth: 7)
+                    Circle().trim(from: 0, to: max(0.02, share)).stroke(Glow.deep(tint), style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text("\(Text("\(percent)").font(.display(18, .heavy)))\(Text("%").font(.caption2.weight(.bold)))")
+                }
+                .frame(width: 60, height: 60)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(percent) percent of the course complete")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(done) of \(lessons.count) lessons").font(.display(20, .heavy, relativeTo: .title3))
+                    Text("\(wordsDone) of \(words.count.formatted()) words learned").font(.subheadline).foregroundStyle(Ink.secondary)
+                }
+                .monospacedDigit()
+            }
+            if let next {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 7) {
+                        Circle().fill(Glow.deep(tint)).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text("Up next · HSK \(next.book.level) · Lesson \(next.lesson.number)")
+                    }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text(next.lesson.title).font(.han(30)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
+                    if !next.lesson.titleEn.isEmpty { Text(next.lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary) }
+                }
+                .padding(.top, 4)
+                // Keeps the title clear of the painting's subject on the right.
+                .padding(.trailing, 140)
+                NavigationLink(value: next.lesson) { Label("Continue", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
+            }
+        }
+        .foregroundStyle(Ink.label)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .artTile(art, radius: 36)
+    }
+}
+
+/// A level as a row that opens into its lessons, drawn as a path of stops. The caller sets it on a card.
+private struct LevelSection: View {
+    let book: Book
+    let learned: Set<String>
+    let isNext: Bool
+    @Binding var expanded: Bool
+    let setLesson: (Lesson, Bool) -> Void
+
+    var body: some View {
+        let lessonsDone = book.lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count
+        let words = book.lessons.flatMap(\.words)
+        let wordsDone = words.filter { learned.contains($0.id) }.count
+        let tint = Palette.levelHex(book.level)
+        VStack(spacing: 0) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 14) {
+                    // The level's landmark, from its painting.
+                    Color.clear.frame(width: 48, height: 48)
+                        .overlay(alignment: .trailing) { Image("level-\(min(max(book.level, 1), 6))").resizable().scaledToFill() }
+                        .clipShape(.rect(cornerRadius: 13, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 1) }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text("HSK \(book.level)").font(.display(17, .heavy, relativeTo: .headline))
+                            if isNext {
+                                Text("Up next").font(.caption2.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 3)
+                                    .foregroundStyle(Ink.pillFG).background(Ink.pillBG, in: .capsule)
+                            }
+                        }
+                        Text("\(lessonsDone) of \(book.lessons.count) lessons").font(.subheadline).foregroundStyle(Ink.secondary).monospacedDigit()
+                    }
+                    Spacer(minLength: 8)
+                    // The share of the level's words learned.
+                    let share = Double(wordsDone) / Double(max(1, words.count))
+                    ZStack {
+                        Circle().stroke(Glow.track(tint), lineWidth: 4)
+                        if share > 0 {
+                            Circle().trim(from: 0, to: share).stroke(Glow.deep(tint), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                        }
+                        Text("\(Int((share * 100).rounded()))%").font(.caption2.weight(.bold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                    }
+                    .frame(width: 42, height: 42)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(wordsDone) of \(words.count) words learned")
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Ink.tertiary).rotationEffect(.degrees(expanded ? 90 : 0))
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .frame(minHeight: 64)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .softScroll()
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+
+            if expanded {
+                let volumes = book.lessons.reduce(into: [String?]()) { if !$0.contains($1.volume) { $0.append($1.volume) } }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(volumes, id: \.self) { volume in
+                        if let volume { Text(volume).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.leading, 20).padding(.vertical, 8) }
+                        let list = book.lessons.filter { $0.volume == volume }
+                        ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
+                            NavigationLink(value: lesson) {
+                                LessonStop(lesson: lesson, level: book.level, learned: learned, first: i == 0, last: i == list.count - 1,
+                                           setDone: { setLesson(lesson, $0) })
+                            }
+                            .buttonStyle(.plain)
+                            .softScroll()
+                        }
+                    }
+                }
+                .padding(.bottom, 10)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+}
+
+/// One lesson on the level's path: a stop (tick when learned, a ring filling up while in progress) joined to the next.
+/// The stop is a button that marks the lesson done; holding the row offers the same, and taking it back.
+private struct LessonStop: View {
+    let lesson: Lesson
+    let level: Int
+    let learned: Set<String>
+    let first: Bool
+    let last: Bool
+    let setDone: (Bool) -> Void
+    @Environment(\.celebrate) private var celebrate
+    @State private var confirming = false
+    @State private var markedDone = 0
+    @State private var markedNotDone = 0
+
+    var body: some View {
+        let done = lesson.words.filter { learned.contains($0.id) }.count
+        let complete = done == lesson.words.count
+        HStack(spacing: 6) {
+            ZStack {
+                VStack(spacing: 0) {
+                    Rectangle().fill(first ? .clear : Ink.separator).frame(width: 2)
+                    Rectangle().fill(last ? .clear : Ink.separator).frame(width: 2)
+                }
+                Button { complete ? confirming = true : mark(true) } label: {
+                    ZStack {
+                        Circle().fill(complete ? Palette.level(level) : Ink.card)
+                        if complete {
+                            Image(systemName: "checkmark").font(.system(size: 12, weight: .black)).foregroundStyle(Palette.ink)
+                        } else {
+                            Circle().strokeBorder(Ink.dayRing, lineWidth: 2)
+                            Circle().trim(from: 0, to: Double(done) / Double(max(1, lesson.words.count))).stroke(Glow.deep(Palette.levelHex(level)), lineWidth: 2.5).rotationEffect(.degrees(-90)).padding(1)
+                            Text("\(lesson.number)").font(.caption2.weight(.bold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                        }
+                    }
+                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+            }
+            .frame(width: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(lesson.title).font(.han(20)).lineLimit(1)
+                Text("\(lesson.titleEn.isEmpty ? lesson.titlePinyin : lesson.titleEn) · \(lesson.words.count) words").font(.footnote).foregroundStyle(Ink.secondary).lineLimit(1)
+            }
+            .padding(.vertical, 10)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Ink.tertiary)
+        }
+        .padding(.leading, 12).padding(.trailing, 20)
+        .contentShape(.rect)
+        .contextMenu {
+            if complete {
+                Button("Mark as not done", systemImage: "arrow.uturn.backward", role: .destructive) { afterMenu(false) }
+            } else {
+                Button("Mark as done", systemImage: "checkmark.circle") { afterMenu(true) }
+            }
+        }
+        .confirmationDialog("Mark this lesson as not done?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Mark as not done", role: .destructive) { mark(false) }
+        } message: {
+            Text("Its \(lesson.words.count) words leave your review schedule.")
+        }
+        .sensoryFeedback(.success, trigger: markedDone)
+        .sensoryFeedback(.warning, trigger: markedNotDone)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(complete ? "Learned" : "\(done) of \(lesson.words.count) words learned")
+        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirming = true : mark(true) }
+    }
+
+    /// The menu is still closing when its button runs; changing the lesson then would flip the menu's label mid-dismissal.
+    private func afterMenu(_ done: Bool) {
+        Task { try? await Task.sleep(for: .milliseconds(350)); mark(done) }
+    }
+
+    private func mark(_ done: Bool) {
+        setDone(done)
+        if done { markedDone += 1; celebrate(lesson) } else { markedNotDone += 1 }
+    }
+}
+
+/// One level's lessons on its own page (from the Home journey tiles).
+struct BookView: View {
+    let book: Book
+    @Query private var cards: [Card]
+    @Environment(\.modelContext) private var context
+    @State private var expanded = true
+    var body: some View {
+        let learned = Set(cards.map(\.wordId))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader(eyebrow: book.textbook, title: "HSK \(book.level)")
+                let n = min(max(book.level, 1), 6)
+                let next = book.lessons.first { !$0.words.allSatisfy { learned.contains($0.id) } }.map { (lesson: $0, book: book) }
+                CourseHero(books: [book], learned: learned, next: next, tint: Palette.levelHex(n), art: "level-\(n)")
+                LevelSection(book: book, learned: learned, isNext: false, expanded: $expanded) { lesson, done in
+                    withAnimation(.smooth) { Progress.setLesson(lesson, done: done, cards: cards, in: context) }
+                }
+                    .glassCard()
+                    .clipShape(.rect(cornerRadius: 28, style: .continuous))
+            }
+            .foregroundStyle(Ink.label)
+            .page()
+        }
+        .background(Ink.paper)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct LessonDetailView: View {
+    let lesson: Lesson
+    @Query private var cards: [Card]
+    @Environment(\.modelContext) private var context
+    @AppStorage(Settings.showPinyin) private var showPinyin = true
+    @State private var open: Word?
+    @State private var filter = Filter.all
+    @Environment(\.menu) private var menu
+    @Environment(\.frontPage) private var frontPage
+
+    enum Filter: String, CaseIterable { case all = "All", toLearn = "To learn", learned = "Learned" }
+
+    private var book: Book { Catalog.wordIndex[lesson.words.first?.id ?? ""]?.book ?? Catalog.books[0] }
+    private static let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    /// The next lesson in the same course: later in this book, else the first of the next level.
+    private var nextLesson: (lesson: Lesson, book: Book)? {
+        let books = Catalog.books.filter { $0.version == book.version }
+        let all = books.flatMap { b in b.lessons.map { (lesson: $0, book: b) } }
+        guard let i = all.firstIndex(where: { $0.lesson.id == lesson.id }), i + 1 < all.count else { return nil }
+        return all[i + 1]
+    }
+
+    var body: some View {
+        let learned = Set(cards.map(\.wordId))
+        let done = lesson.words.filter { learned.contains($0.id) }.count
+        let all = done == lesson.words.count
+        let tint = Palette.levelHex(book.level)
+        let shown = lesson.words.filter { filter == .all || (filter == .learned) == learned.contains($0.id) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                hero(learned: learned, done: done, all: all, tint: tint)
+
+                Picker("Show", selection: $filter.animation(.snappy)) {
+                    ForEach(Filter.allCases, id: \.self) { f in
+                        let n = f == .all ? lesson.words.count : f == .learned ? done : lesson.words.count - done
+                        Text("\(f.rawValue) \(n)").tag(f)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                ToneKey()
+
+                if shown.isEmpty {
+                    VStack(spacing: 10) {
+                        BaobaoMark(mood: filter == .toLearn ? .happy : .idle, live: true).frame(width: 84, height: 84)
+                        Text(filter == .learned ? "No words learned yet. Tap the circle on a card to learn it." : "Every word in this lesson is learned.")
+                            .font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 28)
+                } else {
+                    LazyVGrid(columns: Self.columns, spacing: 10) {
+                        ForEach(shown) { word in
+                            let on = learned.contains(word.id)
+                            WordCard(word: word, tint: tint, learned: on, showPinyin: showPinyin, toggle: { toggle(word, learned) })
+                                .softScroll()
+                                .onTapGesture { open = word }
+                                .contextMenu {
+                                    Button(on ? "Mark as not learned" : "Mark as learned", systemImage: on ? "arrow.uturn.backward" : "checkmark") { toggle(word, learned) }
+                                    Button("Play", systemImage: "speaker.wave.2") { Speech.shared.say(word.hanzi) }
+                                }
+                        }
+                    }
+                }
+                if let next = nextLesson { NextLesson(lesson: next.lesson, book: next.book).padding(.top, 6) }
+            }
+            .foregroundStyle(Ink.label)
+            .page()
+        }
+        .background(Ink.paper)
+        .navigationTitle(lesson.title)
+        .navigationBarTitleDisplayMode(.inline)
+        // A lesson stands as its own page: the menu button replaces Back (the dock's Lessons tab returns to the list).
+        .navigationBarBackButtonHidden()
+        .onAppear { frontPage(1) }
+        .onDisappear { frontPage(-1) }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(showPinyin ? "Hide pinyin" : "Show pinyin", systemImage: showPinyin ? "eye" : "eye.slash") {
+                    withAnimation(.smooth) { showPinyin.toggle() }
+                }
+            }
+        }
+.sensoryFeedback(trigger: done, doneFeedback)
+        .modifier(CelebrateWhenDone(lesson: lesson, done: done, sheetOpen: open != nil))
+        .sensoryFeedback(.selection, trigger: filter)
+        .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
+        .sensoryFeedback(.selection, trigger: showPinyin)
+        .sheet(item: $open) { WordSheet(word: $0) }
+    }
+
+    /// Title, one bead per word, and Baobao, who cheers once the lesson is learned.
+    private func hero(learned: Set<String>, done: Int, all: Bool, tint: UInt32) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("HSK \(book.level) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+            Text(lesson.title).font(.han(44)).fontWeight(.bold).lineLimit(2).minimumScaleFactor(0.5).padding(.top, 6)
+            if !lesson.titlePinyin.isEmpty { Text(lesson.titlePinyin).font(.headline).padding(.top, 2) }
+            if !lesson.titleEn.isEmpty { Text(lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary).padding(.top, 2) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 4) {
+                    ForEach(lesson.words) { w in
+                        Capsule().fill(learned.contains(w.id) ? AnyShapeStyle(Glow.deep(tint)) : AnyShapeStyle(Glow.track(tint)))
+                            .frame(height: 8).frame(maxWidth: 24)
+                    }
+                }
+                Text("\(done) of \(lesson.words.count) words learned").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                    .contentTransition(.numericText())
+            }
+            .padding(.top, 18)
+            .padding(.trailing, 130)
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 10) {
+                Button { withAnimation(.smooth) { Progress.setLesson(lesson, done: !all, cards: cards, in: context) } } label: { Label(all ? "All learned" : "Learn all", systemImage: all ? "checkmark" : "plus") }
+                    .buttonStyle(.inkPill)
+                // Reads the words one by one, on in the background with a Live Activity to pause or skip.
+                let listening = Listener.shared.lesson?.id == lesson.id
+                Button { listening ? Listener.shared.stop() : Listener.shared.start(lesson) } label: {
+                    Image(systemName: listening ? "stop.fill" : "play.fill").font(.headline).contentTransition(.symbolEffect(.replace))
+                        .frame(width: 50, height: 50).background(.thinMaterial, in: .circle)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(listening ? "Stop playing" : "Play all words")
+            }
+            .padding(.top, 16)
+        }
+        .foregroundStyle(Ink.label)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Baobao studies with the brush, then cheers once the lesson is learned through.
+        .overlay(alignment: .bottomTrailing) {
+            Image(all ? "baobao-cheer" : "baobao-brush").resizable().scaledToFit().frame(width: 130).padding(10)
+                .id(all)
+                .transition(.scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
+                .accessibilityHidden(true)
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.6), value: all)
+        .glowTile(tint, radius: 34, radii: CGSize(width: 0.8, height: 1.4))
+        .clipShape(.rect(cornerRadius: 34, style: .continuous))
+    }
+
+    /// A success when the lesson is finished, a light tick for each single word.
+    private func doneFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
+        if new == lesson.words.count { return .success }
+        return new == old ? nil : .selection
+    }
+
+    private func toggle(_ word: Word, _ learned: Set<String>) {
+        withAnimation(.smooth) {
+            if learned.contains(word.id) { Progress.forget([word.id], cards: cards, in: context) }
+            else { Progress.learn([word], lessonId: lesson.id, existing: learned, in: context) }
+        }
+    }
+}
+
+/// Tones read off pinyin marks, one per hanzi.
+enum Tones {
+    private static let marks: [Character: Int] = Dictionary(uniqueKeysWithValues:
+        Array("āēīōūǖ").map { ($0, 1) } + Array("áéíóúǘ").map { ($0, 2) } + Array("ǎěǐǒǔǚ").map { ($0, 3) } + Array("àèìòùǜ").map { ($0, 4) })
+    /// shortcut: unmarked syllables are taken as the last ones (neutral tones sit at the end of most words); segment pinyin if a mid-word neutral shows up.
+    static func of(_ pinyin: String, count: Int) -> [Int] {
+        let found = pinyin.compactMap { marks[$0] }
+        return (0..<count).map { $0 < found.count ? found[$0] : 5 }
+    }
+}
+
+/// The hanzi with each character in its tone's colour.
+private struct ToneHanzi: View {
+    let word: Word
+    var body: some View {
+        let chars = Array(word.hanzi)
+        let tones = Tones.of(word.pinyin, count: chars.count)
+        Text(chars.indices.reduce(into: AttributedString()) { a, i in
+            var c = AttributedString(String(chars[i])); c.foregroundColor = Palette.tone(tones[i]); a += c
+        })
+    }
+}
+
+/// The five tone colours, so the colours on the cards read at a glance.
+private struct ToneKey: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(Array(["mā", "má", "mǎ", "mà", "ma"].enumerated()), id: \.offset) { i, s in
+                HStack(spacing: 5) {
+                    Circle().fill(Palette.tone(i + 1)).frame(width: 8, height: 8)
+                    Text(s).font(.footnote.weight(.semibold)).foregroundStyle(Palette.tone(i + 1))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityLabel("Hanzi are coloured by tone: first, second, third, fourth and neutral.")
+    }
+}
+
+/// A word as a card: the hanzi in tone colours and the speaker on top, emoji and pinyin, the meaning, the learned check in the corner.
+private struct WordCard: View {
+    let word: Word
+    let tint: UInt32
+    let learned: Bool
+    let showPinyin: Bool
+    let toggle: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
+                ToneHanzi(word: word).font(.han(word.hanzi.count > 2 ? 30 : 38)).lineLimit(1).minimumScaleFactor(0.5)
+                    .frame(height: 46, alignment: .leading)
+                Spacer(minLength: 0)
+                SpeakButton(text: word.hanzi, size: 38)
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        if let e = word.emoji { Text(e).font(.body).accessibilityHidden(true) }
+                        // Hidden pinyin keeps its line, so hiding it doesn't move the card.
+                        Text(word.pinyin).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.good).lineLimit(1).minimumScaleFactor(0.7)
+                            .opacity(showPinyin ? 1 : 0)
+                            .accessibilityHidden(!showPinyin)
+                    }
+                    Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                Button(action: toggle) {
+                    ZStack {
+                        Circle().fill(learned ? Palette.good : .clear)
+                        if learned { Image(systemName: "checkmark").font(.system(size: 15, weight: .black)).foregroundStyle(Ink.card) }
+                        else { Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
+                    }
+                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -3).padding(.bottom, -3)
+                .accessibilityLabel(learned ? "Learned" : "Not learned")
+                .accessibilityHint("Double tap to change")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(learned ? AnyShapeStyle(Glow.track(tint)) : AnyShapeStyle(Ink.card))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(learned ? Glow.deep(tint).opacity(0.35) : Ink.separator, lineWidth: 1)
+        }
+        .contentShape(.rect(cornerRadius: 22))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The lesson after this one in course order, at the foot of the page.
+private struct NextLesson: View {
+    let lesson: Lesson
+    let book: Book
+    var body: some View {
+        NavigationLink(value: lesson) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Next · HSK \(book.level) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text(lesson.title).font(.han(24)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
+                    if !lesson.titleEn.isEmpty { Text(lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.right").font(.headline).foregroundStyle(Ink.card)
+                    .frame(width: 44, height: 44).background(Ink.label, in: .circle)
+            }
+            .foregroundStyle(Ink.label)
+            .padding(18)
+            .glowTile(Palette.levelHex(book.level), radius: 26)
+        }
+        .buttonStyle(.press)
+    }
+}
+
+/// Baobao's party when the last word of a lesson is learned. Learned from the word sheet, it waits for the sheet to close.
+private struct CelebrateWhenDone: ViewModifier {
+    let lesson: Lesson
+    let done: Int
+    let sheetOpen: Bool
+    @Environment(\.celebrate) private var celebrate
+    @State private var waiting = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: done) { old, new in
+                guard new == lesson.words.count, old < new else { return }
+                if sheetOpen { waiting = true } else { celebrate(lesson) }
+            }
+            .onChange(of: sheetOpen) { _, open in
+                guard !open, waiting else { return }
+                waiting = false
+                if done == lesson.words.count { celebrate(lesson) }
+            }
+    }
+}
+
+/// A word up close: sound, meaning and the stroke order of each character.
+struct WordSheet: View {
+    let word: Word
+    /// Opened from a radical's page: its strokes show in colour, and there's no learned toggle (radicals aren't tracked).
+    var radical: Radical? = nil
+    @Query private var cards: [Card]
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var pick = 0
+
+    var body: some View {
+        let learned = cards.contains { $0.wordId == word.id }
+        let chars = word.hanzi.filter { $0.unicodeScalars.first.map { $0.value >= 0x3400 } ?? false }.map(String.init)
+        let char = chars.indices.contains(pick) ? chars[pick] : chars.first
+        NavigationStack {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                // The word beside its reading, as on the web "How to write" header.
+                HStack(alignment: .center, spacing: 16) {
+                    Text(word.hanzi).font(.han(chars.count > 2 ? 48 : 64)).lineLimit(1).minimumScaleFactor(0.5)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(word.pinyin).font(.title2.weight(.semibold))
+                        Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    SpeakButton(text: word.hanzi, size: 48)
+                }
+                .padding(.top, 8)
+
+                if radical == nil {
+                Button {
+                    withAnimation(.smooth) {
+                        if learned { Progress.forget([word.id], cards: cards, in: context) }
+                        else if let lesson = Catalog.wordIndex[word.id]?.lesson { Progress.learn([word], lessonId: lesson.id, existing: [], in: context) }
+                    }
+                } label: {
+                    Label(learned ? "Learned" : "Mark as learned", systemImage: learned ? "checkmark.circle.fill" : "plus.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .buttonBorderShape(.capsule)
+                .tint(learned ? Palette.good : Ink.label)
+                }
+
+                if let char {
+                    VStack(spacing: 14) {
+                        if chars.count > 1 {
+                            Picker("Character", selection: $pick) {
+                                ForEach(chars.indices, id: \.self) { Text(chars[$0]).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        StrokeOrderView(char: char, highlightRadical: radical != nil)
+                            .id(char)
+                            .frame(maxWidth: 260)
+                            .padding(14)
+                            .glassCard(radius: 28)
+                        Group {
+                            if let radical { Text("\(radical.form) (\(radical.meaning)) in colour. Tap to replay.") }
+                            else { Text("Tap to replay.") }
+                        }
+                        .font(.footnote).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    StrokeSequence(char: char)
+                }
+            }
+            .foregroundStyle(Ink.label)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        // No opaque background: the sheet keeps the system's Liquid Glass, as Custom study does.
+        .navigationTitle("How to write")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(trigger: learned) { _, now in now ? .success : .selection }
+    }
+}

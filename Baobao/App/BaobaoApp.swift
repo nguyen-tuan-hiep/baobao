@@ -1,0 +1,42 @@
+import SwiftUI
+import SwiftData
+
+@main
+struct BaobaoApp: App {
+    /// One container for the scene and for the Live Activity buttons, which run in this process without a window.
+    static let container: ModelContainer = {
+        adoptPreGroupStore()
+        return try! ModelContainer(for: Card.self, ReviewLog.self, StudyDay.self)
+    }()
+
+    init() {
+        Fonts.register()
+        LiveActions.handle = LiveStudy.handle
+        #if DEBUG
+        FSRS.selfCheck()
+        Reminders.selfCheck()
+        WidgetSnapshot.selfCheck()
+        #endif
+    }
+
+    var body: some Scene {
+        WindowGroup { RootView() }
+            .modelContainer(Self.container)
+    }
+
+    /// With the App Group entitlement (added for the widgets), SwiftData keeps its store in the group container
+    /// instead of the app's own Application Support. Copy an older install's store there once, before SwiftData
+    /// opens it, so updating doesn't start the learner from zero. The original stays where it was.
+    private static func adoptPreGroupStore() {
+        let fm = FileManager.default
+        guard let group = fm.containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.group) else { return }
+        let from = URL.applicationSupportDirectory, to = group.appending(path: "Library/Application Support")
+        guard fm.fileExists(atPath: from.appending(path: "default.store").path),
+              !fm.fileExists(atPath: to.appending(path: "default.store").path) else { return }
+        try? fm.createDirectory(at: to, withIntermediateDirectories: true)
+        // The -wal file can hold the latest writes, so it travels with the store.
+        for name in ["default.store", "default.store-wal", "default.store-shm"] where fm.fileExists(atPath: from.appending(path: name).path) {
+            try? fm.copyItem(at: from.appending(path: name), to: to.appending(path: name))
+        }
+    }
+}

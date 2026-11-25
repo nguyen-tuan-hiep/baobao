@@ -1,0 +1,387 @@
+import SwiftUI
+import SwiftData
+import UserNotifications
+import WidgetKit
+
+/// The five tabs in the system tab bar, inside the menu shell (the menu lies behind the page).
+struct RootView: View {
+    @State private var tab: AppTab = .home
+    @State private var paths: [AppTab: NavigationPath] = [:]
+    /// The tab a menu page was pushed onto; leaving that tab pops it, as leaving a web route would.
+    @State private var menuTab: AppTab?
+    /// Tabs whose top page is a pushed front page (a lesson), where the left edge opens the menu instead of going back.
+    @State private var fronts: [AppTab: Int] = [:]
+    @State private var splash = true
+    @State private var celebrating: Lesson?
+    /// Counts the times today's study time reaches the daily goal, for the haptic.
+    @State private var goalReached = 0
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.modelContext) private var context
+    @AppStorage(Settings.theme) private var theme = "system"
+    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
+    @AppStorage(Settings.reminders) private var reminders = true
+    @Query private var cards: [Card]
+    /// A word opened from the Today widget (baobao://word/…).
+    @State private var openWord: Word?
+    /// The due count as the clock last saw it. Read by the tab bar, so cards coming due with time alone update the badge.
+    @State private var dueSeen = 0
+    var body: some View {
+        MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0) { page in
+            paths[tab, default: NavigationPath()].append(page)
+            menuTab = tab
+        } content: {
+            pages
+        }
+        .environment(\.selectTab) { tab = $0 }
+        .environment(\.celebrate) { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } }
+        .onChange(of: tab) { old, _ in
+            if old == menuTab { paths[old] = NavigationPath(); menuTab = nil }
+        }
+        .overlay { if splash { SplashView { splash = false } } }
+        .overlay {
+            if let lesson = celebrating {
+                LessonCelebration(lesson: lesson) { withAnimation(.easeOut(duration: 0.2)) { celebrating = nil } }
+            }
+        }
+        .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        .task(id: phase == .active) { await clock() }
+        // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
+        .onChange(of: phase, initial: true) { _, now in
+            let prefix = (HSKVersion(rawValue: version) ?? .v3).prefix
+            if now == .active {
+                UNUserNotificationCenter.current().setBadgeCount(0)
+                // Asked once, after the first word is learned; the system remembers the answer.
+                if reminders && !cards.isEmpty { Task { await Reminders.requestPermission() } }
+                LiveStudy.review(answered: false)
+                LiveStudy.planStreak()
+            } else if now == .background {
+                Reminders.schedule(cards.filter { $0.wordId.hasPrefix(prefix) }.map { ($0.due, $0.state == .review) }, enabled: reminders)
+                if widgetSnapshot().save() { WidgetCenter.shared.reloadAllTimelines() }
+            }
+        }
+        .onOpenURL(perform: open)
+        .sheet(item: $openWord) { WordSheet(word: $0).presentationDetents([.large]) }
+        .sensoryFeedback(.success, trigger: goalReached)
+        #if DEBUG
+        .onAppear(perform: debugHooks)
+        #endif
+    }
+
+    private var pages: some View {
+        _ = dueSeen
+        let due = dueCount()
+        // The system tab bar: Liquid Glass, the lens under the finger, and it shrinks while scrolling down.
+        return TabView(selection: $tab) {
+            ForEach(AppTab.allCases, id: \.self) { t in
+                Tab(value: t) { tabView(t) } label: {
+                    Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: false)) }
+                }
+                    .badge(t == .review ? due : 0)
+            }
+        }
+        .task(id: tab) { await TabBarIcons.apply() }
+        .tint(Ink.label)
+        .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    @ViewBuilder private func tabView(_ t: AppTab) -> some View {
+        // A projected binding, unlike one built from closures, compares equal from one pass to the next, so a tab
+        // whose path didn't change isn't redrawn whenever the root is.
+        let path = $paths[path: t]
+        Group {
+            switch t {
+            case .home: HomeView(path: path)
+            case .review: ReviewView(path: path)
+            case .lessons: LessonsView(path: path)
+            case .pronunciation: PronunciationView(path: path)
+            case .radicals: RadicalsView(path: path)
+            }
+        }
+        .environment(\.frontPage) { fronts[t, default: 0] += $0 }
+    }
+
+    private func dueCount() -> Int {
+        let prefix = (HSKVersion(rawValue: version) ?? .v3).prefix
+        return cards.filter { $0.wordId.hasPrefix(prefix) && Progress.isDue($0) }.count
+    }
+
+    /// What the widgets show, for the course in use: see WidgetSnapshot.
+    private func widgetSnapshot(now: Date = .now) -> WidgetSnapshot {
+        let course = HSKVersion(rawValue: version) ?? .v3
+        let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
+        let mine = cards.filter { $0.wordId.hasPrefix(course.prefix) }
+        // A learning step counts as due a little early, as Progress.isDue does.
+        let due = mine.map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
+        let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
+        let books = Catalog.books(course)
+        let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
+            let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
+            return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning) }
+        }
+        // Fetched here rather than through @Query: the clock writes today's StudyDay every 15 s, and a query on the
+        // root would redraw the whole app each time.
+        let studyDays = (try? context.fetch(FetchDescriptor<StudyDay>())) ?? []
+        return WidgetSnapshot(due: due.sorted(), studied: studyDays.filter { $0.seconds >= 60 && $0.key >= since }.map(\.key).sorted(),
+                              minutesToday: Progress.minutes(studyDays, on: now), today: now.dayKey,
+                              goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
+                              learned: mine.count, words: words)
+    }
+
+    /// baobao://review, baobao://home, baobao://lessons, baobao://word/好吃, from the widgets.
+    private func open(_ url: URL) {
+        guard url.scheme == "baobao", let host = url.host() else { return }
+        splash = false
+        if host == "word" {
+            let hanzi = url.lastPathComponent
+            tab = .home
+            openWord = Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == hanzi }
+        } else if let t = AppTab(rawValue: host) {
+            openWord = nil
+            tab = t
+            paths[t] = NavigationPath()
+        }
+    }
+
+    /// Counts time with the app open toward today's minutes and the streak, written once a minute: every save makes
+    /// SwiftData refresh every query in the app, so writing more often only redraws pages for nothing. Leaving the app
+    /// cancels the sleep, and the seconds since the last write are still counted.
+    private func clock() async {
+        guard phase == .active else { return }
+        var last = Date.now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+            let now = Date.now
+            let seconds = Int(now.timeIntervalSince(last).rounded())
+            last = now
+            guard seconds > 0 else { continue }
+            let key = now.dayKey
+            let today = (try? context.fetch(FetchDescriptor<StudyDay>(predicate: #Predicate { $0.key == key })))?.first
+            let goal = (UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15) * 60
+            if let today {
+                let before = today.seconds
+                today.seconds += seconds
+                if before < goal && today.seconds >= goal { goalReached += 1; Sfx.play(.goal) }
+            } else { context.insert(StudyDay(key: key, seconds: seconds)) }
+            let due = dueCount()
+            if due != dueSeen { dueSeen = due }
+            LiveStudy.minutesChanged()
+        }
+    }
+
+    #if DEBUG
+    /// Screenshot hooks: `simctl launch … -startTab review -openMenu YES -demo YES -word 你好 -restore /path/backup.json`.
+    private func debugHooks() {
+        assert(Tones.of("xièxie", count: 2) == [4, 5] && Tones.of("nǐ hǎo", count: 2) == [3, 3])
+        let d = UserDefaults.standard
+        if d.bool(forKey: "celebrate") { celebrating = Catalog.books.first?.lessons.first }
+        if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
+        if let f = d.string(forKey: "restore") {
+            do { try Backup.restore(try Backup.parse(try Data(contentsOf: URL(fileURLWithPath: f))), in: context); print("restore: ok") }
+            catch { print("restore: \(error)") }
+        }
+        if let w = d.string(forKey: "word") { openWord = Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == w } }
+        if d.bool(forKey: "demo"), cards.isEmpty, let lesson = Catalog.books(.v3).first?.lessons.first {
+            Progress.learn(lesson.words, lessonId: lesson.id, existing: [], in: context)
+            context.insert(StudyDay(key: Date.now.dayKey, seconds: 9 * 60))
+        }
+    }
+    #endif
+}
+
+extension Dictionary where Key == AppTab, Value == NavigationPath {
+    /// A tab's path, empty until something is pushed; a hashable subscript so `$paths[path: t]` is a key-path binding.
+    subscript(path tab: AppTab) -> NavigationPath {
+        get { self[tab] ?? NavigationPath() }
+        set { self[tab] = newValue }
+    }
+}
+
+/// Opens the menu from anywhere below the shell. A class, so the environment value stays the same object while
+/// the menu is dragged and pages reading it are not redrawn every frame.
+final class MenuControl { var open: () -> Void = {} }
+
+/// The shadow along the page's left edge, drawn as concentric rounded outlines so it hugs the corners.
+private struct PageShadow: View {
+    let corner: CGFloat
+    let strength: CGFloat
+    /// How far the shadow reaches past the page, in points.
+    private static let reach: CGFloat = 26
+
+    var body: some View {
+        Canvas { ctx, size in
+            let page = CGRect(origin: .zero, size: size).insetBy(dx: Self.reach, dy: Self.reach)
+            // Thin, slightly overlapping outlines, so the fade reads as smooth rather than as steps.
+            for i in 0..<26 {
+                let d = CGFloat(i) + 0.5
+                let outline = Path(roundedRect: page.insetBy(dx: -d, dy: -d), cornerRadius: corner + d, style: .continuous)
+                let fade = pow(1 - d / Self.reach, 2.2)
+                ctx.stroke(outline, with: .color(.black.opacity(0.04 * strength * fade)), lineWidth: 1.4)
+            }
+        }
+        .ignoresSafeArea()
+        .padding(-Self.reach)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The menu behind the page: the page slides right to show it (menu button, or a swipe from the left edge),
+/// leaving a strip of the page in view. The drag lives here, apart from the tabs, so dragging redraws only this layer.
+private struct MenuShell<Content: View>: View {
+    /// Whether the left edge opens the menu (a tab's front page; deeper pages keep the system swipe-back).
+    let edge: Bool
+    let openPage: (MenuPage) -> Void
+    @ViewBuilder let content: Content
+    @State private var shift: CGFloat = 0
+    @State private var dragStart: CGFloat?
+    @State private var control = MenuControl()
+    @State private var isOpen = false
+    /// Keeps the menu in the tree until the closing spring finishes. `shift` jumps to 0 the moment a tap closes it,
+    /// so gating on `shift` alone pulled the menu out while the page was still sliding back over it.
+    @State private var mounted = false
+
+    @State private var screenWidth: CGFloat = 402
+    private var width: CGFloat { min(screenWidth * 0.82, 340) }
+
+    var body: some View {
+        let progress = min(1, shift / width)
+        let corner = 50 * min(1, progress * 4)
+        ZStack(alignment: .topLeading) {
+            Ink.backdrop.ignoresSafeArea()
+            if mounted || shift > 0.5 {
+                MenuPanel(close: { settle(false) }, open: { page in openPage(page); settle(false) })
+                    .frame(width: width)
+                    // Parallax: the menu drifts in a little behind the page, and fades in with it.
+                    .offset(x: (shift - width) * 0.3)
+                    .opacity(progress)
+                    .gesture(drag)
+            }
+            content
+                .environment(\.menu, control)
+                .overlay {
+                    // While the menu shows, the page is one big "close" target that also drags back. Always in the tree and
+                    // inside the page's mask: inserted mid-animation with a mask of its own, it covered only part of the page.
+                    Ink.paper.opacity(0.45 * progress)
+                        .ignoresSafeArea()
+                        .contentShape(.rect)
+                        .onTapGesture { settle(false) }
+                        .gesture(drag)
+                        .allowsHitTesting(shift > 0.5)
+                        .accessibilityElement()
+                        .accessibilityLabel("Close menu")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { settle(false) }
+                        .accessibilityHidden(shift <= 0.5)
+                }
+                .mask { RoundedRectangle(cornerRadius: corner, style: .continuous).ignoresSafeArea() }
+                .overlay {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Ink.separator.opacity(progress), lineWidth: 1)
+                        .ignoresSafeArea().allowsHitTesting(false)
+                }
+                .overlay(alignment: .leading) {
+                    // A thin strip on the left edge opens the menu with a swipe. It starts below the header,
+                    // clear of the menu button, and stays while dragging: removing it mid-drag would cancel the gesture.
+                    if (shift < 0.5 || dragStart != nil) && edge {
+                        Color.clear.frame(width: 20).padding(.top, 110).contentShape(.rect).gesture(drag)
+                    }
+                }
+                // The page's soft edge shadow follows its rounded corners, like Threads: a few concentric outlines that fade
+                // outward. (A blurred shadow of the whole page costs a frame now and then; this is a handful of strokes.)
+                .background { PageShadow(corner: corner, strength: progress) }
+                .offset(x: shift)
+                .ignoresSafeArea(.keyboard)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: isOpen)
+        .onAppear {
+            control.open = { settle(true) }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "openMenu") { Task { try? await Task.sleep(for: .milliseconds(300)); settle(true) } }
+            #endif
+        }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { v in
+                if dragStart == nil { dragStart = shift }
+                // Follows the finger 1:1, with a little resistance past fully open.
+                let raw = (dragStart ?? 0) + v.translation.width
+                shift = raw > width ? width + (raw - width) * 0.15 : max(0, raw)
+            }
+            .onEnded { v in
+                let fling = v.predictedEndTranslation.width - v.translation.width
+                dragStart = nil
+                settle(fling > 120 ? true : fling < -120 ? false : shift > width / 2, velocity: v.velocity.width)
+            }
+    }
+
+    private func settle(_ open: Bool, velocity: CGFloat = 0) {
+        isOpen = open
+        mounted = true
+        let target = open ? width : 0
+        let distance = target - shift
+        // Hand the finger's speed to the spring, so letting go doesn't jolt.
+        let v = abs(distance) > 1 ? Double(velocity / distance) : 0
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 30, initialVelocity: v)) { shift = target } completion: {
+            if !isOpen { mounted = false }
+        }
+    }
+}
+
+/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, the course version, Stats and Settings.
+private struct MenuPanel: View {
+    let close: () -> Void
+    let open: (MenuPage) -> Void
+    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    BaobaoMark(live: true).frame(width: 50, height: 50)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hànyǔ").font(.display(28, .black))
+                        Text("HSK \(version) course").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    }
+                }
+                .padding(.horizontal, 4)
+                TodayCard().padding(.top, 24)
+                Text("Course version").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.top, 24).padding(.bottom, 8).padding(.leading, 4)
+                VersionPicker()
+                VStack(spacing: 0) {
+                    row("Stats", "Study time and progress", "chart.pie", .stats)
+                    Divider().overlay(Ink.separator).padding(.leading, 52)
+                    row("Settings", "Daily goal, review scheduling, speech", "gearshape", .settings)
+                }
+                .glassCard()
+                .padding(.top, 24)
+            }
+            .foregroundStyle(Ink.label)
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
+            .padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Menu")
+        .accessibilityAction(.escape, close)
+    }
+
+    private func row(_ title: String, _ sub: String, _ icon: String, _ page: MenuPage) -> some View {
+        Button { open(page) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 20, weight: .medium)).frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.headline)
+                    Text(sub).font(.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 64)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}

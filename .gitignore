@@ -1,0 +1,24 @@
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.moved-aside
+
+# macOS
+.DS_Store
+
+# Python / Node tools
+__pycache__/
+*.pyc
+node_modules/
+
+# Local tooling: knowledge graph, Claude Code hooks (machine-specific paths)
+graphify-out/
+.claude/
+
+# Secrets
+.env
+*.p12
+*.mobileprovision
