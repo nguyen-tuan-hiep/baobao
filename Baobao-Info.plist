@@ -13,14 +13,9 @@
 		<key>UIImageRespectsSafeAreaInsets</key>
 		<false/>
 	</dict>
-	<!-- Live Activities: a review session, a streak at risk, a lesson read aloud (LiveStudy). -->
+	<!-- Live Activities: a review session and a streak at risk (LiveStudy). -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<!-- A lesson read aloud keeps playing with the screen locked. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-	</array>
 	<!-- baobao://review, baobao://word/好吃: the links the widgets open. -->
 	<key>CFBundleURLTypes</key>
 	<array>

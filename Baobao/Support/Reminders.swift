@@ -9,12 +9,13 @@ enum Reminders {
 
     /// Replaces the pending reminders with one per upcoming slot, each saying how many words will be due by then.
     /// `daily` marks cards scheduled in days (state review); learning steps only add to the counts.
-    static func schedule(_ cards: [(due: Date, daily: Bool)], enabled: Bool, now: Date = .now) {
+    /// `skip` is a slot already covered by the review Live Activity (LiveStudy.planDue).
+    static func schedule(_ cards: [(due: Date, daily: Bool)], enabled: Bool, skip: Date? = nil, now: Date = .now) {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         guard enabled else { return }
         let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
-        for (at, count) in slots(cards, now: now, time: time >= 0 ? time : nil) {
+        for (at, count) in slots(cards, now: now, time: time >= 0 ? time : nil) where at != skip {
             let content = UNMutableNotificationContent()
             content.title = "Time to review"
             content.body = count == 1 ? "1 word is due. A minute keeps it fresh." : "\(count) words are due. A few minutes keeps them fresh."

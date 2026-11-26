@@ -2,29 +2,27 @@ import ActivityKit
 import AppIntents
 import Foundation
 
-/// The Live Activities Baobao shows on the Lock Screen and in the Dynamic Island: a review session in progress,
-/// a streak about to break, and a lesson being read aloud. Shared by the app (which starts and updates them) and
+/// The Live Activities Baobao shows on the Lock Screen and in the Dynamic Island: a review session in progress
+/// and a streak about to break. Shared by the app (which starts and updates them) and
 /// the widget extension (which draws them).
 struct StudyActivity: ActivityAttributes {
-    enum Kind: String, Codable, Hashable { case review, streak, listen }
+    enum Kind: String, Codable, Hashable { case review, streak }
 
     struct ContentState: Codable, Hashable {
-        /// The card being asked (review) or the word being read (listen).
+        /// The card being asked (review).
         var hanzi = "", pinyin = "", meaning = ""
-        /// Review: cards still due, 0 once the session is done. Listen: the word's place in the lesson, from 1.
+        /// Review: cards still due, 0 once the session is done.
         var left = 0
-        /// Review: cards answered since the activity started. Listen: words in the lesson.
+        /// Review: cards answered since the activity started.
         var done = 0
         /// Review: the answer is shown, so the rating buttons are.
         var flipped = false
         var minutes = 0, goal = 15
         var streak = 0
-        /// Listen: reading, not paused.
-        var playing = false
     }
 
     let kind: Kind
-    /// Listen: the lesson's title. Streak: the study day ("2026-11-26") it watches, ending at 4 a.m. after it.
+    /// Streak: the study day ("2026-11-26") it watches, ending at 4 a.m. after it.
     var title = ""
 }
 
@@ -34,7 +32,7 @@ struct LiveAction: LiveActivityIntent {
     static let title: LocalizedStringResource = "Study action"
     static let isDiscoverable = false
 
-    /// flip, again, hard, good, easy (review); pause, play, next, stop (listen).
+    /// flip, again, hard, good, easy.
     @Parameter(title: "Action") var action: String
 
     init() {}

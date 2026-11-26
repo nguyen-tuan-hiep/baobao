@@ -379,7 +379,7 @@ struct LessonDetailView: View {
                 }
             }
         }
-.sensoryFeedback(trigger: done, doneFeedback)
+        .sensoryFeedback(trigger: done, doneFeedback)
         .modifier(CelebrateWhenDone(lesson: lesson, done: done, sheetOpen: open != nil))
         .sensoryFeedback(.selection, trigger: filter)
         .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
@@ -407,19 +407,9 @@ struct LessonDetailView: View {
             .padding(.top, 18)
             .padding(.trailing, 130)
             .accessibilityElement(children: .combine)
-            HStack(spacing: 10) {
-                Button { withAnimation(.smooth) { Progress.setLesson(lesson, done: !all, cards: cards, in: context) } } label: { Label(all ? "All learned" : "Learn all", systemImage: all ? "checkmark" : "plus") }
-                    .buttonStyle(.inkPill)
-                // Reads the words one by one, on in the background with a Live Activity to pause or skip.
-                let listening = Listener.shared.lesson?.id == lesson.id
-                Button { listening ? Listener.shared.stop() : Listener.shared.start(lesson) } label: {
-                    Image(systemName: listening ? "stop.fill" : "play.fill").font(.headline).contentTransition(.symbolEffect(.replace))
-                        .frame(width: 50, height: 50).background(.thinMaterial, in: .circle)
-                }
-                .buttonStyle(.press)
-                .accessibilityLabel(listening ? "Stop playing" : "Play all words")
-            }
-            .padding(.top, 16)
+            Button { withAnimation(.smooth) { Progress.setLesson(lesson, done: !all, cards: cards, in: context) } } label: { Label(all ? "All learned" : "Learn all", systemImage: all ? "checkmark" : "plus") }
+                .buttonStyle(.inkPill)
+                .padding(.top, 16)
         }
         .foregroundStyle(Ink.label)
         .padding(22)
@@ -439,7 +429,8 @@ struct LessonDetailView: View {
     /// A success when the lesson is finished, a light tick for each single word.
     private func doneFeedback(_ old: Int, _ new: Int) -> SensoryFeedback? {
         if new == lesson.words.count { return .success }
-        return new == old ? nil : .selection
+        // A word learned gets its knock from Progress.learn; unmarking is a light tick.
+        return new < old ? .selection : nil
     }
 
     private func toggle(_ word: Word, _ learned: Set<String>) {
@@ -673,6 +664,7 @@ struct WordSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .sensoryFeedback(trigger: learned) { _, now in now ? .success : .selection }
+        // Learned gets its knock from Progress.learn.
+        .sensoryFeedback(trigger: learned) { _, now in now ? nil : .selection }
     }
 }

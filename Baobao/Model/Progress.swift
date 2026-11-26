@@ -67,11 +67,11 @@ enum Progress {
         UserDefaults.standard.set(true, forKey: key)
     }
 
-    /// Every way of marking words learned comes through here, so the chime plays once per action, not per word.
+    /// Every way of marking words learned comes through here, so the chime and knock play once per action, not per word.
     @MainActor static func learn(_ words: [Word], lessonId: String, existing: Set<String>, in context: ModelContext) {
         let new = words.filter { !existing.contains($0.id) }
         for word in new { context.insert(Card(wordId: word.id, lessonId: lessonId)) }
-        if !new.isEmpty { Sfx.learned() }
+        if !new.isEmpty { Sfx.learned(); Haptics.learned() }
     }
 
     static func forget(_ wordIds: Set<String>, cards: [Card], in context: ModelContext) {

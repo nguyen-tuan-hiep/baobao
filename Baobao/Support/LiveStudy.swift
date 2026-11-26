@@ -1,7 +1,7 @@
 import ActivityKit
-import AVFoundation
 import Foundation
 import SwiftData
+import UIKit
 
 /// Starts, updates and ends Baobao's Live Activities (drawn by StudyLiveActivity in the widget extension).
 /// Everything is local: no push server, so an activity only changes while the app runs (or a button wakes it).
@@ -22,21 +22,26 @@ import SwiftData
         let ratings = ["again", "hard", "good", "easy"]
         if action == "flip" { flip() }
         else if let i = ratings.firstIndex(of: action), let r = Rating(rawValue: i + 1) { grade(r) }
-        else { Listener.shared.handle(action) }
     }
 
     // MARK: Review session (ideas 1–3)
 
-    private static func queue() -> [Card] {
-        let prefix = (HSKVersion(rawValue: UserDefaults.standard.string(forKey: Settings.version) ?? "") ?? .v3).prefix
-        return Progress.queue((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix)
+    private static var prefix: String { (HSKVersion(rawValue: UserDefaults.standard.string(forKey: Settings.version) ?? "") ?? .v3).prefix }
+
+    private static func queue(at now: Date = .now) -> [Card] {
+        Progress.queue((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)
     }
+
+    /// The review activity on screen; one still waiting for its start (see planDue) doesn't count.
+    private static func current() -> Activity<StudyActivity>? { live(.review).first { $0.activityState != .pending } }
 
     /// Call after every answer (`answered`) and when the app comes back. The first answer starts the session's activity;
     /// later calls move it to the next card, and an empty queue ends it with a short "All caught up".
     static func review(answered: Bool) {
         let q = queue()
-        let current = live(.review).first
+        // A scheduled one is out of date once the app is open; planDue sets a new one on leaving.
+        for a in live(.review) where a.activityState == .pending { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        let current = current()
         guard answered || current != nil else { return }
         var s = current?.content.state ?? .init()
         if answered { s.done += 1 }
@@ -49,14 +54,16 @@ import SwiftData
         // Left mid-session, the card shown goes stale after a few hours rather than lingering all day.
         let content = ActivityContent(state: s, staleDate: .now.addingTimeInterval(4 * 3600))
         if let current {
-            Task { q.isEmpty ? await current.end(content, dismissalPolicy: .after(.now.addingTimeInterval(30))) : await current.update(content) }
+            // "All caught up" lingers only when finished on the Lock Screen; in the app it would pop up on leaving.
+            let dismissal: ActivityUIDismissalPolicy = UIApplication.shared.applicationState == .active ? .immediate : .after(.now.addingTimeInterval(30))
+            Task { q.isEmpty ? await current.end(content, dismissalPolicy: dismissal) : await current.update(content) }
         } else if !q.isEmpty {
             _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content)
         }
     }
 
     private static func flip() {
-        guard let current = live(.review).first else { return }
+        guard let current = current() else { return }
         var s = current.content.state
         s.flipped = true
         Task { await current.update(ActivityContent(state: s, staleDate: current.content.staleDate)) }
@@ -73,7 +80,7 @@ import SwiftData
 
     /// Today's minutes moved on (the app's clock, once a minute).
     static func minutesChanged() {
-        if let current = live(.review).first {
+        if let current = current() {
             var s = current.content.state
             let minutes = Progress.minutes(days)
             if s.minutes != minutes || s.goal != goal {
@@ -82,6 +89,32 @@ import SwiftData
             }
         }
         planStreak()
+    }
+
+    /// Schedules the review banner for the next reminder (the same time Reminders would notify), with the first card
+    /// and how many are due by then; iOS starts it on its own. Call on leaving the app. Returns its start, so that
+    /// reminder isn't also sent as a notification, or nil when nothing was scheduled.
+    @discardableResult static func planDue(enabled: Bool, now: Date = .now) -> Date? {
+        // A pending one is replaced; a session left hours ago (stale) gives way to the new one.
+        for a in live(.review) where a.activityState != .active { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        // Not over a session still open, and not without the reminders or Live Activities turned on.
+        guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+        let cards = ((try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { $0.wordId.hasPrefix(prefix) }
+        let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
+        guard let start = Reminders.slots(cards.map { ($0.due, $0.state == .review) }, now: now, time: time >= 0 ? time : nil, limit: 1).first?.0
+        else { return nil }
+        let q = queue(at: start)
+        guard let card = q.first, let entry = Catalog.wordIndex[card.wordId] else { return nil }
+        var s = StudyActivity.ContentState()
+        s.hanzi = entry.word.hanzi; s.pinyin = entry.word.pinyin; s.meaning = entry.word.meaning
+        s.left = q.count; s.goal = goal
+        if start.dayKey == now.dayKey { s.minutes = Progress.minutes(days) }
+        let content = ActivityContent(state: s, staleDate: start.addingTimeInterval(4 * 3600))
+        let alert = AlertConfiguration(title: "Time to review",
+                                       body: q.count == 1 ? "1 word is due." : "\(q.count) words are due.", sound: .default)
+        guard (try? Activity.request(attributes: StudyActivity(kind: .review), content: content, style: .standard,
+                                     alertConfiguration: alert, start: start)) != nil else { return nil }
+        return start
     }
 
     // MARK: Streak at risk (idea 4)
@@ -110,95 +143,5 @@ import SwiftData
             let alert = AlertConfiguration(title: "Keep your \(streak)-day streak", body: "Study a minute before 4 a.m.", sound: .default)
             _ = try? Activity.request(attributes: attributes, content: content, style: .standard, alertConfiguration: alert, start: start)
         }
-    }
-}
-
-/// Reads a lesson's words one after another (idea 5), on in the background and on the Lock Screen, with its own
-/// Live Activity to pause, skip or stop.
-@MainActor @Observable final class Listener: NSObject, AVSpeechSynthesizerDelegate {
-    static let shared = Listener()
-    private(set) var lesson: Lesson?
-    private(set) var index = 0
-    private(set) var playing = false
-    @ObservationIgnored private let synth = AVSpeechSynthesizer()
-    @ObservationIgnored private var activity: Activity<StudyActivity>?
-
-    private override init() {
-        super.init()
-        synth.delegate = self
-    }
-
-    func start(_ lesson: Lesson) {
-        guard !lesson.words.isEmpty else { return }
-        stop()
-        AudioSession.speech()
-        self.lesson = lesson
-        index = 0
-        playing = true
-        activity = try? Activity.request(attributes: StudyActivity(kind: .listen, title: lesson.title), content: content())
-        speak()
-    }
-
-    func stop() {
-        guard lesson != nil else { return }
-        synth.stopSpeaking(at: .immediate)
-        lesson = nil
-        playing = false
-        let a = activity
-        activity = nil
-        Task { await a?.end(nil, dismissalPolicy: .immediate) }
-        AudioSession.ambient()
-    }
-
-    func handle(_ action: String) {
-        guard lesson != nil else { return }
-        switch action {
-        case "pause": playing = false; synth.stopSpeaking(at: .immediate)
-        case "play": playing = true; speak()
-        case "next": advance()
-        case "stop": stop(); return
-        default: return
-        }
-        update()
-    }
-
-    private func speak() {
-        guard let lesson, index < lesson.words.count else { return }
-        synth.stopSpeaking(at: .immediate)
-        let u = AVSpeechUtterance(string: lesson.words[index].hanzi)
-        u.voice = AVSpeechSynthesisVoice(language: "zh-CN")
-        u.rate = Float(UserDefaults.standard.object(forKey: Settings.speechRate) as? Double ?? Settings.defaultRate)
-        // A beat after each word to say it back.
-        u.postUtteranceDelay = 1.5
-        synth.speak(u)
-    }
-
-    private func advance() {
-        guard let lesson else { return }
-        index += 1
-        if index >= lesson.words.count { stop(); return }
-        if playing { speak() }
-        update()
-    }
-
-    private func content() -> ActivityContent<StudyActivity.ContentState> {
-        var s = StudyActivity.ContentState()
-        if let lesson, index < lesson.words.count {
-            let w = lesson.words[index]
-            s.hanzi = w.hanzi; s.pinyin = w.pinyin; s.meaning = w.meaning
-            s.left = index + 1; s.done = lesson.words.count
-        }
-        s.playing = playing
-        return ActivityContent(state: s, staleDate: nil)
-    }
-
-    private func update() {
-        guard let activity else { return }
-        let c = content()
-        Task { await activity.update(c) }
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in if self.playing { self.advance() } }
     }
 }

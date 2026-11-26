@@ -1,4 +1,6 @@
 import AVFoundation
+import CoreHaptics
+import UIKit
 
 /// The app's audio session. Normally ambient, so interface sounds mix with the learner's music, follow the volume
 /// buttons and stay quiet with the silent switch. Chinese being read is playback instead: it plays even with the silent
@@ -30,7 +32,6 @@ import AVFoundation
     }
 
     func say(_ text: String) {
-        Listener.shared.stop()
         synth.stopSpeaking(at: .immediate)
         AudioSession.speech()
         let u = AVSpeechUtterance(string: text)
@@ -46,7 +47,7 @@ import AVFoundation
     /// Back to ambient once nothing is being read (a cancel also fires when the next word starts).
     private nonisolated func done() {
         Task { @MainActor in
-            if !self.synth.isSpeaking && Listener.shared.lesson == nil { AudioSession.ambient() }
+            if !self.synth.isSpeaking { AudioSession.ambient() }
         }
     }
 }
@@ -99,4 +100,32 @@ enum Settings {
 
     static func learned() { play(.learned) }
     static func answer(_ r: Rating) { play([.again, .hard, .good, .easy][r.rawValue - 1]) }
+}
+
+/// Haptics stronger than SwiftUI's sensoryFeedback offers. Not tied to the Sound effects setting.
+@MainActor enum Haptics {
+    private static var engine: CHHapticEngine?
+
+    /// A word marked learned: two full-strength knocks over a short rumble, like a stamp.
+    static func learned() {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
+        do {
+            if engine == nil {
+                let e = try CHHapticEngine()
+                e.isAutoShutdownEnabled = true
+                e.resetHandler = { Task { @MainActor in engine = nil } }
+                engine = e
+            }
+            func knock(_ t: TimeInterval, _ i: Float) -> CHHapticEvent {
+                CHHapticEvent(eventType: .hapticTransient, parameters: [.init(parameterID: .hapticIntensity, value: i), .init(parameterID: .hapticSharpness, value: 0.7)], relativeTime: t)
+            }
+            let rumble = CHHapticEvent(eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: 1), .init(parameterID: .hapticSharpness, value: 0.2)], relativeTime: 0, duration: 0.18)
+            let fade = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [.init(relativeTime: 0, value: 1), .init(relativeTime: 0.18, value: 0)], relativeTime: 0)
+            let pattern = try CHHapticPattern(events: [knock(0, 1), rumble, knock(0.1, 0.9)], parameterCurves: [fade])
+            try engine?.start()
+            try engine?.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
+        } catch {
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1)
+        }
+    }
 }

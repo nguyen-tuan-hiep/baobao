@@ -55,7 +55,8 @@ struct RootView: View {
                 LiveStudy.review(answered: false)
                 LiveStudy.planStreak()
             } else if now == .background {
-                Reminders.schedule(cards.filter { $0.wordId.hasPrefix(prefix) }.map { ($0.due, $0.state == .review) }, enabled: reminders)
+                let banner = LiveStudy.planDue(enabled: reminders)
+                Reminders.schedule(cards.filter { $0.wordId.hasPrefix(prefix) }.map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
                 if widgetSnapshot().save() { WidgetCenter.shared.reloadAllTimelines() }
             }
         }

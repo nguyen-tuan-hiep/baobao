@@ -3,7 +3,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The Lock Screen banner and Dynamic Island for a review session, a streak at risk and a lesson read aloud.
+/// The Lock Screen banner and Dynamic Island for a review session and a streak at risk.
 struct StudyLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivity.self) { context in
@@ -12,7 +12,7 @@ struct StudyLiveActivity: Widget {
                 // Clear lets the Lock Screen's own glass show through, as behind notifications.
                 .activityBackgroundTint(.clear)
                 .activitySystemActionForegroundColor(.primary)
-                .widgetURL(link(context.attributes.kind))
+                .widgetURL(DeepLink.tab("review"))
         } dynamicIsland: { context in
             let kind = context.attributes.kind, s = context.state
             return DynamicIsland {
@@ -21,11 +21,7 @@ struct StudyLiveActivity: Widget {
                         .frame(width: 44, height: 44).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if kind == .listen {
-                        Text("\(s.left)/\(s.done)").font(.display(17, .black)).monospacedDigit().padding(.trailing, 4)
-                    } else {
-                        GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 44, height: 44)
-                    }
+                    GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 44, height: 44)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Island(kind: kind, title: context.attributes.title, s: s, stale: context.isStale)
@@ -40,15 +36,13 @@ struct StudyLiveActivity: Widget {
             } minimal: {
                 Compact(kind: kind, s: s)
             }
-            .widgetURL(link(kind))
+            .widgetURL(DeepLink.tab("review"))
             .keylineTint(Palette.streak)
         }
     }
-
-    private func link(_ kind: StudyActivity.Kind) -> URL { DeepLink.tab(kind == .listen ? "lessons" : "review") }
 }
 
-/// The few characters beside the camera: cards left, the streak, or that a lesson is playing.
+/// The few characters beside the camera: cards left or the streak.
 private struct Compact: View {
     let kind: StudyActivity.Kind
     let s: StudyActivity.ContentState
@@ -59,9 +53,6 @@ private struct Compact: View {
             else { Text("\(s.left)").font(.display(15, .black)).monospacedDigit().foregroundStyle(Palette.streak) }
         case .streak:
             HStack(spacing: 2) { Image(systemName: "flame.fill"); Text("\(s.streak)").font(.display(15, .black)) }.foregroundStyle(Palette.streak)
-        case .listen:
-            Image(systemName: s.playing ? "waveform" : "pause.fill").foregroundStyle(Palette.streak)
-                .symbolEffect(.variableColor.iterative, isActive: s.playing)
         }
     }
 }
@@ -78,9 +69,9 @@ private struct Island: View {
             case .review where s.left == 0:
                 Text("All caught up").font(.display(17, .heavy))
                 Text("\(s.done) cards · \(s.minutes) min today").font(.caption).foregroundStyle(.secondary)
-            case .review, .listen:
+            case .review:
                 Text(s.hanzi).font(.han(30)).lineLimit(1).minimumScaleFactor(0.5)
-                if kind == .listen || s.flipped {
+                if s.flipped {
                     Text("\(s.pinyin) · \(s.meaning)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 } else {
                     Text("\(s.left) left · \(s.done) done").font(.caption).foregroundStyle(.secondary)
@@ -92,7 +83,7 @@ private struct Island: View {
     }
 }
 
-/// The buttons under a review card or a lesson being read. Each runs `LiveAction` in the app.
+/// The buttons under a review card. Each runs `LiveAction` in the app.
 private struct Controls: View {
     let kind: StudyActivity.Kind
     let s: StudyActivity.ContentState
@@ -111,28 +102,12 @@ private struct Controls: View {
             } else {
                 Button(intent: LiveAction("flip")) {
                     Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").font(.footnote.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
-                        .foregroundStyle(Palette.ink)
                 }
-                // Solid orange like the streak ring, with dark text as on the app's orange.
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Palette.streak)
-            }
-        case .listen:
-            HStack(spacing: 10) {
-                control(s.playing ? "pause" : "play", s.playing ? "pause.fill" : "play.fill", s.playing ? "Pause" : "Play")
-                control("next", "forward.fill", "Next word")
-                control("stop", "xmark", "Stop")
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Palette.streak)
             }
         default:
             EmptyView()
         }
-    }
-
-    private func control(_ action: String, _ icon: String, _ label: String) -> some View {
-        Button(intent: LiveAction(action)) {
-            Image(systemName: icon).font(.headline).frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Palette.streak)
-        .accessibilityLabel(label)
     }
 }
 
@@ -195,11 +170,7 @@ private struct LockScreen: View {
                 Image(kind == .review && s.left == 0 ? "baobao-sleep" : "baobao-cheer").resizable().scaledToFit().frame(width: 48, height: 48)
                     .accessibilityHidden(true)
                 main.frame(maxWidth: .infinity, alignment: .leading)
-                if kind == .listen {
-                    Text("\(s.left)/\(s.done)").font(.display(17, .black)).monospacedDigit().foregroundStyle(.secondary)
-                } else {
-                    GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 46, height: 46)
-                }
+                GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 46, height: 46)
             }
             Controls(kind: kind, s: s)
         }
@@ -213,18 +184,17 @@ private struct LockScreen: View {
                 Text("All caught up").font(.display(19, .heavy))
                 Text("\(s.done) \(s.done == 1 ? "card" : "cards") reviewed · \(s.minutes) / \(s.goal) min today").font(.footnote).foregroundStyle(.secondary)
             }
-        case .review, .listen:
+        case .review:
             HStack(spacing: 12) {
                 Text(s.hanzi).font(.han(38)).lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 1) {
-                    if kind == .listen || s.flipped {
+                    if s.flipped {
                         Text(s.pinyin).font(.display(16, .heavy)).foregroundStyle(Palette.good).lineLimit(1)
                         Text(s.meaning).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     } else {
                         Text("Review").font(.display(16, .heavy))
                         Text("\(s.left) left · \(s.done) done").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                     }
-                    if kind == .listen { Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).lineLimit(1) }
                 }
             }
         case .streak:
