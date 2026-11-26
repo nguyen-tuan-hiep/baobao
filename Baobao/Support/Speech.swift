@@ -1,23 +1,53 @@
 import AVFoundation
 
+/// The app's audio session. Normally ambient, so interface sounds mix with the learner's music, follow the volume
+/// buttons and stay quiet with the silent switch. Chinese being read is playback instead: it plays even with the silent
+/// switch on, like a dictionary app, and lowers other audio meanwhile.
+@MainActor enum AudioSession {
+    static func ambient() {
+        let s = AVAudioSession.sharedInstance()
+        guard s.category != .ambient else { return }
+        // Hands the volume back to the learner's music.
+        try? s.setActive(false, options: .notifyOthersOnDeactivation)
+        try? s.setCategory(.ambient)
+    }
+
+    static func speech() {
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .playback { try? s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers]) }
+        try? s.setActive(true)
+    }
+}
+
 /// Speaks Chinese with the system zh-CN voice, at the rate set in Settings.
-@MainActor final class Speech {
+@MainActor final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Speech()
     private let synth = AVSpeechSynthesizer()
 
-    private init() {
-        // Play even with the silent switch on, like a dictionary app, and lower other audio meanwhile.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+    private override init() {
+        super.init()
+        synth.delegate = self
     }
 
     func say(_ text: String) {
         Listener.shared.stop()
         synth.stopSpeaking(at: .immediate)
+        AudioSession.speech()
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: "zh-CN")
         let rate = UserDefaults.standard.object(forKey: Settings.speechRate) as? Double ?? Settings.defaultRate
         u.rate = Float(rate)
         synth.speak(u)
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { done() }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { done() }
+
+    /// Back to ambient once nothing is being read (a cancel also fires when the next word starts).
+    private nonisolated func done() {
+        Task { @MainActor in
+            if !self.synth.isSpeaking && Listener.shared.lesson == nil { AudioSession.ambient() }
+        }
     }
 }
 
@@ -41,21 +71,30 @@ enum Settings {
     static let defaultLearnAhead = 20
 }
 
-/// Short interface sounds, made by tools/make-sounds.py. System sounds rather than an audio player: they mix with the
-/// learner's music instead of stopping it, stay quiet with the silent switch, and start without delay.
-/// Off when the learner turns Sound effects off in Settings.
+/// Short interface sounds, made by tools/make-sounds.py. Played as media in the ambient session (see AudioSession):
+/// they follow the volume buttons, mix with the learner's music instead of stopping it, and stay quiet with the silent
+/// switch. Off when the learner turns Sound effects off in Settings.
 @MainActor enum Sfx {
-    enum Sound: String { case learned, again, hard, good, easy, caughtup, lesson, goal }
+    enum Sound: String, CaseIterable { case learned, again, hard, good, easy, caughtup, lesson, goal }
 
-    private static var ids: [Sound: SystemSoundID] = [:]
+    private static var players: [Sound: AVAudioPlayer] = [:]
+
+    /// Loads every sound ahead, so the first one plays without delay.
+    static func prepare() {
+        for sound in Sound.allCases where players[sound] == nil {
+            guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
+                  let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+            player.prepareToPlay()
+            players[sound] = player
+        }
+    }
 
     static func play(_ sound: Sound) {
         guard UserDefaults.standard.object(forKey: Settings.soundEffects) as? Bool ?? true else { return }
-        if ids[sound] == nil, let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav") {
-            var id: SystemSoundID = 0
-            if AudioServicesCreateSystemSoundID(url as CFURL, &id) == noErr { ids[sound] = id }
-        }
-        if let id = ids[sound] { AudioServicesPlaySystemSound(id) }
+        prepare()
+        guard let player = players[sound] else { return }
+        player.currentTime = 0
+        player.play()
     }
 
     static func learned() { play(.learned) }

@@ -384,7 +384,7 @@ struct LessonDetailView: View {
         .sensoryFeedback(.selection, trigger: filter)
         .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
         .sensoryFeedback(.selection, trigger: showPinyin)
-        .sheet(item: $open) { WordSheet(word: $0) }
+        .sheet(item: $open) { WordSheet(word: $0, markable: false) }
     }
 
     /// Title, one bead per word, and Baobao, who cheers once the lesson is learned.
@@ -597,6 +597,8 @@ struct WordSheet: View {
     let word: Word
     /// Opened from a radical's page: its strokes show in colour, and there's no learned toggle (radicals aren't tracked).
     var radical: Radical? = nil
+    /// Off in a lesson, where the word's own card already has the learned toggle.
+    var markable = true
     @Query private var cards: [Card]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -621,7 +623,7 @@ struct WordSheet: View {
                 }
                 .padding(.top, 8)
 
-                if radical == nil {
+                if radical == nil && markable {
                 Button {
                     withAnimation(.smooth) {
                         if learned { Progress.forget([word.id], cards: cards, in: context) }

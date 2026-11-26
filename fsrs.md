@@ -50,7 +50,7 @@ Trên màn Review, bạn bấm nút hoặc vuốt: trái = Again, xuống = Hard
 |---|---|---|
 | **New** | Vừa đánh dấu "đã học" trong bài, chưa ôn lần nào. Đến hạn ngay. | — |
 | **Learning** | Đang qua các bước học ngắn lần đầu. | Phút |
-| **Review** | Đã thuộc, đang được giãn ra theo ngày. | Ngày (4 giờ sáng) |
+| **Review** | Đã thuộc, đang được giãn ra theo ngày. | Ngày |
 | **Relearning** | Thẻ Review bị quên (Again), đang học lại. | Phút |
 
 Một thẻ được coi là **"known" (đã nhớ lâu)** khi ở trạng thái Review và S ≥ 21 ngày, giống web.
@@ -231,18 +231,16 @@ khoảng_thật = số nguyên ngẫu nhiên trong [min, max]
 
 ## 6. Ngày học bắt đầu lúc 4 giờ sáng (khác web)
 
-Giống Anki, một **ngày học** chạy từ **4:00 sáng hôm nay đến 3:59 sáng hôm sau**, theo giờ của máy. Học lúc 2 giờ sáng vẫn tính là tối hôm trước.
+Giống Anki, một **ngày học** chạy từ **4:00 sáng hôm nay đến 3:59 sáng hôm sau**, theo giờ của máy. Học lúc 2 giờ sáng vẫn tính là tối hôm trước. Streak, số phút học, widget và chip "N today" cũng theo mốc này.
 
-Mốc 4 giờ sáng dùng cho hai việc:
+- **Giờ đến hạn của thẻ Review** giữ **đúng giờ chấm**, giống web: chấm Good lúc 21:37, hẹn 3d → đến hạn 21:37 ba ngày sau. Thông báo nhắc làm tròn lên giờ chẵn (mục 9).
+- **Số ngày đã trôi qua (t)** trong công thức là số ngày học, không phải số giờ chia 24. Thẻ hẹn 1d chấm lúc 21:00 mà ôn lúc 20:00 hôm sau (sớm 1 tiếng) vẫn được tính t = 1.
 
-1. **Giờ đến hạn của thẻ Review.** Khoảng hẹn N ngày nghĩa là thẻ đến hạn lúc **4:00 sáng** của ngày học thứ N kể từ hôm nay, bất kể bạn chấm lúc mấy giờ.
-   - Chấm Good lúc 9:00, hẹn 1d → đến hạn 4:00 sáng mai. Sáng mai học lúc nào cũng gặp.
-   - Mọi thẻ của một ngày đều đến hạn cùng lúc 4:00 sáng, nên bạn biết ngay khối lượng của cả ngày và ôn một lượt là xong.
-2. **Số ngày đã trôi qua (t)** trong công thức là số ngày học, không phải số giờ chia 24. Thẻ hẹn 1d mà ôn lúc 4:30 sáng vẫn được tính t = 1.
+Các bước tính bằng phút (1m, 6m, 10m, 15m) cũng giữ đúng giờ.
 
-Các bước tính bằng phút (1m, 6m, 10m, 15m) **không** theo mốc này.
+Bản trước từng dồn giờ đến hạn về 4:00 sáng; lần mở app đầu tiên sau khi cập nhật, các thẻ đó được trả về giờ của lần chấm cuối.
 
-**Khác với web:** web (ts-fsrs) hẹn đúng giờ chấm (chấm 9:00 thì 9:00 hôm sau mới đến hạn) và đếm ngày theo giờ UTC (ở Việt Nam, ngày mới bắt đầu lúc 7:00 sáng). Công thức S và D vẫn giống nhau; chỉ giờ đến hạn trên iOS có thể sớm hơn web vài tiếng.
+**Khác với web:** web (ts-fsrs) đếm ngày theo giờ UTC (ở Việt Nam, ngày mới bắt đầu lúc 7:00 sáng). Công thức S và D vẫn giống nhau.
 
 ---
 
@@ -294,8 +292,8 @@ Số đỏ trên tab Review là số thẻ đang đến hạn. Bộ đếm thờ
 Settings › **Review reminders** (mặc định bật). Đây là thông báo cục bộ trên máy, không cần server.
 
 - **Mỗi lần thoát app**, app xoá lịch nhắc cũ và đặt tối đa **8** thông báo mới:
-  - Giờ đến hạn của mỗi thẻ được **làm tròn lên giờ chẵn**.
-  - Giờ rơi vào **22:00 – 8:00** dời sang **8:00 sáng**. Vì thẻ Review đến hạn lúc 4:00, nhắc cho chúng thường đến lúc 8:00.
+  - Giờ đến hạn của mỗi thẻ được **làm tròn lên giờ chẵn**: thẻ đến hạn 21:37 thì nhắc lúc 22:00. Không có giờ im lặng.
+  - Nếu chọn **Remind at** một giờ cố định, mọi thẻ chờ tới giờ đó, nên mỗi ngày tối đa một thông báo.
   - Mỗi thông báo ghi tổng số thẻ đã đến hạn tính tới lúc đó, ví dụ "12 words are due", và đặt con số đó lên icon app.
 - **Thẻ đã quá hạn khi bạn thoát app** được cộng vào số đếm, nhưng không tự tạo một thông báo riêng.
 - **Mở app** thì số trên icon về 0.
@@ -342,4 +340,4 @@ Các con số dưới đây là kết quả chạy thật (không fuzz, retentio
   - Again làm S giảm.
   - Fuzz trong khoảng 27–33 ngày cho thẻ 30 ngày.
   - Mốc 4 giờ sáng theo giờ Việt Nam.
-- **Đối chiếu với ts-fsrs**: 5 chuỗi chấm điểm khác nhau cho ra S và D **giống hệt** ts-fsrs 5.4.2 (khi tắt fuzz). Giờ đến hạn khác web là do mốc 4 giờ sáng, như đã nói ở mục 6.
+- **Đối chiếu với ts-fsrs**: 5 chuỗi chấm điểm khác nhau cho ra S và D **giống hệt** ts-fsrs 5.4.2 (khi tắt fuzz). Số ngày đã trôi qua có thể lệch web vài tiếng quanh mốc ngày, như đã nói ở mục 6.

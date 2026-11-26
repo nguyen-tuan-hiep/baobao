@@ -5,6 +5,8 @@ struct HomeView: View {
     @Binding var path: NavigationPath
     @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @Query private var cards: [Card]
+    /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
+    @State private var day = Date.now.dayKey
 
     private var version: HSKVersion { HSKVersion(rawValue: versionRaw) ?? .v3 }
 
@@ -18,7 +20,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                        Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                         Text(greeting).font(.display(30, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
                         Text("\(learned.filter { $0.hasPrefix(version.prefix) }.count) words learned.").font(.subheadline).foregroundStyle(Ink.secondary)
                     }
@@ -41,11 +43,16 @@ struct HomeView: View {
             .rootChrome()
             .appDestinations()
         }
+        .task(id: day) {
+            try? await Task.sleep(for: .seconds(Date.now.dayEnd.timeIntervalSinceNow + 1))
+            if !Task.isCancelled { day = Date.now.dayKey }
+        }
     }
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: .now)
-        return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+        // Before 4 a.m. it is still the evening of the study day shown above.
+        return h < Date.rolloverHour || h >= 18 ? "Good evening" : h < 12 ? "Good morning" : "Good afternoon"
     }
 }
 

@@ -100,10 +100,9 @@ enum FSRS {
     static func dayCount(from a: Date, to b: Date, cal: Calendar = .current) -> Int {
         cal.dateComponents([.day], from: studyDay(a, cal: cal), to: studyDay(b, cal: cal)).day ?? 0
     }
-    /// A day interval falls due at the start of its study day, not at the hour of the answer, so the whole day's cards
-    /// are ready together whenever you sit down to study (Anki's way; the web keeps the exact hour).
+    /// A day interval falls due at the hour of the answer, `days` later, as on the web; reminders round it up to the hour.
     static func dueDay(_ now: Date, _ days: Int, cal: Calendar = .current) -> Date {
-        cal.date(byAdding: .day, value: days, to: studyDay(now, cal: cal))!
+        cal.date(byAdding: .day, value: days, to: now)!
     }
 
     /// `id` (the word) seeds the fuzz; without one the interval is exact.
@@ -179,8 +178,8 @@ enum FSRS {
         assert(next(step1, .hard, now: t0.addingTimeInterval(600)).stability >= step1.stability, "Same-day Hard never lowers stability")
         var vn = Calendar(identifier: .gregorian); vn.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
         let nine = vn.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 9))!, late = vn.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 2))!
-        assert(dueDay(nine, 1, cal: vn) == vn.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 4)), "1d at 9 a.m. is due 4 a.m. tomorrow")
-        assert(dayCount(from: nine, to: late, cal: vn) == 0 && dueDay(late, 1, cal: vn) == dueDay(nine, 1, cal: vn), "2 a.m. still counts as the evening before")
+        assert(dueDay(nine, 1, cal: vn) == vn.date(from: DateComponents(year: 2026, month: 3, day: 11, hour: 9)), "1d at 9 a.m. is due 9 a.m. tomorrow")
+        assert(dayCount(from: nine, to: late, cal: vn) == 0, "2 a.m. still counts as the evening before")
         let lapse = next(learned, .again, now: later)
         assert(lapse.state == .relearning && lapse.lapses == 1 && lapse.stability <= learned.stability, "Again forgets")
         let spread = Set((0..<40).map { fuzz(30, elapsed: 10, seed: "w\($0)") })

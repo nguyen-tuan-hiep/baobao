@@ -54,6 +54,19 @@ enum Progress {
         (days.first { $0.key == date.dayKey }?.seconds ?? 0) / 60
     }
 
+    /// Day intervals used to fall due at 4 a.m.; move those cards back to the hour of their last answer, once.
+    @MainActor static func restoreDueHours(in context: ModelContext, cal: Calendar = .current) {
+        let key = "dueHoursRestored"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let cards = (try? context.fetch(FetchDescriptor<Card>())) ?? []
+        for card in cards where card.state == .review {
+            guard let last = card.lastReview, card.due == FSRS.studyDay(card.due, cal: cal) else { continue }
+            card.due = FSRS.dueDay(last, FSRS.dayCount(from: last, to: card.due, cal: cal), cal: cal)
+        }
+        try? context.save()
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
     /// Every way of marking words learned comes through here, so the chime plays once per action, not per word.
     @MainActor static func learn(_ words: [Word], lessonId: String, existing: Set<String>, in context: ModelContext) {
         let new = words.filter { !existing.contains($0.id) }

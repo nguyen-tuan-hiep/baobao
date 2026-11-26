@@ -11,7 +11,8 @@ struct BaobaoApp: App {
 
     init() {
         Fonts.register()
-        LiveActions.handle = LiveStudy.handle
+        LiveActions.handle = LiveStudy.handle; AudioSession.ambient(); Sfx.prepare()
+        Progress.restoreDueHours(in: Self.container.mainContext)
         #if DEBUG
         FSRS.selfCheck()
         Reminders.selfCheck()

@@ -131,8 +131,7 @@ import SwiftData
     func start(_ lesson: Lesson) {
         guard !lesson.words.isEmpty else { return }
         stop()
-        _ = Speech.shared // sets the playback audio session
-        try? AVAudioSession.sharedInstance().setActive(true)
+        AudioSession.speech()
         self.lesson = lesson
         index = 0
         playing = true
@@ -148,6 +147,7 @@ import SwiftData
         let a = activity
         activity = nil
         Task { await a?.end(nil, dismissalPolicy: .immediate) }
+        AudioSession.ambient()
     }
 
     func handle(_ action: String) {

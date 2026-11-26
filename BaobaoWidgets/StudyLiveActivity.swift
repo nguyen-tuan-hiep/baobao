@@ -9,8 +9,9 @@ struct StudyLiveActivity: Widget {
         ActivityConfiguration(for: StudyActivity.self) { context in
             LockScreen(kind: context.attributes.kind, title: context.attributes.title, s: context.state, stale: context.isStale)
                 .padding(16)
-                .activityBackgroundTint(Ink.card)
-                .activitySystemActionForegroundColor(Ink.label)
+                // Clear lets the Lock Screen's own glass show through, as behind notifications.
+                .activityBackgroundTint(.clear)
+                .activitySystemActionForegroundColor(.primary)
                 .widgetURL(link(context.attributes.kind))
         } dynamicIsland: { context in
             let kind = context.attributes.kind, s = context.state
@@ -110,8 +111,10 @@ private struct Controls: View {
             } else {
                 Button(intent: LiveAction("flip")) {
                     Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").font(.footnote.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
+                        .foregroundStyle(Palette.ink)
                 }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Palette.streak)
+                // Solid orange like the streak ring, with dark text as on the app's orange.
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Palette.streak)
             }
         case .listen:
             HStack(spacing: 10) {
@@ -193,14 +196,14 @@ private struct LockScreen: View {
                     .accessibilityHidden(true)
                 main.frame(maxWidth: .infinity, alignment: .leading)
                 if kind == .listen {
-                    Text("\(s.left)/\(s.done)").font(.display(17, .black)).monospacedDigit().foregroundStyle(Ink.secondary)
+                    Text("\(s.left)/\(s.done)").font(.display(17, .black)).monospacedDigit().foregroundStyle(.secondary)
                 } else {
                     GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 46, height: 46)
                 }
             }
             Controls(kind: kind, s: s)
         }
-        .foregroundStyle(Ink.label)
+        .foregroundStyle(.primary)
     }
 
     @ViewBuilder private var main: some View {
@@ -208,7 +211,7 @@ private struct LockScreen: View {
         case .review where s.left == 0:
             VStack(alignment: .leading, spacing: 1) {
                 Text("All caught up").font(.display(19, .heavy))
-                Text("\(s.done) \(s.done == 1 ? "card" : "cards") reviewed · \(s.minutes) / \(s.goal) min today").font(.footnote).foregroundStyle(Ink.secondary)
+                Text("\(s.done) \(s.done == 1 ? "card" : "cards") reviewed · \(s.minutes) / \(s.goal) min today").font(.footnote).foregroundStyle(.secondary)
             }
         case .review, .listen:
             HStack(spacing: 12) {
@@ -216,12 +219,12 @@ private struct LockScreen: View {
                 VStack(alignment: .leading, spacing: 1) {
                     if kind == .listen || s.flipped {
                         Text(s.pinyin).font(.display(16, .heavy)).foregroundStyle(Palette.good).lineLimit(1)
-                        Text(s.meaning).font(.footnote).foregroundStyle(Ink.secondary).lineLimit(2)
+                        Text(s.meaning).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     } else {
                         Text("Review").font(.display(16, .heavy))
-                        Text("\(s.left) left · \(s.done) done").font(.footnote).monospacedDigit().foregroundStyle(Ink.secondary)
+                        Text("\(s.left) left · \(s.done) done").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                     }
-                    if kind == .listen { Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Ink.tertiary).lineLimit(1) }
+                    if kind == .listen { Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).lineLimit(1) }
                 }
             }
         case .streak:
