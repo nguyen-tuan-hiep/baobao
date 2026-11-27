@@ -26,6 +26,9 @@ struct ReviewView: View {
     /// The card just thrown off. It stays hidden until the next takes its place: the review list updates a beat
     /// after the answer, and without this the old card would snap back to centre, back face up, for a moment.
     @State private var gone: String?
+    /// The answers take the place of Show answer under the same finger; they wait a beat after the flip so a quick
+    /// second tap (or a tap that lands as they appear) doesn't grade the card unseen.
+    @State private var armed = false
     /// Baobao's reaction to the last answer, held a moment in the space under the buttons.
     @State private var reaction: Rating?
 
@@ -45,9 +48,7 @@ struct ReviewView: View {
                         }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
                     } else {
-                        Self.chip("\(due.count) due", "rectangle.on.rectangle")
-                        ReviewedToday(prefix: prefix)
-                        Spacer()
+                        SessionProgress(prefix: prefix, left: due.count)
                         if !mine.isEmpty {
                             Button { picking = true } label: {
                                 Label("Custom study", systemImage: "rectangle.stack").font(.footnote.weight(.semibold)).padding(.horizontal, 4).frame(minHeight: 24)
@@ -60,8 +61,10 @@ struct ReviewView: View {
                     if deck.index < deck.ids.count, let entry = Catalog.wordIndex[deck.ids[deck.index]] {
                         card(entry.word, id: "custom-\(deck.index)", rated: false) { _ in }
                         if flipped {
-                            Button { nextCustom() } label: { Text("Next") }
+                            Button { nextCustom() } label: { Text("Next").frame(minHeight: 62) }
                                 .buttonStyle(.inkPillFull)
+                        } else {
+                            showAnswer
                         }
                     } else {
                         empty(mood: .happy, art: "baobao-cheer", title: "Deck done", text: "You went through \(deck.ids.count) words. Your review schedule is unchanged.") {
@@ -270,7 +273,19 @@ struct ReviewView: View {
                     .buttonStyle(SoftStyle(radius: 22))
                 }
             }
+            .allowsHitTesting(armed)
+            .task { armed = false; try? await Task.sleep(for: .milliseconds(400)); armed = true }
+        } else {
+            showAnswer
         }
+    }
+
+    /// The one action while the front is up, in the spot the answers will take (both 62pt tall).
+    private var showAnswer: some View {
+        Button { flipped = true } label: {
+            Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").frame(minHeight: 62)
+        }
+        .buttonStyle(.inkPillFull)
     }
 
     private func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
@@ -305,18 +320,29 @@ struct ReviewView: View {
     }
 }
 
-/// Today's answers in this course. Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review
+/// Today's answers against what's still due, as a bar. Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review
 /// screen every frame doesn't run through the whole review history.
-private struct ReviewedToday: View {
+private struct SessionProgress: View {
     let prefix: String
+    let left: Int
     @Query private var logs: [ReviewLog]
-    init(prefix: String) {
-        self.prefix = prefix
+    init(prefix: String, left: Int) {
+        self.prefix = prefix; self.left = left
         // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
         let start = FSRS.studyDay(.now)
         _logs = Query(filter: #Predicate<ReviewLog> { $0.date >= start })
     }
-    var body: some View { ReviewView.chip("\(logs.filter { $0.wordId.hasPrefix(prefix) }.count) today", "checkmark") }
+    var body: some View {
+        let done = logs.filter { $0.wordId.hasPrefix(prefix) }.count
+        HStack(spacing: 10) {
+            ProgressView(value: Double(done), total: Double(max(done + left, 1))).tint(Palette.tone(3))
+            Text(left == 0 ? "Done" : "\(left) left").font(.footnote.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+        }
+        .padding(.horizontal, 14).frame(minHeight: 32).glassCard(radius: 16)
+        .animation(.snappy, value: done)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(done) answered today, \(left) left")
+    }
 }
 
 /// The card turns over like a real one; each face shows only while it faces the viewer.
@@ -328,18 +354,20 @@ private struct Flashcard: View {
         ZStack {
             face {
                 Text(word.hanzi).font(.han(96)).minimumScaleFactor(0.4).lineLimit(1)
-                Text("Tap to turn over").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
             face {
+                Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
-                Text(word.pinyin).font(.title2.weight(.semibold))
-                Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
-                HStack(spacing: 14) {
-                    if let e = word.emoji { Text(e).font(.largeTitle) }
-                    SpeakButton(text: word.hanzi, size: 48)
+                Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
+                // Short, so it clears the Again and Good labels on the card's edges.
+                Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 6)
+                HStack(spacing: 8) {
+                    Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
+                    if let e = word.emoji { Text(e).font(.title2) }
                 }
-                .padding(.top, 6)
+                SpeakButton(text: word.hanzi, size: 48).padding(.top, 8)
+                Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: true))
             .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
