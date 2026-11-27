@@ -176,9 +176,12 @@ private struct LevelSection: View {
                     }
                 }
                 .padding(.bottom, 10)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                // A short drop, not .move(edge: .top): that starts the list a whole list-height up, over the rows above.
+                .transition(.opacity.combined(with: .offset(y: -10)))
             }
         }
+        // Closing, the level below slides up over lessons still fading out; the edge hides them like a drawer.
+        .clipped()
     }
 }
 
