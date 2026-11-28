@@ -266,3 +266,58 @@ struct SectionTitle: View {
         .padding(.top, 8)
     }
 }
+
+// MARK: - Floating card
+
+/// A card floating over dimmed paper, inset from the screen's edges: it rises and grows into place, and drops away
+/// faster than it came. Tapping outside closes it.
+private struct FloatingCard<Card: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let card: () -> Card
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            // Always here, so each layer below gets its own transition.
+            ZStack(alignment: .bottom) {
+                if isPresented {
+                    Color.black.opacity(0.28).ignoresSafeArea()
+                        .onTapGesture { isPresented = false }
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                    card()
+                        .padding(.horizontal, 24).padding(.top, 28).padding(.bottom, 30)
+                        .frame(maxWidth: .infinity)
+                        .background(Ink.card, in: .rect(cornerRadius: 46, style: .continuous))
+                        .shadow(color: .black.opacity(0.18), radius: 30, y: 10)
+                        .padding(8)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .scale(scale: 0.92, anchor: .bottom)),
+                                                removal: .move(edge: .bottom)))
+                        .accessibilityAddTraits(.isModal)
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .animation(isPresented ? .spring(duration: 0.4, bounce: 0.18) : .easeIn(duration: 0.2), value: isPresented)
+        }
+    }
+}
+
+extension View {
+    func floatingCard<Card: View>(isPresented: Binding<Bool>, @ViewBuilder card: @escaping () -> Card) -> some View {
+        modifier(FloatingCard(isPresented: isPresented, card: card))
+    }
+}
+
+/// Shown once when today's study time reaches the daily goal.
+struct GoalCard: View {
+    let close: () -> Void
+    @AppStorage(Settings.dailyGoal) private var goal = 15
+    var body: some View {
+        VStack(spacing: 10) {
+            StreakFlame(lit: true).font(.system(size: 56)).padding(.bottom, 4)
+            Text("Daily goal reached").font(.display(28, .black, relativeTo: .title)).foregroundStyle(Ink.label)
+            Text("\(goal) minutes of Chinese today. Your streak is safe.")
+                .font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+            Button("Nice", action: close).buttonStyle(.inkPillFull).padding(.top, 10)
+        }
+    }
+}

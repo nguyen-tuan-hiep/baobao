@@ -15,6 +15,8 @@ struct RootView: View {
     @State private var celebrating: Lesson?
     /// Counts the times today's study time reaches the daily goal, for the haptic.
     @State private var goalReached = 0
+    @State private var goalCard = false
+    @State private var streakCard = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
@@ -41,6 +43,12 @@ struct RootView: View {
         .overlay {
             if let lesson = celebrating {
                 LessonCelebration(lesson: lesson) { withAnimation(.easeOut(duration: 0.2)) { celebrating = nil } }
+            }
+        }
+        .floatingCard(isPresented: $goalCard) { GoalCard { goalCard = false } }
+        .overlay {
+            if streakCard {
+                StreakCelebration { withAnimation(.easeOut(duration: 0.2)) { streakCard = false } }.transition(.opacity)
             }
         }
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
@@ -158,11 +166,13 @@ struct RootView: View {
             let key = now.dayKey
             let today = (try? context.fetch(FetchDescriptor<StudyDay>(predicate: #Predicate { $0.key == key })))?.first
             let goal = (UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15) * 60
+            let before = today?.seconds ?? 0
             if let today {
-                let before = today.seconds
                 today.seconds += seconds
-                if before < goal && today.seconds >= goal { goalReached += 1; Sfx.play(.goal) }
+                if before < goal && today.seconds >= goal { goalReached += 1; goalCard = true; Sfx.play(.goal) }
             } else { context.insert(StudyDay(key: key, seconds: seconds)) }
+            // Today's first minute counts the day toward the streak (see Progress.streak).
+            if before < 60 && before + seconds >= 60 && !goalCard { streakCard = true }
             let due = dueCount()
             if due != dueSeen { dueSeen = due }
             LiveStudy.minutesChanged()
@@ -174,6 +184,8 @@ struct RootView: View {
     private func debugHooks() {
         assert(Tones.of("xièxie", count: 2) == [4, 5] && Tones.of("nǐ hǎo", count: 2) == [3, 3])
         let d = UserDefaults.standard
+        if d.bool(forKey: "goalCard") { Task { try? await Task.sleep(for: .seconds(2.5)); goalCard = true } }
+        if d.bool(forKey: "streakCard") { Task { try? await Task.sleep(for: .seconds(2.5)); streakCard = true } }
         if d.bool(forKey: "celebrate") { celebrating = Catalog.books.first?.lessons.first }
         if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
         if let f = d.string(forKey: "restore") {
@@ -347,6 +359,7 @@ private struct MenuPanel: View {
                 }
                 .padding(.horizontal, 4)
                 TodayCard().padding(.top, 24)
+                LearnedCard().padding(.top, 12)
                 Text("Course version").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.top, 24).padding(.bottom, 8).padding(.leading, 4)
                 VersionPicker()
                 VStack(spacing: 0) {
@@ -384,5 +397,28 @@ private struct MenuPanel: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Words learned in the chosen course, out of all its words.
+private struct LearnedCard: View {
+    @Query private var cards: [Card]
+    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
+    var body: some View {
+        let version = HSKVersion(rawValue: versionRaw) ?? .v3
+        let learned = cards.filter { $0.wordId.hasPrefix(version.prefix) }.count
+        let total = Catalog.books(version).reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "character.book.closed").font(.title3).foregroundStyle(Palette.tone(4))
+                Text("Words learned").font(.display(17, .heavy, relativeTo: .headline))
+            }
+            Text("\(Text("\(learned)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(total) words").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary))")
+            ProgressBar(value: Double(learned) / Double(max(total, 1))).padding(.top, 4)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+        .accessibilityElement(children: .combine)
     }
 }

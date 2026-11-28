@@ -48,13 +48,9 @@ struct ReviewView: View {
                         }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
                     } else {
-                        SessionProgress(prefix: prefix, left: due.count)
-                        if !mine.isEmpty {
-                            Button { picking = true } label: {
-                                Label("Custom study", systemImage: "rectangle.stack").font(.footnote.weight(.semibold)).padding(.horizontal, 4).frame(minHeight: 24)
-                            }
-                            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
-                        }
+                        let learning = due.filter { $0.state == .learning || $0.state == .relearning }.count
+                        SessionProgress(prefix: prefix, learning: learning, review: due.count - learning,
+                                        custom: mine.isEmpty ? nil : { picking = true })
                     }
                 }
                 if let deck = custom {
@@ -63,6 +59,7 @@ struct ReviewView: View {
                         if flipped {
                             Button { nextCustom() } label: { Text("Next").frame(minHeight: 62) }
                                 .buttonStyle(.inkPillFull)
+                                .transition(.blurReplace)
                         } else {
                             showAnswer
                         }
@@ -75,7 +72,8 @@ struct ReviewView: View {
                         }
                     }
                 } else if let card = due.first, let entry = Catalog.wordIndex[card.wordId] {
-                    self.card(entry.word, id: card.wordId) { r in grade(card, r, last: due.count == 1) }
+                    // In a ZStack that outlives each card, so Baobao isn't re-inserted (blurring in again) with the next card.
+                    ZStack { self.card(entry.word, id: card.wordId) { r in grade(card, r, last: due.count == 1) } }
                         // Under the buttons so he never covers a card: the answer being swiped toward, then the one given.
                         // An overlay, so he takes no room from the card; it hangs below the card by the buttons' height.
                         // shortcut: assumes the 62pt button row; at the largest text sizes he may touch it.
@@ -186,7 +184,7 @@ struct ReviewView: View {
             .sensoryFeedback(.selection, trigger: reach >= 1 ? r : nil)
             .opacity(gone == id ? 0 : 1)
             .id(id)
-            .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity).combined(with: .offset(y: 12)), removal: .identity))
+            .transition(Self.arrive)
             .padding(.top, 4)
     }
 
@@ -200,6 +198,8 @@ struct ReviewView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
     }
 
+    /// The next card blurs into place; the old one has already flown off.
+    private static let arrive = AnyTransition.asymmetric(insertion: AnyTransition(.blurReplace), removal: .identity)
     private static let threshold: CGFloat = 100
     private static func rating(_ d: CGSize) -> Rating? {
         guard hypot(d.width, d.height) > 24 else { return nil }
@@ -257,6 +257,7 @@ struct ReviewView: View {
         .frame(maxWidth: .infinity)
         .glassCard(radius: 36)
         .padding(.top, 4)
+        .transition(.blurReplace)
     }
 
     @ViewBuilder private func answerBar(_ card: Card, last: Bool) -> some View {
@@ -274,6 +275,7 @@ struct ReviewView: View {
                 }
             }
             .allowsHitTesting(armed)
+            .transition(.blurReplace)
             .task { armed = false; try? await Task.sleep(for: .milliseconds(400)); armed = true }
         } else {
             showAnswer
@@ -282,10 +284,12 @@ struct ReviewView: View {
 
     /// The one action while the front is up, in the spot the answers will take (both 62pt tall).
     private var showAnswer: some View {
-        Button { flipped = true } label: {
+        // Animated so the buttons under the card swap in place, the old blurring out as the new blur in.
+        Button { withAnimation(.smooth(duration: 0.35)) { flipped = true } } label: {
             Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").frame(minHeight: 62)
         }
         .buttonStyle(.inkPillFull)
+        .transition(.blurReplace)
     }
 
     private func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
@@ -320,28 +324,54 @@ struct ReviewView: View {
     }
 }
 
-/// Today's answers against what's still due, as a bar. Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review
-/// screen every frame doesn't run through the whole review history.
+/// Today's cards by where they stand: in learning, due, answered.
+/// Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review screen every frame
+/// doesn't run through the whole review history.
 private struct SessionProgress: View {
     let prefix: String
-    let left: Int
+    let learning: Int
+    let review: Int
+    var custom: (() -> Void)?
     @Query private var logs: [ReviewLog]
-    init(prefix: String, left: Int) {
-        self.prefix = prefix; self.left = left
+    init(prefix: String, learning: Int, review: Int, custom: (() -> Void)?) {
+        self.prefix = prefix; self.learning = learning; self.review = review; self.custom = custom
         // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
         let start = FSRS.studyDay(.now)
         _logs = Query(filter: #Predicate<ReviewLog> { $0.date >= start })
     }
+
     var body: some View {
         let done = logs.filter { $0.wordId.hasPrefix(prefix) }.count
-        HStack(spacing: 10) {
-            ProgressView(value: Double(done), total: Double(max(done + left, 1))).tint(Palette.tone(3))
-            Text(left == 0 ? "Done" : "\(left) left").font(.footnote.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+        HStack(spacing: 16) {
+            stat(learning, "Learning", Palette.tone(1))
+            stat(review, "Due", Palette.tone(4))
+            stat(done, "Done", Palette.tone(3))
+            Spacer(minLength: 0)
+            if let custom {
+                Button(action: custom) {
+                    // On narrow phones the label shortens rather than crowding the counts.
+                    ViewThatFits(in: .horizontal) {
+                        Label("Custom study", systemImage: "rectangle.stack")
+                        Label("Custom", systemImage: "rectangle.stack")
+                    }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Ink.label).lineLimit(1)
+                    .padding(.horizontal, 14).frame(minHeight: 44).background(Ink.paper, in: .capsule)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel("Custom study")
+            }
         }
-        .padding(.horizontal, 14).frame(minHeight: 32).glassCard(radius: 16)
-        .animation(.snappy, value: done)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) answered today, \(left) left")
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .glassCard(radius: 22)
+        .animation(.snappy, value: [learning, review, done])
+    }
+
+    private func stat(_ n: Int, _ label: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(n)").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(color).contentTransition(.numericText())
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(Ink.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -374,7 +404,7 @@ private struct Flashcard: View {
         }
         .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
         .animation(.spring(response: 0.55, dampingFraction: 0.82), value: flipped)
-        .onTapGesture { flipped.toggle() }
+        .onTapGesture { withAnimation(.smooth(duration: 0.35)) { flipped.toggle() } }
         .sensoryFeedback(.impact(weight: .light), trigger: flipped)
         .accessibilityElement(children: .combine)
         .accessibilityHint(flipped ? "" : "Double tap to show the answer")

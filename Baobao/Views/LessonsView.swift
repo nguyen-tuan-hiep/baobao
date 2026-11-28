@@ -303,6 +303,7 @@ struct LessonDetailView: View {
     @AppStorage(Settings.showPinyin) private var showPinyin = true
     @State private var open: Word?
     @State private var filter = Filter.all
+    @State private var printing = false
     @Environment(\.menu) private var menu
     @Environment(\.frontPage) private var frontPage
 
@@ -377,6 +378,9 @@ struct LessonDetailView: View {
                 Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button("Writing practice sheet", systemImage: "printer") { printing = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(showPinyin ? "Hide pinyin" : "Show pinyin", systemImage: showPinyin ? "eye" : "eye.slash") {
                     withAnimation(.smooth) { showPinyin.toggle() }
                 }
@@ -388,6 +392,7 @@ struct LessonDetailView: View {
         .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
         .sensoryFeedback(.selection, trigger: showPinyin)
         .sheet(item: $open) { WordSheet(word: $0, markable: false) }
+        .sheet(isPresented: $printing) { WorksheetPreview(lesson: lesson, level: book.level) }
     }
 
     /// Title, one bead per word, and Baobao, who cheers once the lesson is learned.
@@ -456,7 +461,7 @@ enum Tones {
 }
 
 /// The hanzi with each character in its tone's colour.
-private struct ToneHanzi: View {
+struct ToneHanzi: View {
     let word: Word
     var body: some View {
         let chars = Array(word.hanzi)
@@ -513,10 +518,18 @@ private struct WordCard: View {
                 Spacer(minLength: 0)
                 Button(action: toggle) {
                     ZStack {
-                        Circle().fill(learned ? Palette.good : .clear)
-                        if learned { Image(systemName: "checkmark").font(.system(size: 15, weight: .black)).foregroundStyle(Ink.card) }
-                        else { Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
+                        if learned {
+                            // Stamped on: lands from large and faint, with one small bounce.
+                            Image(systemName: "checkmark").font(.system(size: 15, weight: .black)).foregroundStyle(Ink.card)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Palette.good, in: .circle)
+                                .transition(.asymmetric(insertion: .scale(scale: 1.6).combined(with: .opacity), removal: .opacity))
+                        } else {
+                            Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                .transition(.opacity)
+                        }
                     }
+                    .animation(.bouncy(duration: 0.35, extraBounce: 0.15), value: learned)
                     .frame(width: 38, height: 38)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)

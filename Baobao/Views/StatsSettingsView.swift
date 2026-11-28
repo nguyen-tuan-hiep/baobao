@@ -35,6 +35,8 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Your progress", title: "Stats")
 
+                WordCloud(count: mine.count, words: mine.compactMap { Catalog.wordIndex[$0.wordId]?.word })
+
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Total study time").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                     Text("\(Text(total >= 60 ? (Double(total) / 60).formatted(.number.precision(.fractionLength(1))) : "\(total)").font(.display(40, .black)))\(Text(total >= 60 ? " hours" : " min").font(.display(20, .bold)))")
@@ -225,6 +227,7 @@ struct SettingsView: View {
                 Picker(selection: $theme) {
                     Text("System").tag("system"); Text("Light").tag("light"); Text("Dark").tag("dark")
                 } label: { Label("Theme", systemImage: "circle.lefthalf.filled") }
+                AppIconPicker()
             }
 
             Section {
@@ -282,3 +285,54 @@ struct SettingsView: View {
     }
 }
 
+
+/// The home screen icon: Baobao, or one of seven other pictures of Chinese.
+private struct AppIconPicker: View {
+    /// `name` is the alternate icon's asset (nil for the main one); `art` a small copy the picker can show.
+    private static let icons: [(name: String?, art: String, label: String)] = [
+        (nil, "icon-classic", "Classic"), ("AppIcon-Hanzi", "icon-hanzi", "汉"), ("AppIcon-Seal", "icon-seal", "Seal"),
+        ("AppIcon-Steamer", "icon-steamer", "Steamer"), ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tones", "icon-tones", "Tones"),
+        ("AppIcon-Cards", "icon-cards", "Cards"), ("AppIcon-Hello", "icon-hello", "你好"),
+    ]
+    @State private var current = UIApplication.shared.alternateIconName
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("App icon", systemImage: "app.badge")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    ForEach(Self.icons, id: \.art) { icon in
+                        let on = current == icon.name
+                        Button { choose(icon.name) } label: {
+                            VStack(spacing: 6) {
+                                Image(icon.art).resizable().frame(width: 60, height: 60)
+                                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                                    .padding(4)
+                                    .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.label, lineWidth: 2.5).opacity(on ? 1 : 0) }
+                                    .scaleEffect(on ? 1 : 0.92)
+                                Text(icon.label).font(.caption.weight(on ? .bold : .regular)).foregroundStyle(on ? Ink.label : Ink.secondary)
+                            }
+                        }
+                        .buttonStyle(.press)
+                        .accessibilityLabel("\(icon.label) icon")
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollClipDisabled()
+        }
+        .sensoryFeedback(.selection, trigger: current)
+    }
+
+    private func choose(_ name: String?) {
+        guard name != current else { return }
+        let before = current
+        withAnimation(.bouncy(duration: 0.35)) { current = name }
+        Task {
+            // iOS shows its own "You have changed the icon" alert; on failure the ring goes back.
+            do { try await UIApplication.shared.setAlternateIconName(name) }
+            catch { withAnimation(.bouncy(duration: 0.35)) { current = before } }
+        }
+    }
+}
