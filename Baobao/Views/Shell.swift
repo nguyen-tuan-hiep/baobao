@@ -186,7 +186,7 @@ struct RootView: View {
         let d = UserDefaults.standard
         if d.bool(forKey: "goalCard") { Task { try? await Task.sleep(for: .seconds(2.5)); goalCard = true } }
         if d.bool(forKey: "streakCard") { Task { try? await Task.sleep(for: .seconds(2.5)); streakCard = true } }
-        if d.bool(forKey: "celebrate") { celebrating = Catalog.books.first?.lessons.first }
+        if d.bool(forKey: "celebrate") { Task { try? await Task.sleep(for: .seconds(4)); celebrating = Catalog.books.first?.lessons.first } }
         if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
         if let f = d.string(forKey: "restore") {
             do { try Backup.restore(try Backup.parse(try Data(contentsOf: URL(fileURLWithPath: f))), in: context); print("restore: ok") }

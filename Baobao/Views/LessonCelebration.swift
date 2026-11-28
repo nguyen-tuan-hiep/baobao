@@ -16,7 +16,7 @@ struct LessonCelebration: View {
         /// How high each hop goes, in bun heights.
         static let heights: [Double] = [0.9, 0.65, 0.4]
         static let text = 0.75...1.15, sparkle = 0.55
-        static let burst = 0.50, secondBurst = 1.15
+        static let cannons = 0.2, burst = 0.50, secondBurst = 1.15
         static let end = 3.6, fade = 0.3
     }
 
@@ -51,8 +51,14 @@ struct LessonCelebration: View {
         return ZStack {
             Color.black.opacity(0.58 * shown)
             if !reduceMotion {
-                Confetti(t: t, origin: CGPoint(x: mid.x, y: mid.y - bun * 0.1), bursts: [Beat.burst, Beat.secondBurst])
-                    .allowsHitTesting(false)
+                // Two cannons from the bottom corners, then Baobao's own pop on its first and second hops.
+                Confetti(t: t, bursts: [
+                    .init(at: Beat.cannons, origin: CGPoint(x: -10, y: size.height + 10), angle: -.pi * 0.34, spread: 0.32, speed: size.height * 2.8, count: 70),
+                    .init(at: Beat.cannons, origin: CGPoint(x: size.width + 10, y: size.height + 10), angle: -.pi * 0.66, spread: 0.32, speed: size.height * 2.8, count: 70),
+                    .init(at: Beat.burst, origin: CGPoint(x: mid.x, y: mid.y - bun * 0.1), angle: -.pi / 2, spread: 0.84, speed: 900, count: 44),
+                    .init(at: Beat.secondBurst, origin: CGPoint(x: mid.x, y: mid.y - bun * 0.1), angle: -.pi / 2, spread: 0.84, speed: 900, count: 20),
+                ])
+                .allowsHitTesting(false)
                 ForEach(0..<4) { i in sparkle(i, t, bun).position(x: mid.x + Self.sparkleSpots[i].x * bun, y: mid.y + Self.sparkleSpots[i].y * bun) }
             }
             BaobaoMark(mood: .happy)
@@ -119,38 +125,53 @@ struct LessonCelebration: View {
     private func spring(_ x: Double) -> Double { x <= 0 ? 0 : x >= 1 ? 1 : 1 - exp(-6 * x) * cos(9 * x) }
 }
 
-/// Confetti bursting up and out of one point, then falling: the paths are plain physics of a fixed set of pieces.
+/// Paper confetti: bursts from a few points, slowed by the air, then flutters down, each piece flipping and swaying.
+/// The paths are plain physics of a fixed set of pieces, so every replay looks the same.
 private struct Confetti: View {
     let t: Double
-    let origin: CGPoint
-    /// When each burst goes off, in seconds on the clock.
-    let bursts: [Double]
+    let bursts: [Burst]
 
-    private struct Piece { let angle, speed, size, spin, hue: Double; let round: Bool; let burst: Int }
-    private static let colors: [Color] = [Palette.streak, Palette.streakCore, Color(hex: Palette.pink), Color(hex: Palette.blue),
-                                          Color(hex: Palette.green), Color(hex: Palette.lilac)]
-    private static let pieces: [Piece] = (0..<64).map { i in
-        func r(_ k: Int) -> Double { let x = sin(Double(i * 127 + k * 311) * 12.9898) * 43758.5453; return x - x.rounded(.down) }
-        return Piece(angle: -.pi * (0.08 + 0.84 * r(1)), speed: 340 + 560 * r(2), size: 7 + 7 * r(3), spin: (r(4) - 0.5) * 14,
-                     hue: r(5) * Double(colors.count), round: r(6) < 0.3, burst: i < 44 ? 0 : 1)
+    struct Burst {
+        /// When it goes off, in seconds on the clock; where from; the middle of its fan (radians, up is -π/2) and its width
+        /// (fraction of π); top launch speed (points a second before drag); how many pieces.
+        let at: Double, origin: CGPoint, angle: Double, spread: Double, speed: Double, count: Int
     }
 
+    private static let colors: [Color] = [Palette.streak, Palette.streakCore, Color(hex: Palette.pink), Color(hex: Palette.blue),
+                                          Color(hex: Palette.green), Color(hex: Palette.lilac)]
+    private static let life = 3.2
+
     var body: some View {
-        Canvas { ctx, size in
-            for piece in Self.pieces {
-                let tau = t - bursts[min(piece.burst, bursts.count - 1)]
-                guard tau > 0, tau < 2.6 else { continue }
-                // Fast at first, then drag slows it, and gravity takes over.
-                let travel = piece.speed * (1 - exp(-3 * tau)) / 3
-                let x = origin.x + cos(piece.angle) * travel
-                let y = origin.y + sin(piece.angle) * travel + 0.5 * 900 * tau * tau
-                var c = ctx
-                c.opacity = min(1, (2.6 - tau) / 0.6)
-                c.translateBy(x: x, y: y)
-                c.rotate(by: .radians(piece.spin * tau))
-                let rect = CGRect(x: -piece.size / 2, y: -piece.size * 0.3, width: piece.size, height: piece.size * 0.6)
-                let shape = piece.round ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: 2)
-                c.fill(shape, with: .color(Self.colors[Int(piece.hue) % Self.colors.count]))
+        Canvas { ctx, _ in
+            var n = 0
+            for burst in bursts {
+                let tau = t - burst.at
+                defer { n += burst.count }
+                guard tau > 0, tau < Self.life else { continue }
+                for j in 0..<burst.count {
+                    let i = n + j
+                    func r(_ k: Int) -> Double { let x = sin(Double(i * 127 + k * 311) * 12.9898) * 43758.5453; return x - x.rounded(.down) }
+                    let angle = burst.angle + (r(1) - 0.5) * .pi * burst.spread
+                    let speed = burst.speed * (0.45 + 0.55 * r(2))
+                    // Air drag eats the launch fast; then it falls at a gentle terminal speed, swaying side to side.
+                    let travel = speed * (1 - exp(-3.2 * tau)) / 3.2
+                    let fall = 230 * (tau - (1 - exp(-2.2 * tau)) / 2.2) * 2.2
+                    let sway = sin(tau * (3 + 3 * r(3)) + r(4) * 6) * 18 * min(tau, 1)
+                    let x = burst.origin.x + cos(angle) * travel + sway
+                    let y = burst.origin.y + sin(angle) * travel + fall
+                    let size = 8 + 8 * r(5)
+                    var c = ctx
+                    c.opacity = min(1, (Self.life - tau) / 0.6)
+                    c.translateBy(x: x, y: y)
+                    c.rotate(by: .radians(r(6) * 6 + (r(7) - 0.5) * 10 * tau))
+                    // Flipping over: the piece narrows to an edge and widens again.
+                    c.scaleBy(x: 1, y: max(abs(cos(tau * (5 + 6 * r(8)) + r(9) * 3)), 0.08))
+                    let kind = Int(r(10) * 10)
+                    let rect = kind < 6 ? CGRect(x: -size / 2, y: -size * 0.3, width: size, height: size * 0.6)  // paper strip
+                                        : CGRect(x: -size * 0.35, y: -size * 0.35, width: size * 0.7, height: size * 0.7) // dot
+                    let shape = kind < 6 ? Path(roundedRect: rect, cornerRadius: 1.5) : Path(ellipseIn: rect)
+                    c.fill(shape, with: .color(Self.colors[Int(r(11) * Double(Self.colors.count)) % Self.colors.count]))
+                }
             }
         }
     }
