@@ -150,13 +150,16 @@ enum Progress {
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
         let learning = { (c: Card) in c.state == .learning || c.state == .relearning }
         let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
-        let seen = mine.filter { $0.state != .new && isDue($0, now: now) }
-            .sorted { learning($0) == learning($1) ? $0.due < $1.due : !learning($0) }
+        let order = { (a: Card, b: Card) in learning(a) == learning(b) ? a.due < b.due : !learning(a) }
+        let seen = mine.filter { $0.state != .new && $0.due <= now }.sorted(by: order)
         let today = now.dayKey
         let started = mine.filter { $0.firstReview?.dayKey == today }.count
         let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
         let fresh = mine.filter { $0.state == .new }.sorted { $0.created < $1.created }.prefix(max(0, limit - started))
-        return seen + fresh
+        // Learn ahead only once nothing else is left (as the web's buildQueue), so a card just answered
+        // doesn't come straight back while other words wait.
+        if seen.isEmpty && fresh.isEmpty { return mine.filter { $0.state != .new && isDue($0, now: now) }.sorted(by: order) }
+        return seen + Array(fresh)
     }
 
     @MainActor static func grade(_ card: Card, _ rating: Rating, in context: ModelContext, now: Date = .now) {
