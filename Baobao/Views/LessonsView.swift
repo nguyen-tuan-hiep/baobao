@@ -442,7 +442,8 @@ struct LessonDetailView: View {
     }
 
     private func toggle(_ word: Word, _ learned: Set<String>) {
-        withAnimation(.smooth) {
+        // Snappy, so the card turns with the chime and knock rather than after them.
+        withAnimation(.snappy(duration: 0.25)) {
             if learned.contains(word.id) { Progress.forget([word.id], cards: cards, in: context) }
             else { Progress.learn([word], lessonId: lesson.id, existing: learned, in: context) }
         }
@@ -523,13 +524,13 @@ private struct WordCard: View {
                             Image(systemName: "checkmark").font(.system(size: 15, weight: .black)).foregroundStyle(Ink.card)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .background(Palette.good, in: .circle)
-                                .transition(.asymmetric(insertion: .scale(scale: 1.6).combined(with: .opacity), removal: .opacity))
+                                .transition(.asymmetric(insertion: .scale(scale: 1.35).combined(with: .opacity), removal: .opacity))
                         } else {
                             Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                                 .transition(.opacity)
                         }
                     }
-                    .animation(.bouncy(duration: 0.35, extraBounce: 0.15), value: learned)
+                    .animation(.snappy(duration: 0.2, extraBounce: 0.12), value: learned)
                     .frame(width: 38, height: 38)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)

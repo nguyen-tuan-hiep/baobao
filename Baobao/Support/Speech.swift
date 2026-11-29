@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreHaptics
 import UIKit
 
 /// The app's audio session. Normally ambient, so interface sounds mix with the learner's music, follow the volume
@@ -63,13 +62,27 @@ enum Settings {
     static let reminderTime = "reminderTime"
     static let soundEffects = "soundEffects"
     static let defaultRate = 0.42
-    // Spaced repetition, with the web app's defaults.
-    static let retention = "fsrsRetention"
-    static let maxInterval = "fsrsMaxInterval"
-    static let learnAhead = "fsrsLearnAhead"
+    // Spaced repetition: the web app's names and defaults, so sync and backups carry them as-is.
+    static let retention = "desiredRetention"
+    static let maxInterval = "maximumInterval"
+    static let learnAhead = "learnAheadMinutes"
+    static let newPerDay = "newCardsPerDay"
     static let defaultRetention = 0.9
     static let defaultMaxInterval = 3650
     static let defaultLearnAhead = 20
+    static let defaultNewPerDay = 20
+    /// The settings sync carries, with the range each may take.
+    static let synced: [(key: String, range: ClosedRange<Double>)] =
+        [(retention, 0.7...0.99), (newPerDay, 0...999), (maxInterval, 1...36500), (learnAhead, 0...1440)]
+
+    /// Moves values saved under the old names (before they matched the web app's), once.
+    static func migrate(_ d: UserDefaults = .standard) {
+        for (old, new) in [("fsrsRetention", retention), ("fsrsMaxInterval", maxInterval), ("fsrsLearnAhead", learnAhead)] {
+            guard let v = d.object(forKey: old) else { continue }
+            if d.object(forKey: new) == nil { d.set(v, forKey: new) }
+            d.removeObject(forKey: old)
+        }
+    }
 }
 
 /// Short interface sounds, made by tools/make-sounds.py. Played as media in the ambient session (see AudioSession):
@@ -102,30 +115,13 @@ enum Settings {
     static func answer(_ r: Rating) { play([.again, .hard, .good, .easy][r.rawValue - 1]) }
 }
 
-/// Haptics stronger than SwiftUI's sensoryFeedback offers. Not tied to the Sound effects setting.
+/// Haptics SwiftUI's sensoryFeedback can't time exactly. Not tied to the Sound effects setting.
 @MainActor enum Haptics {
-    private static var engine: CHHapticEngine?
+    private static let impact = UIImpactFeedbackGenerator(style: .medium)
 
-    /// A word marked learned: two full-strength knocks over a short rumble, like a stamp.
+    /// A word marked learned: the same medium knock as holding a card for its menu, fired with the chime.
     static func learned() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
-        do {
-            if engine == nil {
-                let e = try CHHapticEngine()
-                e.isAutoShutdownEnabled = true
-                e.resetHandler = { Task { @MainActor in engine = nil } }
-                engine = e
-            }
-            func knock(_ t: TimeInterval, _ i: Float) -> CHHapticEvent {
-                CHHapticEvent(eventType: .hapticTransient, parameters: [.init(parameterID: .hapticIntensity, value: i), .init(parameterID: .hapticSharpness, value: 0.7)], relativeTime: t)
-            }
-            let rumble = CHHapticEvent(eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: 1), .init(parameterID: .hapticSharpness, value: 0.2)], relativeTime: 0, duration: 0.18)
-            let fade = CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [.init(relativeTime: 0, value: 1), .init(relativeTime: 0.18, value: 0)], relativeTime: 0)
-            let pattern = try CHHapticPattern(events: [knock(0, 1), rumble, knock(0.1, 0.9)], parameterCurves: [fade])
-            try engine?.start()
-            try engine?.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
-        } catch {
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 1)
-        }
+        impact.impactOccurred()
+        impact.prepare()
     }
 }

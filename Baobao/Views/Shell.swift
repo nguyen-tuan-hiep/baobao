@@ -17,6 +17,9 @@ struct RootView: View {
     @State private var goalReached = 0
     @State private var goalCard = false
     @State private var streakCard = false
+    /// The streak card waits while the keyboard is up, so it never covers a field being typed in (the Sync Key alert).
+    @State private var keyboardUp = false
+    @State private var streakWaiting = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
@@ -52,6 +55,11 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            keyboardUp = false
+            if streakWaiting { streakWaiting = false; withAnimation(.easeOut(duration: 0.2)) { streakCard = true } }
+        }
         .task(id: phase == .active) { await clock() }
         // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
         .onChange(of: phase, initial: true) { _, now in
@@ -62,7 +70,9 @@ struct RootView: View {
                 if reminders && !cards.isEmpty { Task { await Reminders.requestPermission() } }
                 LiveStudy.review(answered: false)
                 LiveStudy.planStreak()
+                Task { await Sync.run() }
             } else if now == .background {
+                Sync.inBackground()
                 let banner = LiveStudy.planDue(enabled: reminders)
                 Reminders.schedule(cards.filter { $0.wordId.hasPrefix(prefix) }.map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
                 if widgetSnapshot().save() { WidgetCenter.shared.reloadAllTimelines() }
@@ -111,7 +121,7 @@ struct RootView: View {
 
     private func dueCount() -> Int {
         let prefix = (HSKVersion(rawValue: version) ?? .v3).prefix
-        return cards.filter { $0.wordId.hasPrefix(prefix) && Progress.isDue($0) }.count
+        return Progress.queue(cards, prefix: prefix).count
     }
 
     /// What the widgets show, for the course in use: see WidgetSnapshot.
@@ -119,8 +129,9 @@ struct RootView: View {
         let course = HSKVersion(rawValue: version) ?? .v3
         let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
         let mine = cards.filter { $0.wordId.hasPrefix(course.prefix) }
-        // A learning step counts as due a little early, as Progress.isDue does.
-        let due = mine.map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
+        // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
+        let allowed = Set(Progress.queue(mine, prefix: course.prefix, now: now).filter { $0.state == .new }.map(\.wordId))
+        let due = mine.filter { $0.state != .new || allowed.contains($0.wordId) }.map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
         let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
         let books = Catalog.books(course)
         let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
@@ -172,7 +183,7 @@ struct RootView: View {
                 if before < goal && today.seconds >= goal { goalReached += 1; goalCard = true; Sfx.play(.goal) }
             } else { context.insert(StudyDay(key: key, seconds: seconds)) }
             // Today's first minute counts the day toward the streak (see Progress.streak).
-            if before < 60 && before + seconds >= 60 && !goalCard { streakCard = true }
+            if before < 60 && before + seconds >= 60 && !goalCard { if keyboardUp { streakWaiting = true } else { streakCard = true } }
             let due = dueCount()
             if due != dueSeen { dueSeen = due }
             LiveStudy.minutesChanged()

@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import SwiftData
 import Charts
@@ -138,6 +139,7 @@ struct SettingsView: View {
     @AppStorage(Settings.retention) private var retention = Settings.defaultRetention
     @AppStorage(Settings.maxInterval) private var maxInterval = Settings.defaultMaxInterval
     @AppStorage(Settings.learnAhead) private var learnAhead = Settings.defaultLearnAhead
+    @AppStorage(Settings.newPerDay) private var newPerDay = Settings.defaultNewPerDay
     @AppStorage(Settings.reminders) private var reminders = true
     @AppStorage(Settings.reminderTime) private var reminderTime = -1
     @AppStorage(Settings.soundEffects) private var soundEffects = true
@@ -157,6 +159,7 @@ struct SettingsView: View {
 
     var body: some View {
         let defaults = retention == Settings.defaultRetention && maxInterval == Settings.defaultMaxInterval && learnAhead == Settings.defaultLearnAhead
+            && newPerDay == Settings.defaultNewPerDay
         Form {
             Section {
                 Stepper(value: $goal, in: 5...120, step: 5) {
@@ -190,8 +193,11 @@ struct SettingsView: View {
 
             Section {
                 Picker(selection: $retention) {
-                    ForEach([0.8, 0.85, 0.9, 0.95, 0.97, 0.99], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
+                    ForEach([0.8, 0.85, 0.9, 0.95, 0.99], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
                 } label: { Label("Desired retention", systemImage: "brain.head.profile") }
+                Picker(selection: $newPerDay) {
+                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)").tag($0) }
+                } label: { Label("New words a day", systemImage: "square.stack.3d.up") }
                 Picker(selection: $maxInterval) {
                     ForEach([(365, "1 year"), (1095, "3 years"), (1825, "5 years"), (2920, "8 years"), (3650, "10 years")], id: \.0) { Text($0.1).tag($0.0) }
                 } label: { Label("Maximum interval", systemImage: "calendar") }
@@ -200,6 +206,7 @@ struct SettingsView: View {
                 } label: { Label("Learn ahead", systemImage: "forward") }
                 Button("Restore Defaults", systemImage: "arrow.counterclockwise") {
                     retention = Settings.defaultRetention; maxInterval = Settings.defaultMaxInterval; learnAhead = Settings.defaultLearnAhead
+                    newPerDay = Settings.defaultNewPerDay
                 }
                 .disabled(defaults)
             } header: { Text("Spaced repetition · FSRS-6") } footer: {
@@ -230,6 +237,8 @@ struct SettingsView: View {
                 AppIconPicker()
             }
 
+            SyncSection()
+
             Section {
                 Button("Export Backup", systemImage: "square.and.arrow.up") {
                     do { exportFile = BackupFile(data: try Backup.export(context)) } catch { message = error.localizedDescription }
@@ -249,7 +258,7 @@ struct SettingsView: View {
             Button("Erase All Progress", role: .destructive) {
                 do { try Backup.erase(context); message = "All progress erased." } catch { message = error.localizedDescription }
             }
-        } message: { Text("Learned words, review history and study time are deleted. This cannot be undone. Export a backup first to keep a copy.") }
+        } message: { Text("Learned words, review history and study time are deleted. This cannot be undone. Export a backup first to keep a copy. Sync is turned off; your other devices keep their progress.") }
 
             } header: { Text("Data") } footer: {
                 Text("A JSON file in the same format as the web app, so you can move progress between them. Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0").")
@@ -286,13 +295,88 @@ struct SettingsView: View {
 }
 
 
+/// Sync with the web app and other devices: one private Sync Key, no account.
+private struct SyncSection: View {
+    @State private var entering = false
+    @State private var typed = ""
+    @State private var showQR = false
+    private var status: Sync.Status { Sync.status }
+
+    var body: some View {
+        Section {
+            if let key = status.key {
+                LabeledContent {
+                    Text(key).font(.footnote.monospaced()).textSelection(.enabled).multilineTextAlignment(.trailing)
+                } label: { Label("Sync Key", systemImage: "key") }
+                Button("Copy Key", systemImage: "doc.on.doc") { UIPasteboard.general.string = key }
+                if let web = Sync.web {
+                    Button("Show QR Code for the Web", systemImage: "qrcode") { showQR = true }
+                        .sheet(isPresented: $showQR) { PairingCode(link: "\(web.absoluteString)#sync=\(key)") }
+                }
+                Button { Task { await Sync.run() } } label: {
+                    LabeledContent {
+                        if status.syncing { ProgressView() }
+                        else if let last = status.lastSync { Text(last, format: .relative(presentation: .named)) }
+                    } label: { Label("Sync Now", systemImage: "arrow.triangle.2.circlepath") }
+                }
+                .disabled(status.syncing)
+                Button(role: .destructive) { Sync.setKey(nil) } label: {
+                    Label { Text("Turn Off Sync") } icon: { Image(systemName: "icloud.slash").foregroundStyle(.red) }
+                }
+                .foregroundStyle(.red)
+            } else {
+                Button("Turn On Sync", systemImage: "arrow.triangle.2.circlepath") { Sync.setKey(Sync.newKey()) }
+                Button("Use a Key I Already Have", systemImage: "key") { typed = ""; entering = true }
+            }
+        } header: { Text("Sync") } footer: {
+            if let error = status.error { Text(error).foregroundStyle(.red) }
+            else if status.key != nil { Text("Enter this key in the web app (Settings › Sync) or on another iPhone or iPad. Anyone with the key can see and change your progress, so keep it private.") }
+            else { Text("Keep progress the same on the web and your other devices. No account: your devices share a private Sync Key.") }
+        }
+        .alert("Sync Key", isPresented: $entering) {
+            TextField("XXXX-XXXX-…", text: $typed).keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled().font(.body.monospaced())
+            Button("Cancel", role: .cancel) {}
+            Button("Connect") { if let k = Sync.normalize(typed) { Sync.setKey(k) } else { Sync.status.error = "A Sync Key has 32 letters and digits." } }
+        } message: { Text("The key from Settings › Sync on your other device.") }
+    }
+}
+
+/// The pairing link as a QR code: scanned with the camera, it opens the web app already connected.
+private struct PairingCode: View {
+    let link: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let image = Self.qr(link) {
+                    Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
+                        .padding(16).background(.white, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+                Text("Scan with the camera on the device that has the web app open, or open the link there.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private static func qr(_ text: String) -> UIImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8); f.correctionLevel = "M"
+        guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
 /// The home screen icon: Baobao, or one of seven other pictures of Chinese.
 private struct AppIconPicker: View {
     /// `name` is the alternate icon's asset (nil for the main one); `art` a small copy the picker can show.
     private static let icons: [(name: String?, art: String, label: String)] = [
-        (nil, "icon-classic", "Classic"), ("AppIcon-Hanzi", "icon-hanzi", "汉"), ("AppIcon-Seal", "icon-seal", "Seal"),
-        ("AppIcon-Steamer", "icon-steamer", "Steamer"), ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tones", "icon-tones", "Tones"),
-        ("AppIcon-Cards", "icon-cards", "Cards"), ("AppIcon-Hello", "icon-hello", "你好"),
+        (nil, "icon-classic", "Classic"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Panda", "icon-panda", "Panda"),
+        ("AppIcon-Steamer", "icon-steamer", "Steamer"), ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tea", "icon-tea", "Tea"),
+        ("AppIcon-Fan", "icon-fan", "Fan"), ("AppIcon-Hello", "icon-hello", "Hello"),
     ]
     @State private var current = UIApplication.shared.alternateIconName
 

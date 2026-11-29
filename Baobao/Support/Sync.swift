@@ -1,0 +1,336 @@
+import CryptoKit
+import Foundation
+import Observation
+import Security
+import SwiftData
+import UIKit
+
+/// Local-first sync with the web app through the Cloudflare Worker in learn-chinese/worker. No account: devices that
+/// share a Sync Key share one space. Records are the backup v5 rows (see Backup), so the web reads them as-is:
+///   card    "flash:<wordId>"          newer `updatedAt` wins
+///   lesson  wordId                     learned (`done.vocab`) or not; newer wins. Here: a Card, or a Forgotten row
+///   review  "flash:<wordId>@<ISO>"     append-only
+///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
+///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
+/// End-to-end encrypted, the same way as the web's syncCrypto.ts: the server sees only kind, a hidden id, the time
+/// and ciphertext, and authenticates with a token derived from the key, never the key itself.
+@MainActor enum Sync {
+    /// The deployed Worker. Set "syncServer" to http://localhost:8787 to use a `wrangler dev` on this Mac from the simulator.
+    static var server: URL { URL(string: UserDefaults.standard.string(forKey: "syncServer") ?? "https://hanyu-sync.hanyu-sync.workers.dev")! }
+    /// The web app, for the pairing link in the QR code ("syncWeb" overrides).
+    static var web: URL? { URL(string: UserDefaults.standard.string(forKey: "syncWeb") ?? "https://nguyen-tuan-hiep.github.io/learn-chinese/") }
+
+    @MainActor @Observable final class Status {
+        var key: String? = Sync.storedKey()
+        var syncing = false
+        var lastSync: Date? = UserDefaults.standard.object(forKey: "syncLast") as? Date
+        var error: String?
+    }
+    static let status = Status()
+
+    private static let d = UserDefaults.standard
+    private static var device: String {
+        if let id = d.string(forKey: "syncDevice") { return id }
+        let id = base32(random(5)); d.set(id, forKey: "syncDevice"); return id
+    }
+    private static var cursor: Int { get { d.integer(forKey: "syncCursor") } set { d.set(newValue, forKey: "syncCursor") } }
+    /// When the last push started (seconds since 1970); 0 pushes everything.
+    private static var lastPush: Double { get { d.double(forKey: "syncLastPush") } set { d.set(newValue, forKey: "syncLastPush") } }
+
+    // MARK: Key
+
+    private static func random(_ n: Int) -> [UInt8] {
+        var b = [UInt8](repeating: 0, count: n)
+        _ = SecRandomCopyBytes(kSecRandomDefault, n, &b)
+        return b
+    }
+
+    private static func base32(_ bytes: [UInt8]) -> String {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+        var out = "", value = 0, bits = 0
+        for b in bytes {
+            value = (value << 8) | Int(b); bits += 8
+            while bits >= 5 { out.append(alphabet[(value >> (bits - 5)) & 31]); bits -= 5 }
+        }
+        if bits > 0 { out.append(alphabet[(value << (5 - bits)) & 31]) }
+        return out
+    }
+
+    private static func grouped(_ k: String) -> String {
+        stride(from: 0, to: k.count, by: 4).map { i in String(k.dropFirst(i).prefix(4)) }.joined(separator: "-")
+    }
+
+    private static func unbase32(_ s: String) -> [UInt8] {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+        var out: [UInt8] = [], value = 0, bits = 0
+        for ch in s {
+            value = (value << 5) | (alphabet.firstIndex(of: ch) ?? 0); bits += 5
+            if bits >= 8 { out.append(UInt8((value >> (bits - 8)) & 255)); bits -= 8 }
+        }
+        return out
+    }
+
+    // MARK: Encryption (HKDF-SHA256 → auth token, AES-256-GCM key, HMAC key for ids)
+
+    struct Keys { let auth: String; let enc: SymmetricKey; let ids: SymmetricKey }
+
+    static func keys(_ key: String) -> Keys {
+        let ikm = SymmetricKey(data: unbase32(key.filter { $0 != "-" }))
+        func derive(_ info: String, _ n: Int) -> SymmetricKey {
+            HKDF<SHA256>.deriveKey(inputKeyMaterial: ikm, salt: Data("baobao-sync-v1".utf8), info: Data(info.utf8), outputByteCount: n)
+        }
+        return Keys(auth: derive("auth", 20).withUnsafeBytes { base32([UInt8]($0)) }, enc: derive("enc", 32), ids: derive("ids", 32))
+    }
+
+    static func hide(_ k: Keys, _ kind: String, _ id: String) -> String {
+        Data(HMAC<SHA256>.authenticationCode(for: Data("\(kind)\n\(id)".utf8), using: k.ids)).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+
+    /// What the server stores: the id hidden, `{id, data}` sealed with `kind\nhiddenId` as associated data.
+    static func lock(_ k: Keys, _ c: [String: Any]) throws -> [String: Any] {
+        let kind = c["kind"] as? String ?? "", id = c["id"] as? String ?? "", hid = hide(k, kind, id)
+        let plain = try JSONSerialization.data(withJSONObject: ["id": id, "data": c["data"] ?? NSNull()])
+        let box = try AES.GCM.seal(plain, using: k.enc, authenticating: Data("\(kind)\n\(hid)".utf8))
+        return ["kind": kind, "id": hid, "data": box.combined!.base64EncodedString(), "updatedAt": c["updatedAt"] ?? 0]
+    }
+
+    /// Nil for a record this key can't open (another key's, or tampered with).
+    static func unlock(_ k: Keys, _ c: [String: Any]) -> [String: Any]? {
+        guard let kind = c["kind"] as? String, let hid = c["id"] as? String, (c["deleted"] as? Bool) != true,
+              let s = c["data"] as? String, let raw = Data(base64Encoded: s), let box = try? AES.GCM.SealedBox(combined: raw),
+              let plain = try? AES.GCM.open(box, using: k.enc, authenticating: Data("\(kind)\n\(hid)".utf8)),
+              let o = (try? JSONSerialization.jsonObject(with: plain)) as? [String: Any], let id = o["id"] as? String, hide(k, kind, id) == hid
+        else { return nil }
+        return ["kind": kind, "id": id, "data": o["data"] ?? NSNull(), "updatedAt": c["updatedAt"] ?? 0]
+    }
+
+    /// 20 random bytes as 32 base32 characters, grouped for reading: "K7QD-…".
+    static func newKey() -> String { grouped(base32(random(20))) }
+
+    /// A key as typed or pasted (any case, with or without dashes), or nil when it isn't one.
+    static func normalize(_ input: String) -> String? {
+        let k = input.uppercased().filter { $0 != "-" && !$0.isWhitespace }
+        return k.count == 32 && k.allSatisfy({ "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".contains($0) }) ? grouped(k) : nil
+    }
+
+    private static let keychain: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "app.baobao.hanyu.sync"]
+
+    fileprivate static func storedKey() -> String? {
+        var q = keychain; q[kSecReturnData as String] = true
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Turns sync on with this key (new or pasted) and starts over: push everything, pull everything. Nil turns it off.
+    static func setKey(_ key: String?) {
+        SecItemDelete(keychain as CFDictionary)
+        if let key {
+            var q = keychain
+            q[kSecValueData as String] = Data(key.utf8)
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(q as CFDictionary, nil)
+        }
+        cursor = 0; lastPush = 0
+        status.key = key; status.lastSync = nil; status.error = nil
+        d.removeObject(forKey: "syncLast")
+        if key != nil { Task { await run() } }
+    }
+
+    /// After a restore: push every record again, so the restored progress reaches the other devices.
+    static func pushEverything() { lastPush = 0; soon() }
+
+    // MARK: When
+
+    private static var pending: Task<Void, Never>?
+    /// Syncs a few seconds after the last change, so a burst of answers goes up together.
+    static func soon() {
+        guard status.key != nil else { return }
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { await run() }
+        }
+    }
+
+    /// Leaving the app: one last push, with the few seconds iOS grants for it.
+    static func inBackground() {
+        guard status.key != nil else { return }
+        var id = UIBackgroundTaskIdentifier.invalid
+        id = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(id) }
+        Task { await run(); UIApplication.shared.endBackgroundTask(id) }
+    }
+
+    // MARK: Round trip
+
+    private static var running = false
+    private static var again = false
+
+    /// Pushes this device's changes and pulls the others'. Calls during a sync queue one more run.
+    static func run() async {
+        guard let key = status.key else { return }
+        if running { again = true; return }
+        running = true; status.syncing = true; status.error = nil
+        defer {
+            running = false; status.syncing = false
+            if again { again = false; Task { await run() } }
+        }
+        let context = BaobaoApp.container.mainContext
+        do {
+            let started = Date.now
+            let keys = Self.keys(key)
+            let changes = try collect(since: lastPush, in: context).map { try lock(keys, $0) }
+            var at = 0, more = true
+            while at < changes.count || more {
+                let page = Array(changes[at..<min(at + 500, changes.count)])
+                var req = URLRequest(url: server.appending(path: "sync"))
+                req.httpMethod = "POST"
+                req.setValue("Bearer \(keys.auth)", forHTTPHeaderField: "Authorization")
+                req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                req.httpBody = try JSONSerialization.data(withJSONObject: ["since": cursor, "device": device, "changes": page])
+                let (data, response) = try await URLSession.shared.data(for: req)
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if code == 401 { throw Failure("This Sync Key is not valid.") }
+                guard code == 200, let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let pulled = body["changes"] as? [[String: Any]], let next = (body["cursor"] as? NSNumber)?.intValue else {
+                    throw Failure("Sync failed (\(code)).")
+                }
+                apply(pulled.compactMap { unlock(keys, $0) }, in: context)
+                try context.save()
+                cursor = next; more = body["more"] as? Bool ?? false; at += 500
+            }
+            lastPush = started.timeIntervalSince1970
+            status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
+        } catch let e as Failure {
+            status.error = e.message
+        } catch {
+            status.error = "Could not reach the sync server."
+        }
+    }
+
+    private struct Failure: Error { let message: String; init(_ m: String) { message = m } }
+
+    private static func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
+
+    /// Records changed since the last push (all of them on the first).
+    private static func collect(since: Double, in context: ModelContext) throws -> [[String: Any]] {
+        let first = since == 0, after = Date(timeIntervalSince1970: since)
+        let cards = try context.fetch(FetchDescriptor<Card>())
+        let logs = try context.fetch(FetchDescriptor<ReviewLog>())
+        let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
+        let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
+        var out: [[String: Any]] = []
+        func add(_ kind: String, _ id: String, _ data: Any, _ at: Date) { out.append(["kind": kind, "id": id, "data": data, "updatedAt": ms(at)]) }
+
+        for c in cards {
+            // Cards from before sync carry no stamp; their last answer is the next best thing.
+            let stamp = c.updatedAt > .distantPast ? c.updatedAt : c.lastReview ?? c.created
+            if first || stamp > after { add("card", "flash:\(c.wordId)", Backup.cardRow(c, reps: reps[c.wordId] ?? 0), stamp) }
+            // A word is learned from when its card was made; this keeps both sides comparing the same time.
+            if first || c.created > after { add("lesson", c.wordId, ["lessonId": c.wordId, "done": ["vocab": ms(c.created)]], c.created) }
+        }
+        for f in try context.fetch(FetchDescriptor<Forgotten>()) where first || f.at > after {
+            add("lesson", f.wordId, ["lessonId": f.wordId, "done": [String: Any]()], f.at)
+        }
+        for log in logs where first || log.date > after {
+            guard let c = byWord[log.wordId] else { continue }
+            add("review", "flash:\(log.wordId)@\(Backup.string(log.date))", Backup.reviewRow(log, card: c), log.date)
+        }
+        // Days only grow, and only today's can still change: send each one touched since the last push.
+        let fromDay = after.dayKey
+        for day in try context.fetch(FetchDescriptor<StudyDay>()) where first || day.key >= fromDay {
+            let own = day.seconds - day.remote
+            if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
+        }
+        // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
+        var seen = settingsSeen
+        for (key, _) in Settings.synced {
+            guard let v = (d.object(forKey: key) as? NSNumber)?.doubleValue else { continue } // never set: the default
+            var at = seen[key]?[1] ?? 1 // set before sync existed: oldest possible, so any real change wins
+            if seen[key]?[0] != v { if seen[key] != nil { at = ms(.now) }; seen[key] = [v, at] }
+            if first || at > since * 1000 { add("setting", key, ["value": v], Date(timeIntervalSince1970: at / 1000)) }
+        }
+        settingsSeen = seen
+        return out
+    }
+
+    /// Each synced setting's value and stamp (ms) as last pushed or pulled.
+    private static var settingsSeen: [String: [Double]] {
+        get { d.dictionary(forKey: "syncSettings") as? [String: [Double]] ?? [:] }
+        set { d.set(newValue, forKey: "syncSettings") }
+    }
+
+    /// Applies what other devices pushed. Malformed records are skipped.
+    private static func apply(_ changes: [[String: Any]], in context: ModelContext) {
+        // Cards before lessons: a lesson row decides in the end whether the word is learned.
+        let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4]
+        let sorted = changes.sorted { order[$0["kind"] as? String ?? ""] ?? 9 < order[$1["kind"] as? String ?? ""] ?? 9 }
+        func card(_ id: String) -> Card? { (try? context.fetch(FetchDescriptor<Card>(predicate: #Predicate { $0.wordId == id })))?.first }
+        func forgotten(_ id: String) -> Forgotten? { (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first }
+        var touchedDays = Set<String>()
+
+        for c in sorted {
+            guard let kind = c["kind"] as? String, let id = c["id"] as? String, let ts = (c["updatedAt"] as? NSNumber)?.doubleValue,
+                  (c["deleted"] as? Bool) != true, let data = c["data"] as? [String: Any] else { continue }
+            let at = Date(timeIntervalSince1970: ts / 1000)
+            switch kind {
+            case "card":
+                guard let ref = data["ref"] as? String, id == "flash:\(ref)", let entry = Catalog.wordIndex[ref], let m = Backup.memory(data) else { continue }
+                if let local = card(ref) {
+                    let stamp = local.updatedAt > .distantPast ? local.updatedAt : local.lastReview ?? local.created
+                    if at > stamp { local.memory = m; local.updatedAt = at }
+                } else if (forgotten(ref)?.at ?? .distantPast) < at {
+                    // The other device answered it after this one took it out: it is learned again.
+                    let new = Card(wordId: ref, lessonId: entry.lesson.id, now: (try? Backup.date(data["createdAt"])) ?? at)
+                    new.memory = m; new.updatedAt = at
+                    context.insert(new)
+                    if let f = forgotten(ref) { context.delete(f) }
+                }
+            case "lesson":
+                // Rows for whole lessons (skipped, pronunciation done) are the web's alone.
+                guard let entry = Catalog.wordIndex[id], let done = data["done"] as? [String: Any] else { continue }
+                let local = card(id), gone = forgotten(id)
+                if at <= (local?.created ?? gone?.at ?? .distantPast) { continue }
+                if done["vocab"] != nil {
+                    if let local { local.created = at } else { context.insert(Card(wordId: id, lessonId: entry.lesson.id, now: at)) }
+                    if let gone { context.delete(gone) }
+                } else {
+                    if let local { context.delete(local) }
+                    if let gone { gone.at = at } else { context.insert(Forgotten(wordId: id, at: at)) }
+                }
+            case "review":
+                guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]),
+                      let rating = (data["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { continue }
+                let word = String(cardId.dropFirst(6))
+                let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
+                if !logs.contains(where: { abs($0.date.timeIntervalSince(when)) < 0.001 }) {
+                    context.insert(ReviewLog(date: when, wordId: word, rating: rating))
+                }
+            case "day":
+                guard !id.hasSuffix("@\(device)"), let key = data["date"] as? String, key.count == 10,
+                      let seconds = (data["seconds"] as? NSNumber)?.intValue, seconds >= 0 else { continue }
+                if let row = (try? context.fetch(FetchDescriptor<RemoteDay>(predicate: #Predicate { $0.id == id })))?.first {
+                    if row.updatedAt < at { row.seconds = seconds; row.updatedAt = at }
+                } else { context.insert(RemoteDay(id: id, key: key, seconds: seconds, updatedAt: at)) }
+                touchedDays.insert(key)
+            case "setting":
+                guard let range = Settings.synced.first(where: { $0.key == id })?.range,
+                      let v = (data["value"] as? NSNumber)?.doubleValue, range.contains(v), (settingsSeen[id]?[1] ?? 0) < ts else { continue }
+                if id == Settings.retention { d.set(v, forKey: id) } else { d.set(Int(v.rounded()), forKey: id) }
+                settingsSeen[id] = [v, ts]
+            default: continue
+            }
+        }
+        // Fold the other devices' time into each day, keeping this device's own.
+        for key in touchedDays {
+            let remote = ((try? context.fetch(FetchDescriptor<RemoteDay>(predicate: #Predicate { $0.key == key }))) ?? []).reduce(0) { $0 + $1.seconds }
+            if let day = (try? context.fetch(FetchDescriptor<StudyDay>(predicate: #Predicate { $0.key == key })))?.first {
+                day.seconds += remote - day.remote; day.remote = remote
+            } else {
+                let day = StudyDay(key: key, seconds: remote); day.remote = remote
+                context.insert(day)
+            }
+        }
+    }
+}

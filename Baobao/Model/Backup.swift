@@ -22,12 +22,12 @@ enum Backup {
 
     private static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
     private static let isoPlain = ISO8601DateFormatter()
-    private static func string(_ d: Date) -> String { iso.string(from: d) }
-    private static func date(_ v: Any?) throws -> Date {
+    static func string(_ d: Date) -> String { iso.string(from: d) }
+    static func date(_ v: Any?) throws -> Date {
         guard let s = v as? String, let d = iso.date(from: s) ?? isoPlain.date(from: s) else { throw Failure.format }
         return d
     }
-    private static func num(_ v: Any?) throws -> Double {
+    static func num(_ v: Any?) throws -> Double {
         guard let n = v as? NSNumber, n.doubleValue.isFinite, n.doubleValue >= 0 else { throw Failure.format }
         return n.doubleValue
     }
@@ -38,39 +38,52 @@ enum Backup {
         let days = try context.fetch(FetchDescriptor<StudyDay>())
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
-        func scheduled(_ c: Card) -> Int { c.lastReview.map { max(0, Calendar.current.dateComponents([.day], from: $0, to: c.due).day ?? 0) } ?? 0 }
-        func fsrs(_ c: Card) -> [String: Any] {
-            var o: [String: Any] = ["due": string(c.due), "stability": c.stability, "difficulty": c.difficulty, "elapsed_days": 0,
-                                    "scheduled_days": scheduled(c), "lapses": c.lapses, "learning_steps": c.step, "state": c.stateRaw]
-            if let l = c.lastReview { o["last_review"] = string(l) }
-            return o
-        }
-        var cardRows: [[String: Any]] = []
-        for c in cards {
-            var o = fsrs(c)
-            o.merge(["id": "flash:\(c.wordId)", "kind": "flash", "ref": c.wordId, "lessonId": c.lessonId,
-                     "createdAt": string(c.created), "reps": reps[c.wordId] ?? 0]) { $1 }
-            cardRows.append(o)
-        }
-        // shortcut: the app keeps only date and rating per review, so each log carries its card's current memory; store full logs if FSRS optimisation is added.
-        let reviewRows: [[String: Any]] = logs.compactMap { log in
-            guard let c = byWord[log.wordId] else { return nil }
-            var o = fsrs(c)
-            o.removeValue(forKey: "last_review"); o.removeValue(forKey: "lapses")
-            o.merge(["cardId": "flash:\(log.wordId)", "kind": "flash", "rating": log.rating, "date": log.date.dayKey,
-                     "review": string(log.date), "last_elapsed_days": 0]) { $1 }
-            return o
-        }
+        let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
+        let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0) } }
         let d = UserDefaults.standard
         let root: [String: Any] = [
             "format": "learn-chinese", "version": 5, "exportedAt": string(.now),
             "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
             "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [],
-            "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": 20,
+            "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
                             "maximumInterval": Int(FSRS.maxDays), "learnAheadMinutes": d.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead],
         ]
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    private static func fsrs(_ c: Card) -> [String: Any] {
+        let scheduled = c.lastReview.map { max(0, Calendar.current.dateComponents([.day], from: $0, to: c.due).day ?? 0) } ?? 0
+        var o: [String: Any] = ["due": string(c.due), "stability": c.stability, "difficulty": c.difficulty, "elapsed_days": 0,
+                                "scheduled_days": scheduled, "lapses": c.lapses, "learning_steps": c.step, "state": c.stateRaw]
+        if let l = c.lastReview { o["last_review"] = string(l) }
+        return o
+    }
+
+    /// A `cards` row; sync sends the same rows.
+    static func cardRow(_ c: Card, reps: Int) -> [String: Any] {
+        fsrs(c).merging(["id": "flash:\(c.wordId)", "kind": "flash", "ref": c.wordId, "lessonId": c.lessonId,
+                         "createdAt": string(c.created), "reps": reps]) { $1 }
+    }
+
+    /// A `reviews` row.
+    // shortcut: the app keeps only date and rating per review, so each log carries its card's current memory; store full logs if FSRS optimisation is added.
+    static func reviewRow(_ log: ReviewLog, card c: Card) -> [String: Any] {
+        var o = fsrs(c)
+        o.removeValue(forKey: "last_review"); o.removeValue(forKey: "lapses")
+        o.merge(["cardId": "flash:\(log.wordId)", "kind": "flash", "rating": log.rating, "date": log.date.dayKey,
+                 "review": string(log.date), "last_elapsed_days": 0]) { $1 }
+        return o
+    }
+
+    /// A card's memory from a `cards` row, or nil when the row is malformed.
+    static func memory(_ c: [String: Any]) -> Memory? {
+        guard let state = (c["state"] as? NSNumber)?.intValue, (0...3).contains(state),
+              let stability = try? num(c["stability"]), let difficulty = try? num(c["difficulty"]), let due = try? date(c["due"]) else { return nil }
+        let last = c["last_review"].flatMap { try? date($0) }
+        if state != 0 && last == nil { return nil }
+        return Memory(state: CardState(rawValue: state) ?? .new, step: (c["learning_steps"] as? NSNumber)?.intValue ?? 0,
+                      stability: stability, difficulty: difficulty, due: due, lastReview: last, lapses: (c["lapses"] as? NSNumber)?.intValue ?? 0)
     }
 
     /// Checks the whole file before anything is changed.
@@ -104,19 +117,19 @@ enum Backup {
     }
 
     /// Replaces all progress with the backup's.
-    static func restore(_ b: Contents, in context: ModelContext) throws {
+    @MainActor static func restore(_ b: Contents, in context: ModelContext) throws {
         try erase(context, save: false)
         for c in b.cards {
             let card = Card(wordId: c["ref"] as! String, lessonId: c["lessonId"] as! String, now: try date(c["createdAt"]))
-            card.memory = Memory(state: CardState(rawValue: (c["state"] as! NSNumber).intValue) ?? .new,
-                                 step: (c["learning_steps"] as? NSNumber)?.intValue ?? 0,
-                                 stability: try num(c["stability"]), difficulty: try num(c["difficulty"]), due: try date(c["due"]),
-                                 lastReview: c["last_review"].flatMap { try? date($0) }, lapses: (c["lapses"] as? NSNumber)?.intValue ?? 0)
+            guard let m = memory(c) else { throw Failure.format }
+            card.memory = m
+            // Restored progress wins over what other synced devices have.
+            card.updatedAt = .now
             context.insert(card)
         }
         let carded = Set(b.cards.compactMap { $0["ref"] as? String })
         for (id, when) in b.learned where !carded.contains(id) {
-            if let e = Catalog.wordIndex[id] { context.insert(Card(wordId: id, lessonId: e.lesson.id, now: when)) }
+            if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }
         }
         for r in b.reviews {
             context.insert(ReviewLog(date: try date(r["review"]), wordId: String((r["cardId"] as! String).dropFirst(6)), rating: (r["rating"] as! NSNumber).intValue))
@@ -126,15 +139,23 @@ enum Backup {
         if let v = (b.settings["desiredRetention"] as? NSNumber)?.doubleValue, (0.7...0.99).contains(v) { ud.set(v, forKey: Settings.retention) }
         if let v = (b.settings["maximumInterval"] as? NSNumber)?.intValue, (1...36500).contains(v) { ud.set(v, forKey: Settings.maxInterval) }
         if let v = (b.settings["learnAheadMinutes"] as? NSNumber)?.intValue, (0...1440).contains(v) { ud.set(v, forKey: Settings.learnAhead) }
+        if let v = (b.settings["newCardsPerDay"] as? NSNumber)?.intValue, (0...999).contains(v) { ud.set(v, forKey: Settings.newPerDay) }
         try context.save()
+        Sync.pushEverything()
     }
 
-    static func erase(_ context: ModelContext, save: Bool = true) throws {
+    @MainActor static func erase(_ context: ModelContext, save: Bool = true) throws {
         // One by one, not a batch delete: batch deletes skip the context, so open views kept showing the old rows.
         for c in try context.fetch(FetchDescriptor<Card>()) { context.delete(c) }
         for l in try context.fetch(FetchDescriptor<ReviewLog>()) { context.delete(l) }
         for d in try context.fetch(FetchDescriptor<StudyDay>()) { context.delete(d) }
-        if save { try context.save() }
+        for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
+        for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
+        if save {
+            try context.save()
+            // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.
+            Sync.setKey(nil)
+        }
     }
 }
 

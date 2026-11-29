@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The learned-word count in the middle, with up to 100 learned words as pastel bubbles orbiting it.
+/// The learned-word count in the middle, with up to 100 learned words as coloured bubbles orbiting it.
 /// They burst out of the centre when the card appears, then wander around it, each its own way.
 struct WordCloud: View {
     let count: Int
@@ -83,10 +83,10 @@ struct WordCloud: View {
     }
 }
 
-/// One word in a flat bubble, each word its own colour from a pastel set.
+/// One word in a flat bubble, each word its own colour from the app icons' bold set.
 private struct Bubble: View {
     let word: Word
-    private static let colors: [UInt32] = [0xff8ca5, 0xff8b85, 0xffbf69, 0xffe36e, 0x90e69c, 0x83dfcb, 0x89dfff, 0x83b6ff, 0xa6a0f5, 0xd6a0f5]
+    private static let colors: [UInt32] = [0xff4b4b, 0xff7a59, 0xff9600, 0xffc800, 0x58cc02, 0x00b8a9, 0x1cb0f6, 0x5865f2, 0xa560e8, 0xff6fa8]
 
     var body: some View {
         let chars = word.hanzi.count
@@ -94,8 +94,9 @@ private struct Bubble: View {
         // Stable per word, so a word keeps its colour between visits.
         let hex = Self.colors[word.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % Self.colors.count]
         Text(word.hanzi)
-            .font(.han(chars <= 1 ? 13 : chars == 2 ? 11 : 9))
-            .foregroundStyle(Palette.ink) // dark ink on pastel in both modes
+            .font(.han(chars <= 1 ? 13 : chars == 2 ? 11 : 9)).fontWeight(.bold)
+            // White on the bold colours; yellow is too light for it, so it keeps dark ink.
+            .foregroundStyle(hex == 0xffc800 ? Palette.ink : .white)
             .lineLimit(1).minimumScaleFactor(0.5)
             .padding(4)
             .frame(width: side, height: side)

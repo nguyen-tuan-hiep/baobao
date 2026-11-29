@@ -13,6 +13,10 @@ import SwiftData
     var due: Date
     var lastReview: Date?
     var lapses: Int
+    /// When this device last changed the card's schedule, for sync (newer wins). Never set on cards from before sync.
+    var updatedAt: Date = Date.distantPast
+    /// When this device first answered it, for the daily limit on new words. Nil for cards answered before it existed.
+    var firstReview: Date? = nil
 
     init(wordId: String, lessonId: String, now: Date = .now) {
         self.wordId = wordId; self.lessonId = lessonId; created = now
@@ -40,8 +44,27 @@ import SwiftData
 /// Seconds spent in the app on one study day ("2026-11-21", 4 a.m. to 4 a.m.: see Date.dayKey).
 @Model final class StudyDay {
     @Attribute(.unique) var key: String
+    /// All devices' time, so every screen reads one number; this device's own is `seconds - remote`.
     var seconds: Int
+    /// Other synced devices' time on this day (the sum of their RemoteDay rows).
+    var remote: Int = 0
     init(key: String, seconds: Int = 0) { self.key = key; self.seconds = seconds }
+}
+
+/// Another device's study time on one day, as last synced.
+@Model final class RemoteDay {
+    @Attribute(.unique) var id: String // "2026-11-21@DEVICE"
+    var key: String
+    var seconds: Int
+    var updatedAt: Date
+    init(id: String, key: String, seconds: Int, updatedAt: Date) { self.id = id; self.key = key; self.seconds = seconds; self.updatedAt = updatedAt }
+}
+
+/// A word taken back out of the review schedule, so sync tells the other devices and doesn't bring it back.
+@Model final class Forgotten {
+    @Attribute(.unique) var wordId: String
+    var at: Date
+    init(wordId: String, at: Date) { self.wordId = wordId; self.at = at }
 }
 
 enum Progress {
@@ -70,12 +93,26 @@ enum Progress {
     /// Every way of marking words learned comes through here, so the chime and knock play once per action, not per word.
     @MainActor static func learn(_ words: [Word], lessonId: String, existing: Set<String>, in context: ModelContext) {
         let new = words.filter { !existing.contains($0.id) }
-        for word in new { context.insert(Card(wordId: word.id, lessonId: lessonId)) }
-        if !new.isEmpty { Sfx.learned(); Haptics.learned() }
+        let now = Date.now
+        for word in new {
+            let card = Card(wordId: word.id, lessonId: lessonId, now: now)
+            card.updatedAt = now
+            context.insert(card)
+            let id = word.id
+            for f in (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id }))) ?? [] { context.delete(f) }
+        }
+        if !new.isEmpty { Sfx.learned(); Haptics.learned(); Sync.soon() }
     }
 
-    static func forget(_ wordIds: Set<String>, cards: [Card], in context: ModelContext) {
-        for card in cards where wordIds.contains(card.wordId) { context.delete(card) }
+    @MainActor static func forget(_ wordIds: Set<String>, cards: [Card], in context: ModelContext) {
+        let now = Date.now
+        for card in cards where wordIds.contains(card.wordId) {
+            let id = card.wordId
+            if let f = (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first { f.at = now }
+            else { context.insert(Forgotten(wordId: id, at: now)) }
+            context.delete(card)
+        }
+        Sync.soon()
     }
 
     /// Marks every word of a lesson learned, or takes them all back out of the review schedule.
@@ -93,15 +130,24 @@ enum Progress {
     }
 
     /// The review queue for a course, as the Review tab and the review Live Activity both ask it: reviews that are due
-    /// first (oldest first), then learning steps.
+    /// first (oldest first), then learning steps, then words never answered, up to the day's limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
         let learning = { (c: Card) in c.state == .learning || c.state == .relearning }
-        return cards.filter { $0.wordId.hasPrefix(prefix) && isDue($0, now: now) }
+        let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
+        let seen = mine.filter { $0.state != .new && isDue($0, now: now) }
             .sorted { learning($0) == learning($1) ? $0.due < $1.due : !learning($0) }
+        let today = now.dayKey
+        let started = mine.filter { $0.firstReview?.dayKey == today }.count
+        let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
+        let fresh = mine.filter { $0.state == .new }.sorted { $0.created < $1.created }.prefix(max(0, limit - started))
+        return seen + fresh
     }
 
-    static func grade(_ card: Card, _ rating: Rating, in context: ModelContext, now: Date = .now) {
+    @MainActor static func grade(_ card: Card, _ rating: Rating, in context: ModelContext, now: Date = .now) {
+        if card.state == .new { card.firstReview = now }
         card.memory = FSRS.next(card.memory, rating, now: now, id: card.wordId)
+        card.updatedAt = now
         context.insert(ReviewLog(date: now, wordId: card.wordId, rating: rating.rawValue))
+        Sync.soon()
     }
 }

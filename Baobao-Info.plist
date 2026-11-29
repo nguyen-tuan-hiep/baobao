@@ -16,6 +16,12 @@
 	<!-- Live Activities: a review session and a streak at risk (LiveStudy). -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<!-- Sync: plain http only to this Mac's local Worker (wrangler dev) while testing; the deployed Worker is https. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<!-- baobao://review, baobao://word/好吃: the links the widgets open. -->
 	<key>CFBundleURLTypes</key>
 	<array>
