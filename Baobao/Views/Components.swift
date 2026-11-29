@@ -10,7 +10,7 @@ enum AppTab: String, CaseIterable, Hashable {
 }
 
 /// Pages reached from the slide-out menu; they open on top of the current tab.
-enum MenuPage: Hashable { case stats, settings }
+enum MenuPage: Hashable { case saved, stats, settings }
 
 extension EnvironmentValues {
     @Entry var menu = MenuControl()
@@ -54,6 +54,7 @@ struct AppDestinations: ViewModifier {
             .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0) }
             .navigationDestination(for: MenuPage.self) { page in
                 switch page {
+                case .saved: SavedView()
                 case .stats: StatsView()
                 case .settings: SettingsView()
                 }
@@ -103,12 +104,64 @@ struct ProgressBar: View {
     }
 }
 
+/// The streak flame, drawn from the web's two-tone SVG (StreakFlame.tsx) so both apps show the same one.
+/// Unlit, it's a grey silhouette. `size` follows Dynamic Type like the text beside it. It sways like the web's.
 struct StreakFlame: View {
     var lit: Bool
+    @ScaledMetric private var side: CGFloat
+    init(lit: Bool, size: CGFloat = 20) { self.lit = lit; _side = ScaledMetric(wrappedValue: size) }
     var body: some View {
-        Image(systemName: "flame.fill")
-            .foregroundStyle(lit ? AnyShapeStyle(LinearGradient(colors: [Palette.streakCore, Palette.streak], startPoint: .bottom, endPoint: .top)) : AnyShapeStyle(Ink.dayOff))
+        Group {
+            if lit { Image("streak-flame").resizable() }
+            else { Image("streak-flame").resizable().renderingMode(.template).foregroundStyle(Ink.dayOff) }
+        }
+        .scaledToFit()
+        .frame(width: side, height: side)
+        .modifier(IdleMotion(tilt: 12))
+        .accessibilityHidden(true)
+    }
+}
+
+/// One of the two-tone icons drawn to match the streak flame (Assets: glyph-lessons, glyph-today(-hands), glyph-words;
+/// the web's GlyphIcons.tsx has the same drawings). Each moves as on the web: lessons bobs, words tilts, the clock's hands turn.
+struct Glyph: View {
+    var name: String
+    @ScaledMetric private var side: CGFloat
+    init(_ name: String, size: CGFloat = 20) { self.name = name; _side = ScaledMetric(wrappedValue: size) }
+    var body: some View {
+        Image("glyph-\(name)").resizable().scaledToFit()
+            .overlay { if name == "today" { Image("glyph-today-hands").resizable().scaledToFit().modifier(IdleMotion(spin: true)) } }
+            .frame(width: side, height: side)
+            .modifier(IdleMotion(tilt: name == "words" ? 8 : 0, bob: name == "lessons" ? side * 0.07 : 0))
             .accessibilityHidden(true)
+    }
+}
+
+/// The icons' gentle loop on the web's 2.4 s beat (index.css .flame / .glyph-*); still under Reduce Motion.
+private struct IdleMotion: ViewModifier {
+    var tilt: Double = 0
+    var bob: CGFloat = 0
+    var spin = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    private struct Pose { var angle = 0.0; var lift = 0.0; var turn = 0.0 }
+
+    func body(content: Content) -> some View {
+        if reduce { content } else {
+            content.keyframeAnimator(initialValue: Pose(), repeating: true) { view, p in
+                view
+                    .rotationEffect(.degrees(p.turn))
+                    .rotationEffect(.degrees(p.angle * tilt), anchor: UnitPoint(x: 0.5, y: 0.9))
+                    .offset(y: -p.lift * bob)
+            } keyframes: { _ in
+                // Like the CSS keyframes: tilt left at 25 %, right at 75 %; lift at 50 %; the hands one full turn.
+                KeyframeTrack(\.angle) {
+                    CubicKeyframe(-1, duration: 0.6); CubicKeyframe(1, duration: 1.2); CubicKeyframe(0, duration: 0.6)
+                }
+                KeyframeTrack(\.lift) { CubicKeyframe(1, duration: 1.2); CubicKeyframe(0, duration: 1.2) }
+                KeyframeTrack(\.turn) { if spin { CubicKeyframe(360, duration: 2.4) } else { LinearKeyframe(0, duration: 2.4) } }
+            }
+        }
     }
 }
 
@@ -119,7 +172,7 @@ struct TodayCard: View {
     var body: some View {
         let minutes = Progress.minutes(days), streak = Progress.streak(days)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) { StreakFlame(lit: minutes > 0).font(.title3); Text("\(streak)-day streak").font(.display(17, .heavy, relativeTo: .headline)) }
+            HStack(spacing: 6) { StreakFlame(lit: minutes > 0, size: 24); Text("\(streak)-day streak").font(.display(17, .heavy, relativeTo: .headline)) }
             Text("\(Text("\(minutes)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(goal) min today").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary))")
             ProgressBar(value: Double(minutes) / Double(goal)).padding(.top, 4)
         }
@@ -141,7 +194,7 @@ struct WeekStreak: View {
         let todayKey = Date.now.dayKey
         HStack(spacing: 12) {
             HStack(spacing: 3) {
-                StreakFlame(lit: studied.contains(todayKey)).font(.system(size: 18))
+                StreakFlame(lit: studied.contains(todayKey), size: 22)
                 Text("\(Progress.streak(days))").font(.display(22, .heavy)).monospacedDigit()
             }
             HStack(spacing: 2) {
@@ -152,7 +205,7 @@ struct WeekStreak: View {
                         ZStack {
                             if today {
                                 Circle().fill(Palette.streak.opacity(0.15)); Circle().strokeBorder(Palette.streak, lineWidth: 2.5)
-                                StreakFlame(lit: done).font(.system(size: 11))
+                                StreakFlame(lit: done, size: 13)
                             } else if done {
                                 Circle().fill(Palette.streak); Image(systemName: "checkmark").font(.system(size: 11, weight: .black)).foregroundStyle(Palette.ink)
                             } else if future {
@@ -313,11 +366,34 @@ struct GoalCard: View {
     @AppStorage(Settings.dailyGoal) private var goal = 15
     var body: some View {
         VStack(spacing: 10) {
-            StreakFlame(lit: true).font(.system(size: 56)).padding(.bottom, 4)
+            StreakFlame(lit: true, size: 64).padding(.bottom, 4)
             Text("Daily goal reached").font(.display(28, .black, relativeTo: .title)).foregroundStyle(Ink.label)
             Text("\(goal) minutes of Chinese today. Your streak is safe.")
                 .font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
             Button("Nice", action: close).buttonStyle(.inkPillFull).padding(.top, 10)
         }
     }
+}
+
+/// Pull down at the top of a page to sync now. Only while sync is on; a failure says so instead of passing for done.
+private struct SyncRefresh: ViewModifier {
+    @State private var failed: String?
+    func body(content: Content) -> some View {
+        if Sync.status.key != nil {
+            content
+                .refreshable {
+                    await Sync.refresh()
+                    failed = Sync.status.error
+                }
+                .alert("Couldn't sync", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: { Text(failed ?? "") }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func syncRefreshable() -> some View { modifier(SyncRefresh()) }
 }

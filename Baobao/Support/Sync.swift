@@ -12,6 +12,7 @@ import UIKit
 ///   review  "flash:<wordId>@<ISO>"     append-only
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
+///   saved   wordId                     `{wordId, savedAt}` (ms or null); newer wins
 /// End-to-end encrypted, the same way as the web's syncCrypto.ts: the server sees only kind, a hidden id, the time
 /// and ciphertext, and authenticates with a token derived from the key, never the key itself.
 @MainActor enum Sync {
@@ -167,6 +168,12 @@ import UIKit
     private static var running = false
     private static var again = false
 
+    /// Pull to refresh: syncs now, or waits out the sync already running, so the spinner stays until it's done.
+    static func refresh() async {
+        await run()
+        while running { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
     /// Pushes this device's changes and pulls the others'. Calls during a sync queue one more run.
     static func run() async {
         guard let key = status.key else { return }
@@ -233,15 +240,19 @@ import UIKit
         for f in try context.fetch(FetchDescriptor<Forgotten>()) where first || f.at > after {
             add("lesson", f.wordId, ["lessonId": f.wordId, "done": [String: Any]()], f.at)
         }
+        let firsts = Backup.firstAnswers(logs)
         for log in logs where first || log.date > after {
             guard let c = byWord[log.wordId] else { continue }
-            add("review", "flash:\(log.wordId)@\(Backup.string(log.date))", Backup.reviewRow(log, card: c), log.date)
+            add("review", "flash:\(log.wordId)@\(Backup.string(log.date))", Backup.reviewRow(log, card: c, first: firsts[log.wordId] == log.date), log.date)
         }
         // Days only grow, and only today's can still change: send each one touched since the last push.
         let fromDay = after.dayKey
         for day in try context.fetch(FetchDescriptor<StudyDay>()) where first || day.key >= fromDay {
             let own = day.seconds - day.remote
             if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
+        }
+        for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after {
+            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map(ms) ?? NSNull()], s.updatedAt)
         }
         // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
         var seen = settingsSeen
@@ -264,7 +275,7 @@ import UIKit
     /// Applies what other devices pushed. Malformed records are skipped.
     private static func apply(_ changes: [[String: Any]], in context: ModelContext) {
         // Cards before lessons: a lesson row decides in the end whether the word is learned.
-        let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4]
+        let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4, "saved": 5]
         let sorted = changes.sorted { order[$0["kind"] as? String ?? ""] ?? 9 < order[$1["kind"] as? String ?? ""] ?? 9 }
         func card(_ id: String) -> Card? { (try? context.fetch(FetchDescriptor<Card>(predicate: #Predicate { $0.wordId == id })))?.first }
         func forgotten(_ id: String) -> Forgotten? { (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first }
@@ -307,6 +318,10 @@ import UIKit
                 if !logs.contains(where: { abs($0.date.timeIntervalSince(when)) < 0.001 }) {
                     context.insert(ReviewLog(date: when, wordId: word, rating: rating))
                 }
+                // A first answer on another device counts toward today's new words here too (Progress.queue).
+                if (data["state"] as? NSNumber)?.intValue == CardState.new.rawValue, let c = card(word), (c.firstReview ?? .distantFuture) > when {
+                    c.firstReview = when
+                }
             case "day":
                 guard !id.hasSuffix("@\(device)"), let key = data["date"] as? String, key.count == 10,
                       let seconds = (data["seconds"] as? NSNumber)?.intValue, seconds >= 0 else { continue }
@@ -314,6 +329,12 @@ import UIKit
                     if row.updatedAt < at { row.seconds = seconds; row.updatedAt = at }
                 } else { context.insert(RemoteDay(id: id, key: key, seconds: seconds, updatedAt: at)) }
                 touchedDays.insert(key)
+            case "saved":
+                guard data["wordId"] as? String == id, Catalog.wordIndex[id] != nil else { continue }
+                let savedAt = (data["savedAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+                if let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == id })))?.first {
+                    if row.updatedAt < at { row.savedAt = savedAt; row.updatedAt = at }
+                } else { context.insert(SavedWord(wordId: id, savedAt: savedAt, updatedAt: at)) }
             case "setting":
                 guard let range = Settings.synced.first(where: { $0.key == id })?.range,
                       let v = (data["value"] as? NSNumber)?.doubleValue, range.contains(v), (settingsSeen[id]?[1] ?? 0) < ts else { continue }

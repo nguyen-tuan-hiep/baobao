@@ -53,7 +53,7 @@ import UIKit
 
 enum Settings {
     static let version = "hskVersion"
-    static let dailyGoal = "dailyGoal"
+    static let dailyGoal = "dailyMinutes" // the web app's name, so sync carries it
     static let speechRate = "speechRate"
     static let theme = "theme"
     static let showPinyin = "showPinyin"
@@ -73,11 +73,11 @@ enum Settings {
     static let defaultNewPerDay = 20
     /// The settings sync carries, with the range each may take.
     static let synced: [(key: String, range: ClosedRange<Double>)] =
-        [(retention, 0.7...0.99), (newPerDay, 0...999), (maxInterval, 1...36500), (learnAhead, 0...1440)]
+        [(retention, 0.7...0.99), (newPerDay, 0...999), (maxInterval, 1...36500), (learnAhead, 0...1440), (dailyGoal, 1...600)]
 
     /// Moves values saved under the old names (before they matched the web app's), once.
     static func migrate(_ d: UserDefaults = .standard) {
-        for (old, new) in [("fsrsRetention", retention), ("fsrsMaxInterval", maxInterval), ("fsrsLearnAhead", learnAhead)] {
+        for (old, new) in [("fsrsRetention", retention), ("fsrsMaxInterval", maxInterval), ("fsrsLearnAhead", learnAhead), ("dailyGoal", dailyGoal)] {
             guard let v = d.object(forKey: old) else { continue }
             if d.object(forKey: new) == nil { d.set(v, forKey: new) }
             d.removeObject(forKey: old)

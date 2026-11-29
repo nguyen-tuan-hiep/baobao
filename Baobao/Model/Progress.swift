@@ -67,6 +67,14 @@ import SwiftData
     init(wordId: String, at: Date) { self.wordId = wordId; self.at = at }
 }
 
+/// A word the learner saved to come back to. Unsaving keeps the row with `savedAt` nil, so sync passes it on.
+@Model final class SavedWord {
+    @Attribute(.unique) var wordId: String
+    var savedAt: Date?
+    var updatedAt: Date
+    init(wordId: String, savedAt: Date?, updatedAt: Date) { self.wordId = wordId; self.savedAt = savedAt; self.updatedAt = updatedAt }
+}
+
 enum Progress {
     /// Consecutive study days (at least one minute) ending today, or yesterday if today has no study yet.
     static func streak(_ days: [StudyDay], today: Date = .now) -> Int {
@@ -112,6 +120,14 @@ enum Progress {
             else { context.insert(Forgotten(wordId: id, at: now)) }
             context.delete(card)
         }
+        Sync.soon()
+    }
+
+    @MainActor static func setSaved(_ wordId: String, _ saved: Bool, in context: ModelContext) {
+        let now = Date.now
+        if let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == wordId })))?.first {
+            row.savedAt = saved ? now : nil; row.updatedAt = now
+        } else { context.insert(SavedWord(wordId: wordId, savedAt: saved ? now : nil, updatedAt: now)) }
         Sync.soon()
     }
 

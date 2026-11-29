@@ -39,6 +39,7 @@ struct LessonsView: View {
                 .foregroundStyle(Ink.label)
                 .page()
             }
+            .syncRefreshable()
             .background(Ink.paper)
             .rootChrome()
             .appDestinations()
@@ -608,6 +609,7 @@ struct WordSheet: View {
     /// Off in a lesson, where the word's own card already has the learned toggle.
     var markable = true
     @Query private var cards: [Card]
+    @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var pick = 0
@@ -677,7 +679,19 @@ struct WordSheet: View {
         // No opaque background: the sheet keeps the system's Liquid Glass, as Custom study does.
         .navigationTitle("How to write")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        .toolbar {
+            // Radicals aren't words in a course, so they can't be saved.
+            if radical == nil {
+                let isSaved = saved.contains { $0.wordId == word.id }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") {
+                        Progress.setSaved(word.id, !isSaved, in: context)
+                    }
+                    .sensoryFeedback(.selection, trigger: isSaved)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } }
+        }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

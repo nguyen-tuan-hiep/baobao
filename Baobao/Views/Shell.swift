@@ -352,28 +352,26 @@ private struct MenuShell<Content: View>: View {
     }
 }
 
-/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, the course version, Stats and Settings.
+/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, the course version, Saved, Stats and Settings.
 private struct MenuPanel: View {
     let close: () -> Void
     let open: (MenuPage) -> Void
-    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     BaobaoMark(live: true).frame(width: 50, height: 50)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Hànyǔ").font(.display(28, .black))
-                        Text("HSK \(version) course").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                    }
+                    Text("Hànyǔ").font(.display(28, .black))
                 }
                 .padding(.horizontal, 4)
-                TodayCard().padding(.top, 24)
-                LearnedCard().padding(.top, 12)
                 Text("Course version").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.top, 24).padding(.bottom, 8).padding(.leading, 4)
                 VersionPicker()
+                TodayCard().padding(.top, 24)
+                LearnedCard().padding(.top, 12)
                 VStack(spacing: 0) {
+                    row("Saved", "Words you saved to come back to", "bookmark", .saved)
+                    Divider().overlay(Ink.separator).padding(.leading, 52)
                     row("Stats", "Study time and progress", "chart.pie", .stats)
                     Divider().overlay(Ink.separator).padding(.leading, 52)
                     row("Settings", "Daily goal, review scheduling, speech", "gearshape", .settings)
@@ -421,7 +419,7 @@ private struct LearnedCard: View {
         let total = Catalog.books(version).reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "character.book.closed").font(.title3).foregroundStyle(Palette.tone(4))
+                Glyph("words", size: 24)
                 Text("Words learned").font(.display(17, .heavy, relativeTo: .headline))
             }
             Text("\(Text("\(learned)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(total) words").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary))")

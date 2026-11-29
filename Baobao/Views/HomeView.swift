@@ -39,6 +39,7 @@ struct HomeView: View {
                 .foregroundStyle(Ink.label)
                 .page()
             }
+            .syncRefreshable()
             .background(Ink.paper)
             .rootChrome()
             .appDestinations()

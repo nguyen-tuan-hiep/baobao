@@ -51,10 +51,10 @@ struct StatsView: View {
                 .glassCard(radius: 32)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    tile("Lessons", "\(lessonsDone)", "/\(lessons.count)", "book.closed", Double(lessonsDone) / Double(max(1, lessons.count)))
-                    tile("Today", "\(today)", "/\(goal) min", "clock", Double(today) / Double(goal))
-                    tile("Streak", "\(Progress.streak(days))", " days", "flame", nil)
-                    tile("Words", "\(mine.count)", " learned", "character.book.closed", nil)
+                    tile("Lessons", "\(lessonsDone)", "/\(lessons.count)", Double(lessonsDone) / Double(max(1, lessons.count))) { Glyph("lessons", size: 26) }
+                    tile("Today", "\(today)", "/\(goal) min", Double(today) / Double(goal)) { Glyph("today", size: 26) }
+                    tile("Streak", "\(Progress.streak(days))", " days", nil) { StreakFlame(lit: today > 0, size: 26) }
+                    tile("Words", "\(mine.count)", " learned", nil) { Glyph("words", size: 26) }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -79,17 +79,18 @@ struct StatsView: View {
             .foregroundStyle(Ink.label)
             .page()
         }
+        .syncRefreshable()
         .background(Ink.paper)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func tile(_ title: String, _ value: String, _ unit: String, _ icon: String, _ bar: Double?) -> some View {
+    private func tile(_ title: String, _ value: String, _ unit: String, _ bar: Double?, @ViewBuilder icon: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                 Spacer()
-                Image(systemName: icon).font(.footnote.weight(.semibold)).frame(width: 30, height: 30).background(Ink.fill, in: .circle)
+                icon().frame(width: 42, height: 42).background(Ink.fill, in: .circle)
             }
             Text("\(Text(value).font(.display(28, .black)))\(Text(unit).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary))").monospacedDigit()
             if let bar { ProgressBar(value: bar, height: 5) } else { Spacer(minLength: 5) }

@@ -15,6 +15,8 @@ enum Backup {
         var reviews: [[String: Any]]
         var days: [[String: Any]]
         var settings: [String: Any]
+        /// Saved words and when they were saved (`saved`, added later in v5; older backups have none).
+        var saved: [String: Date] = [:]
         /// Words the web marks learned (`lessons` rows keyed by word id with `done.vocab`, in ms), which may have no review card yet.
         var learned: [String: Date]
         var wordCount: Int { Set(cards.compactMap { $0["ref"] as? String }).union(learned.keys).count }
@@ -36,16 +38,18 @@ enum Backup {
         let cards = try context.fetch(FetchDescriptor<Card>())
         let logs = try context.fetch(FetchDescriptor<ReviewLog>(sortBy: [SortDescriptor(\.date)]))
         let days = try context.fetch(FetchDescriptor<StudyDay>())
+        let saved = try context.fetch(FetchDescriptor<SavedWord>()).compactMap { s in s.savedAt.map { ["wordId": s.wordId, "savedAt": Int($0.timeIntervalSince1970 * 1000)] } }
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
-        let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0) } }
+        let firsts = Self.firstAnswers(logs)
+        let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0, first: firsts[log.wordId] == log.date) } }
         let d = UserDefaults.standard
         let root: [String: Any] = [
             "format": "learn-chinese", "version": 5, "exportedAt": string(.now),
             "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
-            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [],
+            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved,
             "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
                             "maximumInterval": Int(FSRS.maxDays), "learnAheadMinutes": d.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead],
         ]
@@ -66,11 +70,18 @@ enum Backup {
                          "createdAt": string(c.created), "reps": reps]) { $1 }
     }
 
+    /// Each word's earliest answer.
+    static func firstAnswers(_ logs: [ReviewLog]) -> [String: Date] {
+        Dictionary(logs.map { ($0.wordId, $0.date) }, uniquingKeysWith: min)
+    }
+
     /// A `reviews` row.
     // shortcut: the app keeps only date and rating per review, so each log carries its card's current memory; store full logs if FSRS optimisation is added.
-    static func reviewRow(_ log: ReviewLog, card c: Card) -> [String: Any] {
+    /// `first`: the word's first answer. Its state is then New, which the web counts toward the daily limit on new words.
+    static func reviewRow(_ log: ReviewLog, card c: Card, first: Bool) -> [String: Any] {
         var o = fsrs(c)
         o.removeValue(forKey: "last_review"); o.removeValue(forKey: "lapses")
+        o["state"] = first ? CardState.new.rawValue : max(c.stateRaw, CardState.learning.rawValue)
         o.merge(["cardId": "flash:\(log.wordId)", "kind": "flash", "rating": log.rating, "date": log.date.dayKey,
                  "review": string(log.date), "last_elapsed_days": 0]) { $1 }
         return o
@@ -113,7 +124,12 @@ enum Backup {
                   let ms = ((l["done"] as? [String: Any])?["vocab"] as? NSNumber)?.doubleValue else { continue }
             learned[id] = Date(timeIntervalSince1970: ms / 1000)
         }
-        return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], learned: learned)
+        var saved: [String: Date] = [:]
+        for s in root["saved"] as? [[String: Any]] ?? [] {
+            guard let id = s["wordId"] as? String, Catalog.wordIndex[id] != nil, let ms = (s["savedAt"] as? NSNumber)?.doubleValue else { continue }
+            saved[id] = Date(timeIntervalSince1970: ms / 1000)
+        }
+        return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved, learned: learned)
     }
 
     /// Replaces all progress with the backup's.
@@ -127,6 +143,7 @@ enum Backup {
             card.updatedAt = .now
             context.insert(card)
         }
+        for (id, when) in b.saved { context.insert(SavedWord(wordId: id, savedAt: when, updatedAt: .now)) }
         let carded = Set(b.cards.compactMap { $0["ref"] as? String })
         for (id, when) in b.learned where !carded.contains(id) {
             if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }
@@ -151,6 +168,7 @@ enum Backup {
         for d in try context.fetch(FetchDescriptor<StudyDay>()) { context.delete(d) }
         for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
+        for s in try context.fetch(FetchDescriptor<SavedWord>()) { context.delete(s) }
         if save {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.

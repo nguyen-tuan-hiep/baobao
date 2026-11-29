@@ -198,8 +198,8 @@ struct ReviewView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
     }
 
-    /// The next card blurs into place; the old one has already flown off.
-    private static let arrive = AnyTransition.asymmetric(insertion: AnyTransition(.blurReplace), removal: .identity)
+    /// The next card fades and grows into place; the old one has already flown off. (A blur over the glass card dropped frames.)
+    private static let arrive = AnyTransition.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94)), removal: .identity)
     private static let threshold: CGFloat = 100
     private static func rating(_ d: CGSize) -> Rating? {
         guard hypot(d.width, d.height) > 24 else { return nil }
@@ -304,7 +304,8 @@ struct ReviewView: View {
         }
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
         if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
-        LiveStudy.review(answered: true)
+        // The Live Activity refetches every card; after the next card has settled, so it doesn't stall the animation.
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true) }
     }
 
     /// When the card would come back after this answer: "1m", "10m", "3d", "2mo".
