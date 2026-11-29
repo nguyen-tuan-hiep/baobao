@@ -157,10 +157,17 @@ import UIKit
 
     /// Leaving the app: one last push, with the few seconds iOS grants for it.
     static func inBackground() {
-        guard status.key != nil else { return }
-        var id = UIBackgroundTaskIdentifier.invalid
-        id = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(id) }
-        Task { await run(); UIApplication.shared.endBackgroundTask(id) }
+        guard status.key != nil, backgroundTask == .invalid else { return }
+        // iOS calls the expiry handler on the main thread.
+        backgroundTask = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { endBackgroundTask() } }
+        Task { await run(); endBackgroundTask() }
+    }
+
+    private static var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    private static func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     // MARK: Round trip
@@ -252,7 +259,7 @@ import UIKit
             if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
         }
         for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after {
-            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map(ms) ?? NSNull()], s.updatedAt)
+            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map { ms($0) as Any } ?? NSNull()], s.updatedAt)
         }
         // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
         var seen = settingsSeen
