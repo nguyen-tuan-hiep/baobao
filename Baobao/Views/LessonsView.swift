@@ -274,6 +274,7 @@ struct BookView: View {
     @Query private var cards: [Card]
     @Environment(\.modelContext) private var context
     @State private var expanded = true
+    @State private var printing = false
     var body: some View {
         let learned = Set(cards.map(\.wordId))
         ScrollView {
@@ -294,6 +295,12 @@ struct BookView: View {
         .background(Ink.paper)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Writing practice sheet for all of HSK \(book.level)", systemImage: "printer") { printing = true }
+            }
+        }
+        .sheet(isPresented: $printing) { WorksheetPreview(book: book) }
     }
 }
 

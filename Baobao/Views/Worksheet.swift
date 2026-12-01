@@ -1,21 +1,29 @@
 import PDFKit
 import SwiftUI
 
-/// A printable handwriting sheet for one lesson: each word, then a row of 米字格 boxes per character,
-/// two rows of 米字格 boxes per character: the first starts with one in ink and three faint to trace over, the rest empty.
+/// A printable handwriting sheet for one lesson, or a whole level lesson by lesson: each word, then
+/// one row of 米字格 boxes per character, starting with one in ink and three faint to trace over, the rest empty.
 enum Worksheet {
     static let page = CGRect(x: 0, y: 0, width: 595, height: 842) // A4 in points
     private static let margin: CGFloat = 36
-    private static let perRow = 14
-    private static let rowsPerChar = 2
+    private static let perRow = 18
+    private static let box: CGFloat = 72 / 2.54 // 1 cm in points, so a row of 18 fits the A4 width
+    private static let rowsPerChar = 1
     private static let traced = 3
 
     static func pdf(_ lesson: Lesson, level: Int) -> Data {
+        pdf(sections: [(nil, lesson.words)])
+    }
+
+    /// Every word of a level, each lesson under its own heading.
+    static func pdf(_ book: Book) -> Data {
+        pdf(sections: book.lessons.map { ("Lesson \($0.number) · \($0.title)  \($0.titlePinyin)", $0.words) })
+    }
+
+    private static func pdf(sections: [(heading: String?, words: [Word])]) -> Data {
         let width = page.width - margin * 2
-        let box = width / CGFloat(perRow)
-        let ink = UIColor(hex: 0x1d1b18), faint = UIColor(hex: 0x1d1b18, alpha: 0.16), grid = UIColor(hex: 0xc0392b, alpha: 0.35)
+        let ink = UIColor(hex: 0x1d1b18), faint = UIColor(hex: 0x1d1b18, alpha: 0.16), grid = UIColor(hex: 0xc0392b, alpha: 0.6)
         let han = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "LXGW WenKai GB"]), size: box * 0.72)
-        let title = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "LXGW WenKai GB"]), size: 22)
 
         return UIGraphicsPDFRenderer(bounds: page).pdfData { pdf in
             var y = CGFloat.infinity
@@ -23,26 +31,28 @@ enum Worksheet {
             func newPage() {
                 pdf.beginPage(); pageNo += 1
                 y = margin
-                if pageNo == 1 {
-                    draw("HSK \(level) · Lesson \(lesson.number)", .systemFont(ofSize: 10, weight: .semibold), .gray, at: CGPoint(x: margin, y: y))
-                    y += 16
-                    draw("\(lesson.title)  \(lesson.titlePinyin)", title, ink, at: CGPoint(x: margin, y: y))
-                    y += 32
-                    draw("Name ____________________     Date ____________", .systemFont(ofSize: 10), .gray, at: CGPoint(x: margin, y: y))
-                    y += 26
-                }
                 draw("\(pageNo)", .systemFont(ofSize: 9), .gray, at: CGPoint(x: page.midX - 3, y: page.height - margin + 10))
             }
 
-            for word in lesson.words {
+            let label: CGFloat = 16
+            let block = box * CGFloat(rowsPerChar)
+            for section in sections {
+            var first = section.heading != nil
+            for word in section.words {
                 // Han characters only, so "一点儿" gets three rows and punctuation none.
                 let chars = word.hanzi.filter { $0.unicodeScalars.allSatisfy { $0.properties.isIdeographic } }
                 guard !chars.isEmpty else { continue }
-                let label: CGFloat = 20
-                let block = box * CGFloat(rowsPerChar)
+                // A lesson heading stays with its first word.
+                let top: CGFloat = first ? 30 : 0
                 // The label stays with its first character; each character's rows stay on one page.
-                if y + label + block > page.height - margin { newPage() }
-                draw("\(word.hanzi)  \(word.pinyin)  ·  \(word.meaning)", .systemFont(ofSize: 11, weight: .medium), ink, at: CGPoint(x: margin, y: y), width: width)
+                if y + top + label + block > page.height - margin { newPage() }
+                if first, let h = section.heading {
+                    if y > margin + 1 { y += 8 }
+                    draw(h, .systemFont(ofSize: 13, weight: .bold), ink, at: CGPoint(x: margin, y: y), width: width)
+                    y += 22
+                    first = false
+                }
+                draw("\(word.hanzi)  \(word.pinyin)  ·  \(word.meaning)", .systemFont(ofSize: 10, weight: .medium), ink, at: CGPoint(x: margin, y: y), width: width)
                 y += label
                 for ch in chars {
                     if y + block > page.height - margin { newPage() }
@@ -58,7 +68,8 @@ enum Worksheet {
                     }
                     y += box
                 } }
-                y += 10
+                y += 6
+            }
             }
             if pageNo == 0 { newPage() }
         }
@@ -88,8 +99,11 @@ enum Worksheet {
 
 /// The sheet shown before printing: the pages as they will print, with Print and Share.
 struct WorksheetPreview: View {
-    let lesson: Lesson
-    let level: Int
+    /// The PDF's file name, without ".pdf".
+    let name: String
+    let make: @Sendable () -> Data
+    init(lesson: Lesson, level: Int) { name = "HSK \(level) Lesson \(lesson.number) writing"; make = { Worksheet.pdf(lesson, level: level) } }
+    init(book: Book) { name = "HSK \(book.level) all words writing"; make = { Worksheet.pdf(book) } }
     @Environment(\.dismiss) private var dismiss
     @State private var file: URL?
 
@@ -110,8 +124,10 @@ struct WorksheetPreview: View {
             }
         }
         .task {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("HSK \(level) Lesson \(lesson.number) writing.pdf")
-            try? Worksheet.pdf(lesson, level: level).write(to: url)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).pdf")
+            // A whole level runs to hundreds of pages: drawn off the main thread so the spinner keeps turning.
+            let make = make
+            try? await Task.detached { make() }.value.write(to: url)
             file = url
         }
     }
