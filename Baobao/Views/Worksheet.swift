@@ -2,7 +2,7 @@ import PDFKit
 import SwiftUI
 
 /// A printable handwriting sheet for one lesson, or a whole level lesson by lesson: each word, then
-/// one row of 米字格 boxes per character, starting with one in ink and three faint to trace over, the rest empty.
+/// one row of practice boxes per character, starting with one in ink and three faint to trace over, the rest empty.
 enum Worksheet {
     static let page = CGRect(x: 0, y: 0, width: 595, height: 842) // A4 in points
     private static let margin: CGFloat = 36
@@ -22,7 +22,7 @@ enum Worksheet {
 
     private static func pdf(sections: [(heading: String?, words: [Word])]) -> Data {
         let width = page.width - margin * 2
-        let ink = UIColor(hex: 0x1d1b18), faint = UIColor(hex: 0x1d1b18, alpha: 0.16), grid = UIColor(hex: 0xc0392b, alpha: 0.6)
+        let ink = UIColor(hex: 0x1d1b18), faint = UIColor(hex: 0x1d1b18, alpha: 0.16), grid = UIColor(hex: 0xd98880) // #c0392b at 60%, opaque so shared box edges don't darken
         let han = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "LXGW WenKai GB"]), size: box * 0.72)
 
         return UIGraphicsPDFRenderer(bounds: page).pdfData { pdf in
@@ -81,18 +81,17 @@ enum Worksheet {
         else { s.draw(at: p) }
     }
 
-    /// A 米字格: solid frame, dashed centre lines and diagonals.
+    /// A practice box: solid frame, dotted centre cross and inner square.
     private static func gridBox(_ r: CGRect, _ color: UIColor, _ ctx: CGContext) {
         ctx.saveGState()
         ctx.setStrokeColor(color.cgColor)
         ctx.setLineWidth(0.8); ctx.stroke(r)
-        ctx.setLineWidth(0.4); ctx.setLineDash(phase: 0, lengths: [2, 2])
+        ctx.setLineWidth(0.6); ctx.setLineCap(.round); ctx.setLineDash(phase: 0, lengths: [0, 1.6])
         ctx.strokeLineSegments(between: [
             CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.midX, y: r.maxY),
             CGPoint(x: r.minX, y: r.midY), CGPoint(x: r.maxX, y: r.midY),
-            CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY),
-            CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.maxY),
         ])
+        ctx.stroke(r.insetBy(dx: r.width / 4, dy: r.height / 4))
         ctx.restoreGState()
     }
 }
