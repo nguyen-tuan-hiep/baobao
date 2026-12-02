@@ -182,6 +182,24 @@ extension ButtonStyle where Self == InkPillStyle {
 }
 extension ButtonStyle where Self == PressStyle { static var press: PressStyle { PressStyle() } }
 
+/// A raised, chunky button: a face sitting on a darker edge, which it presses down into.
+struct Chunky<S: Shape>: ButtonStyle {
+    var face: Color
+    var edge: Color
+    var shape: S
+    var depth: CGFloat = 5
+
+    func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed ? depth - 1 : 0
+        configuration.label
+            .background(shape.fill(face))
+            .offset(y: down)
+            .background(shape.fill(edge).offset(y: depth))
+            .padding(.bottom, depth)
+            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 /// The web Segmented control: a fill track with an ink pill that slides to the choice.
 /// The system segmented control.
 struct Segmented<T: Hashable>: View {

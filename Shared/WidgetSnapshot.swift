@@ -49,7 +49,9 @@ struct WidgetSnapshot: Codable, Equatable {
     func changes(after now: Date, cal: Calendar = .current, limit: Int = 40) -> [Date] {
         let horizon = now.addingTimeInterval(86_400)
         let ends = [now.dayEnd, now.dayEnd.addingTimeInterval(3600).dayEnd]
-        let times = Set(due.filter { $0 > now && $0 <= horizon } + ends)
+        // The streak widget's mood turns at 6 p.m. and 9 p.m.
+        let evening = [18, 21].compactMap { cal.date(bySettingHour: $0, minute: 0, second: 0, of: now.studyNoon) }.filter { $0 > now }
+        let times = Set(due.filter { $0 > now && $0 <= horizon } + ends + evening)
         return Array(times.sorted().prefix(limit))
     }
 
@@ -74,7 +76,8 @@ struct WidgetSnapshot: Codable, Equatable {
         assert(at(1, 1).dayKey == now.dayKey && at(1, 4).dayKey == day(1).dayKey && now.dayEnd == at(1, 4), "study day 4 a.m. to 4 a.m.")
         assert(s.streak(at: at(2, 3)) == 3 && s.minutes(at: at(1, 3)) == 20, "late night keeps the day")
         let c = s.changes(after: now)
-        assert(c.first == now.addingTimeInterval(1800) && c.contains(at(1, 4)) && c.contains(at(2, 4)) && !c.contains(day(3)), "timeline moments")
+        assert(c.first == now.addingTimeInterval(1800) && c.contains(at(1, 4)) && c.contains(at(2, 4)) && !c.contains(day(3))
+               && c.contains(at(0, 18)) && c.contains(at(0, 21)), "timeline moments")
     }
     #endif
 }

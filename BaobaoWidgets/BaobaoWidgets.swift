@@ -127,48 +127,147 @@ struct StreakWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Streak", provider: Provider()) { StreakView(entry: $0) }
             .configurationDisplayName("Streak")
-            .description("Your study streak and today's minutes against your goal.")
-            .supportedFamilies([.systemSmall, .accessoryCircular])
+            .description("Your streak with a new Baobao every day of the week.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+            .contentMarginsDisabled()
     }
 }
 
+/// The streak in the day's colours: a new Baobao pose and gradient every weekday (see DayTheme), with this
+/// week's study days ticked on the medium size. Laid out on a 170-point-tall canvas scaled to the real widget.
 struct StreakView: View {
     let entry: Entry
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
         let snap = entry.snap ?? .init(due: [], studied: [], minutesToday: 0, today: "", goal: 15, learned: 0, words: [])
-        let streak = snap.streak(at: entry.date), minutes = snap.minutes(at: entry.date)
-        let progress = min(1, Double(minutes) / Double(max(snap.goal, 1)))
+        let streak = snap.streak(at: entry.date), day = DayTheme.of(entry.date)
         Group {
-            if family == .accessoryCircular {
+            switch family {
+            case .accessoryCircular:
+                let progress = min(1, Double(snap.minutes(at: entry.date)) / Double(max(snap.goal, 1)))
                 Gauge(value: progress) { Image(systemName: "flame.fill") } currentValueLabel: { Text("\(streak)").widgetAccentable() }
                     .gaugeStyle(.accessoryCircular)
-                    .accessibilityLabel("\(streak)-day streak, \(minutes) of \(snap.goal) minutes today")
-            } else {
-                VStack(spacing: 6) {
-                    HStack {
-                        Text("Streak").font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
-                        Spacer()
-                        Image(systemName: "flame.fill").foregroundStyle(Palette.streakGradient).widgetAccentable()
-                    }
-                    ZStack {
-                        Circle().stroke(Ink.fill, lineWidth: 9)
-                        Circle().trim(from: 0, to: progress).stroke(Palette.streakGradient, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                            .rotationEffect(.degrees(-90)).widgetAccentable()
-                        VStack(spacing: -4) {
-                            Text("\(streak)").font(.display(30, .black)).foregroundStyle(Ink.label)
-                            Text(streak == 1 ? "day" : "days").font(.caption2.weight(.semibold)).foregroundStyle(Ink.secondary)
+            case .systemMedium:
+                GeometryReader { geo in
+                    let k = geo.size.height / 170, right = geo.size.width
+                    ZStack(alignment: .topLeading) {
+                        glow(250 * k).offset(x: right - 204 * k, y: -20 * k)
+                        DayBaobao(day: day, size: 184 * k).offset(x: right - 186 * k - 27.6 * k, y: (2 - 18.4) * k)
+                        VStack(alignment: .leading, spacing: 0) {
+                            count(streak, days: true, size: 30 * k, day: day)
+                            Text(day.line).font(.display(14 * k, .heavy)).foregroundStyle(.white.opacity(0.95)).lineLimit(1)
+                                .shadow(color: .black.opacity(0.16), radius: 2, y: 2).padding(.bottom, 10 * k)
+                            WeekRow(snap: snap, at: entry.date, k: k)
                         }
+                        .offset(x: 18 * k, y: 14 * k)
                     }
-                    .padding(.horizontal, 8)
-                    Text("\(minutes) / \(snap.goal) min today").font(.caption2.weight(.semibold)).foregroundStyle(Ink.secondary)
                 }
-                .accessibilityElement(children: .combine)
+            default:
+                GeometryReader { geo in
+                    let k = geo.size.height / 170, left = (geo.size.width - 170 * k) / 2
+                    ZStack(alignment: .topLeading) {
+                        glow(190 * k).offset(x: left - 10 * k, y: 40 * k)
+                        DayBaobao(day: day, size: 158 * k).offset(x: left + (6 - 23.7) * k, y: (40 - 15.8) * k)
+                        count(streak, days: false, size: 34 * k, day: day)
+                            .frame(width: geo.size.width).offset(y: 10 * k)
+                    }
+                }
             }
         }
-        .widgetURL(DeepLink.tab("home"))
-        .containerBackground(for: .widget) { family == .systemSmall ? widgetBackground : Color.clear }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(streak)-day streak. \(day.line)")
+        .widgetURL(DeepLink.tab(snap.studied.contains(entry.date.dayKey) ? "home" : "review"))
+        .containerBackground(for: .widget) {
+            if family == .accessoryCircular { Color.clear } else { DayBackdrop(day: day) }
+        }
+    }
+
+    private func glow(_ s: CGFloat) -> some View {
+        Circle().fill(RadialGradient(colors: [.white.opacity(0.38), .white.opacity(0)], center: .center, startRadius: 0, endRadius: s / 2))
+            .frame(width: s, height: s)
+    }
+
+    private func count(_ n: Int, days: Bool, size: CGFloat, day: DayTheme) -> some View {
+        HStack(spacing: size * 0.12) {
+            StreakFlame(light: day.lightFlame).frame(height: size * 0.9)
+            Text(days ? "\(n) \(n == 1 ? "day" : "days")" : "\(n)").font(.display(size, .black)).foregroundStyle(.white).monospacedDigit()
+        }
+        .shadow(color: .black.opacity(0.16), radius: 2, y: 2)
+    }
+}
+
+/// The day's gradient, with a faint ring in the corner, or stars on Sunday night.
+private struct DayBackdrop: View {
+    let day: DayTheme
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: day.colors, startPoint: UnitPoint(x: 0.25, y: 0), endPoint: UnitPoint(x: 0.75, y: 1))
+                if day.night {
+                    ForEach(Array([(0.1, 0.2), (0.28, 0.66), (0.48, 0.12), (0.66, 0.3), (0.9, 0.14), (0.82, 0.6), (0.4, 0.86)].enumerated()), id: \.offset) { _, p in
+                        Circle().fill(.white.opacity(0.85)).frame(width: 3, height: 3).offset(x: p.0 * w, y: p.1 * h)
+                    }
+                } else {
+                    Circle().strokeBorder(.white.opacity(0.07), lineWidth: 18).frame(width: w * 0.9, height: w * 0.9).offset(x: w * 0.45, y: -w * 0.45)
+                }
+            }
+        }
+    }
+}
+
+/// Monday to Sunday of this study week: ticks on the days studied (each run on one bar), today ringed while still
+/// open, missed days dark and days to come faint.
+private struct WeekRow: View {
+    let snap: WidgetSnapshot
+    let at: Date
+    let k: CGFloat
+
+    var body: some View {
+        let cal = Calendar.current, noon = at.studyNoon
+        let today = (cal.component(.weekday, from: noon) + 5) % 7
+        let lit = (0..<7).map { snap.studied.contains(cal.date(byAdding: .day, value: $0 - today, to: noon)!.dayKey) }
+        let cell = 22 * k, gap = 4 * k
+        VStack(alignment: .leading, spacing: 2 * k) {
+            HStack(spacing: gap) {
+                ForEach(Array("MTWTFSS".enumerated()), id: \.offset) { _, c in
+                    Text(String(c)).font(.display(10 * k, .black)).foregroundStyle(.white.opacity(0.85)).frame(width: cell)
+                }
+            }
+            HStack(spacing: gap) {
+                ForEach(0..<7, id: \.self) { i in
+                    ZStack {
+                        if lit[i] {
+                            Image(systemName: "checkmark").font(.system(size: 10 * k, weight: .black)).foregroundStyle(.white)
+                        } else if i == today {
+                            Circle().fill(.black.opacity(0.22)).overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2 * k))
+                        } else {
+                            Circle().fill(i > today ? Color.white.opacity(0.18) : Color.black.opacity(0.15))
+                        }
+                    }
+                    .frame(width: cell, height: cell)
+                }
+            }
+            .background(alignment: .leading) {
+                ZStack(alignment: .leading) {
+                    ForEach(Self.runs(lit), id: \.lowerBound) { r in
+                        Capsule().fill(.white.opacity(0.32))
+                            .frame(width: CGFloat(r.count) * (cell + gap) - gap, height: cell)
+                            .offset(x: CGFloat(r.lowerBound) * (cell + gap))
+                    }
+                }
+            }
+        }
+    }
+
+    /// The runs of consecutive studied days, as index ranges.
+    static func runs(_ lit: [Bool]) -> [Range<Int>] {
+        var out: [Range<Int>] = [], start: Int?
+        for i in 0...lit.count {
+            if i < lit.count, lit[i] { start = start ?? i } else if let s = start { out.append(s..<i); start = nil }
+        }
+        return out
     }
 }
 
@@ -276,3 +375,6 @@ struct TodayView: View {
 
 #Preview(as: .systemSmall) { ReviewWidget() } timeline: { Entry(date: .now, snap: .preview) }
 #Preview(as: .systemMedium) { TodayWidget() } timeline: { Entry(date: .now, snap: .preview) }
+#Preview(as: .systemMedium) { StreakWidget() } timeline: {
+    for d in 0..<7 { Entry(date: Calendar.current.date(byAdding: .day, value: d, to: .now)!, snap: .preview) }
+}

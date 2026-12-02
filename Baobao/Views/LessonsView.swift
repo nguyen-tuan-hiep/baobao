@@ -19,7 +19,11 @@ struct LessonsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     PageHeader(eyebrow: "HSK Standard Course \(version.rawValue)", title: "Lessons")
                     CourseHero(books: books, learned: learned, next: next)
-                    SectionTitle(text: "Levels")
+                    HStack {
+                        SectionTitle(text: "Levels")
+                        Spacer()
+                        LessonLayout.Switch()
+                    }
                     // One grouped list, like iOS settings: rows split by hairlines, each opening into its lessons.
                     VStack(spacing: 0) {
                         ForEach(Array(books.enumerated()), id: \.element.id) { i, book in
@@ -106,6 +110,7 @@ private struct CourseHero: View {
 
 /// A level as a row that opens into its lessons, drawn as a path of stops. The caller sets it on a card.
 private struct LevelSection: View {
+    @AppStorage(LessonLayout.key) private var layout = LessonLayout.path
     let book: Book
     let learned: Set<String>
     let isNext: Bool
@@ -162,27 +167,170 @@ private struct LevelSection: View {
 
             if expanded {
                 let volumes = book.lessons.reduce(into: [String?]()) { if !$0.contains($1.volume) { $0.append($1.volume) } }
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(volumes, id: \.self) { volume in
-                        if let volume { Text(volume).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.leading, 20).padding(.vertical, 8) }
-                        let list = book.lessons.filter { $0.volume == volume }
-                        ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
-                            NavigationLink(value: lesson) {
-                                LessonStop(lesson: lesson, level: book.level, learned: learned, first: i == 0, last: i == list.count - 1,
-                                           setDone: { setLesson(lesson, $0) })
+                Group {
+                    if layout == .path {
+                        // The lesson to do next on this level: the first not yet complete.
+                        let current = book.lessons.first { !$0.words.allSatisfy { learned.contains($0.id) } }?.id
+                        VStack(spacing: 14) {
+                            ForEach(volumes, id: \.self) { volume in
+                                if let volume { UnitBanner(title: volume, tint: tint) }
+                                let list = book.lessons.filter { $0.volume == volume }
+                                VStack(spacing: 6) {
+                                    ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
+                                        PathStop(lesson: lesson, level: book.level, learned: learned, current: lesson.id == current, slot: i,
+                                                 setDone: { setLesson(lesson, $0) })
+                                    }
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .softScroll()
                         }
+                        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 22)
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(volumes, id: \.self) { volume in
+                                if let volume { Text(volume).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.leading, 20).padding(.vertical, 8) }
+                                let list = book.lessons.filter { $0.volume == volume }
+                                ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
+                                    NavigationLink(value: lesson) {
+                                        LessonStop(lesson: lesson, level: book.level, learned: learned, first: i == 0, last: i == list.count - 1,
+                                                   setDone: { setLesson(lesson, $0) })
+                                    }
+                                    .buttonStyle(.plain)
+                                    .softScroll()
+                                }
+                            }
+                        }
+                        .padding(.bottom, 10)
                     }
                 }
-                .padding(.bottom, 10)
                 // A short drop, not .move(edge: .top): that starts the list a whole list-height up, over the rows above.
                 .transition(.opacity.combined(with: .offset(y: -10)))
             }
         }
         // Closing, the level below slides up over lessons still fading out; the edge hides them like a drawer.
         .clipped()
+    }
+}
+
+/// A volume's heading on the path ("HSK 4上"): a full-width bar in the level's colour.
+private struct UnitBanner: View {
+    let title: String
+    let tint: UInt32
+    var body: some View {
+        Text(title).font(.display(17, .heavy)).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(PathStop.face(tint), in: .rect(cornerRadius: 16, style: .continuous))
+            .background(PathStop.edge(tint), in: .rect(cornerRadius: 16, style: .continuous).offset(y: 4))
+            .padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One lesson on the level's winding path: a raised round stop that opens the lesson, its title beneath.
+/// Done lessons are ticked in the level's colour; the current one wears a ring of its words learned, a Start bubble
+/// and Baobao beside it; the rest wait in grey (still open to tap). Holding a stop marks the lesson done or not.
+private struct PathStop: View {
+    let lesson: Lesson
+    let level: Int
+    let learned: Set<String>
+    let current: Bool
+    let slot: Int
+    let setDone: (Bool) -> Void
+    @Environment(\.celebrate) private var celebrate
+    @State private var confirming = false
+    @State private var markedDone = 0
+    @State private var markedNotDone = 0
+
+    /// The path swings right, back through the middle, left, and back: a gentle S.
+    private static let swing: [CGFloat] = [0, 52, 78, 52, 0, -52, -78, -52]
+    static func face(_ tint: UInt32) -> Color { Color(uiColor: UIColor(hex: tint).shifted(saturation: 2.2, brightness: 0.86)) }
+    static func edge(_ tint: UInt32) -> Color { Color(uiColor: UIColor(hex: tint).shifted(saturation: 2.6, brightness: 0.66)) }
+    private static let greyFace = Ink.dyn(0xe5e5ea, 0x3a3a3c), greyEdge = Ink.dyn(0xc7c7cc, 0x2a2a2c)
+
+    var body: some View {
+        let tint = Palette.levelHex(level)
+        let done = lesson.words.filter { learned.contains($0.id) }.count
+        let complete = done == lesson.words.count
+        let x = Self.swing[slot % Self.swing.count]
+        let lit = complete || current
+        VStack(spacing: 6) {
+            ZStack {
+                if current {
+                    Circle().stroke(Ink.fill, lineWidth: 6)
+                    Circle().trim(from: 0, to: Double(done) / Double(max(1, lesson.words.count)))
+                        .stroke(Self.face(tint), style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+                NavigationLink(value: lesson) {
+                    Group {
+                        if complete {
+                            Image(systemName: "checkmark").font(.system(size: 24, weight: .black))
+                        } else if current {
+                            Image(systemName: "star.fill").font(.system(size: 26, weight: .black))
+                        } else {
+                            Text("\(lesson.number)").font(.display(22, .black)).monospacedDigit()
+                        }
+                    }
+                    .foregroundStyle(lit ? Color.white : Ink.tertiary)
+                    .frame(width: 66, height: 60)
+                    .contentShape(.ellipse)
+                }
+                .buttonStyle(Chunky(face: lit ? Self.face(tint) : Self.greyFace, edge: lit ? Self.edge(tint) : Self.greyEdge, shape: Ellipse(), depth: 7))
+                .padding(.top, 7)
+            }
+            .frame(width: current ? 90 : 66, height: current ? 90 : 67)
+            .overlay(alignment: .top) {
+                if current {
+                    Text(done == 0 ? "Start" : "Continue")
+                        .font(.footnote.weight(.heavy)).foregroundStyle(Self.face(tint))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Ink.card, in: .rect(cornerRadius: 10, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Ink.separator, lineWidth: 1.5) }
+                        .fixedSize()
+                        .offset(y: -34)
+                }
+            }
+            Text(lesson.title).font(.han(15)).lineLimit(1).frame(maxWidth: 150)
+                .foregroundStyle(lit ? Ink.label : Ink.secondary)
+        }
+        .padding(.top, current ? 30 : 0)
+        .overlay(alignment: x > 0 ? .leading : .trailing) {
+            // Baobao keeps the current lesson company on the open side of the path.
+            if current {
+                Image("baobao-books").resizable().scaledToFit().frame(width: 96, height: 96)
+                    .offset(x: x > 0 ? -118 : 118, y: 10)
+                    .accessibilityHidden(true)
+            }
+        }
+        .offset(x: x)
+        .frame(maxWidth: .infinity)
+        .contextMenu {
+            if complete {
+                Button("Mark as not done", systemImage: "arrow.uturn.backward", role: .destructive) { afterMenu(false) }
+            } else {
+                Button("Mark as done", systemImage: "checkmark.circle") { afterMenu(true) }
+            }
+        }
+        .confirmationDialog("Mark this lesson as not done?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Mark as not done", role: .destructive) { mark(false) }
+        } message: {
+            Text("Its \(lesson.words.count) words leave your review schedule.")
+        }
+        .sensoryFeedback(.success, trigger: markedDone)
+        .sensoryFeedback(.warning, trigger: markedNotDone)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Lesson \(lesson.number), \(lesson.title)")
+        .accessibilityValue(complete ? "Learned" : "\(done) of \(lesson.words.count) words learned")
+        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirming = true : mark(true) }
+    }
+
+    /// The menu is still closing when its button runs; changing the lesson then would flip the menu's label mid-dismissal.
+    private func afterMenu(_ done: Bool) {
+        Task { try? await Task.sleep(for: .milliseconds(350)); mark(done) }
+    }
+
+    private func mark(_ done: Bool) {
+        setDone(done)
+        if done { markedDone += 1; celebrate(lesson) } else { markedNotDone += 1 }
     }
 }
 
@@ -283,6 +431,7 @@ struct BookView: View {
                 let n = min(max(book.level, 1), 6)
                 let next = book.lessons.first { !$0.words.allSatisfy { learned.contains($0.id) } }.map { (lesson: $0, book: book) }
                 CourseHero(books: [book], learned: learned, next: next, tint: Palette.levelHex(n), art: "level-\(n)")
+                LessonLayout.Switch().frame(maxWidth: .infinity, alignment: .trailing)
                 LevelSection(book: book, learned: learned, isNext: false, expanded: $expanded) { lesson, done in
                     withAnimation(.smooth) { Progress.setLesson(lesson, done: done, cards: cards, in: context) }
                 }
@@ -704,5 +853,20 @@ struct WordSheet: View {
         .presentationDragIndicator(.visible)
         // Learned gets its knock from Progress.learn.
         .sensoryFeedback(trigger: learned) { _, now in now ? nil : .selection }
+    }
+}
+
+/// How a level shows its lessons: a winding path of stops, or the compact list. Remembered across launches.
+enum LessonLayout: String {
+    case path, list
+    static let key = "lessonLayout"
+
+    struct Switch: View {
+        @AppStorage(LessonLayout.key) private var layout = LessonLayout.path
+        var body: some View {
+            Segmented(options: [(LessonLayout.path, "Path"), (.list, "List")], selection: $layout)
+                .frame(width: 140)
+                .accessibilityLabel("Lesson layout")
+        }
     }
 }

@@ -2,27 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- A blank launch screen in the app's paper colour (Ink.paper): iOS always shows one, so it is left empty and SplashView plays the opening. -->
-	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string>LaunchBackground</string>
-		<!-- Baobao at the size and spot SplashView starts from, so the film picks up without a blank beat. -->
-		<key>UIImageName</key>
-		<string>LaunchBaobao</string>
-		<key>UIImageRespectsSafeAreaInsets</key>
-		<false/>
-	</dict>
-	<!-- Live Activities: a review session and a streak at risk (LiveStudy). -->
-	<key>NSSupportsLiveActivities</key>
-	<true/>
-	<!-- Sync: plain http only to this Mac's local Worker (wrangler dev) while testing; the deployed Worker is https. -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
-	<!-- baobao://review, baobao://word/好吃: the links the widgets open. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -34,5 +13,21 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchSteamer</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
 </dict>
 </plist>
