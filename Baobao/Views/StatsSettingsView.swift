@@ -375,7 +375,7 @@ private struct PairingCode: View {
 private struct AppIconPicker: View {
     /// `name` is the alternate icon's asset (nil for the main one); `art` a small copy the picker can show.
     private static let icons: [(name: String?, art: String, label: String)] = [
-        (nil, "icon-classic", "Classic"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Panda", "icon-panda", "Panda"),
+        (nil, "icon-classic", "Classic"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Book", "icon-book", "Book"),
         ("AppIcon-Steamer", "icon-steamer", "Steamer"), ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tea", "icon-tea", "Tea"),
         ("AppIcon-Fan", "icon-fan", "Fan"), ("AppIcon-Hello", "icon-hello", "Hello"),
     ]

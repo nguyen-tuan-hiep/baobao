@@ -35,7 +35,7 @@ struct RootChrome: ViewModifier {
                     Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
                 }
                 ToolbarItem(placement: .principal) {
-                    BaobaoMark(live: true).frame(width: 36, height: 36)
+                    BaobaoMark(live: true).frame(width: 44, height: 44)
                 }
                 .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {

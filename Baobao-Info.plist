@@ -9,7 +9,7 @@
 		<string>LaunchBackground</string>
 		<!-- Baobao at the size and spot SplashView starts from, so the film picks up without a blank beat. -->
 		<key>UIImageName</key>
-		<string>LaunchMark</string>
+		<string>LaunchBaobao</string>
 		<key>UIImageRespectsSafeAreaInsets</key>
 		<false/>
 	</dict>

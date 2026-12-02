@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The opening, kept as short as Threads': the launch screen (LaunchMark in Baobao-Info.plist) already shows Baobao
+/// The opening, kept as short as Threads': the launch screen (LaunchBaobao in Baobao-Info.plist) already shows Baobao
 /// at this size and spot, so the first frame matches it exactly. Once the app is on screen Baobao smiles, dips, then
 /// shrinks away while the page fades in under it: about 0.45 s, the app itself ready behind. Tap to skip.
 struct SplashView: View {
@@ -11,7 +11,7 @@ struct SplashView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Matches LaunchMark (BaobaoMark rendered at 180 pt, centred).
+    /// Matches LaunchBaobao (BaobaoMark rendered at 180 pt, centred).
     static let bun: CGFloat = 180
 
     /// Seconds on the clock.
