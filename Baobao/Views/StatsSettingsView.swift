@@ -134,15 +134,16 @@ private struct StudyChart: View {
     }
 }
 
-/// FSRS forgetting curve: the average chance of recalling each studied word over the next 30 days if no more reviews happen,
-/// against the target retention. Hidden until a word has been reviewed.
+/// Memory over time: the average recall of the reviewed words over the past 30 days, rebuilt from the review log,
+/// running into the next 30 days if no more reviews happen; against the target retention. Hidden until a word has been reviewed.
 private struct ForgettingCurve: View {
     let cards: [Card]
+    @Query(sort: \ReviewLog.date) private var logs: [ReviewLog]
 
-    private struct Point { let day: Int; let recall: Double }
+    private struct Point { let day: Int; let recall: Double; let past: Bool }
 
     /// Average FSRS retrievability of the reviewed cards, today and each of the next 30 days.
-    private static func curve(_ cards: [Card], now: Date) -> [Point] {
+    private static func future(_ cards: [Card], now: Date) -> [Point] {
         let studied: [(since: Double, s: Double)] = cards.compactMap { c in
             guard let last = c.lastReview, c.stability > 0 else { return nil }
             return (max(0, now.timeIntervalSince(last) / 86_400), c.stability)
@@ -150,44 +151,69 @@ private struct ForgettingCurve: View {
         guard !studied.isEmpty else { return [] }
         return (0...30).map { d in
             let sum = studied.reduce(0.0) { $0 + FSRS.retrievability(days: $1.since + Double(d), stability: $1.s) }
-            return Point(day: d, recall: sum / Double(studied.count))
+            return Point(day: d, recall: sum / Double(studied.count), past: false)
         }
+    }
+
+    /// The same average on each of the past 30 days, from replaying this course's reviews.
+    /// shortcut: replays every review on each redraw; cache it if the log grows to tens of thousands.
+    private static func past(_ logs: [ReviewLog], words: Set<String>, now: Date) -> [Point] {
+        let reviews = logs.filter { words.contains($0.wordId) }.map { (date: $0.date, wordId: $0.wordId, rating: $0.rating) }
+        let days = Array(-30 ... -1)
+        let recalls = FSRS.recallHistory(reviews, at: days.map { now.addingTimeInterval(Double($0) * 86_400) })
+        return zip(days, recalls).compactMap { d, r in r.map { Point(day: d, recall: $0, past: true) } }
     }
 
     private static func pct(_ x: Double) -> String { x.formatted(.percent.precision(.fractionLength(0))) }
 
     var body: some View {
-        let curve = Self.curve(cards, now: .now)
-        if let first = curve.first, let last = curve.last {
+        let now = Date.now
+        let ahead = Self.future(cards, now: now)
+        if let first = ahead.first, let last = ahead.last {
+            let behind = Self.past(logs, words: Set(cards.map(\.wordId)), now: now)
+            // The past line runs into today's point, so the two halves meet.
+            let history = behind.isEmpty ? [] : behind + [Point(day: 0, recall: first.recall, past: true)]
             let target = FSRS.retention
-            let low = min(last.recall, target) - 0.05
+            let low = min((history + ahead).map(\.recall).min() ?? target, target) - 0.05
             VStack(alignment: .leading, spacing: 10) {
                 Text("Memory").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                 Text(Self.pct(first.recall)).font(.display(40, .black)).monospacedDigit()
                 Text("If you stopped reviewing, you'd remember \(Self.pct(last.recall)) in 30 days.")
                     .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
-                chart(curve, target: target, low: low)
-                    .accessibilityLabel("Forgetting curve")
-                    .accessibilityValue("\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")
+                chart(history: history, ahead: ahead, target: target, low: low)
+                    .accessibilityLabel("Memory over time")
+                    .accessibilityValue(
+                        (behind.first.map { "\(Self.pct($0.recall)) \(-$0.day) days ago, " } ?? "")
+                        + "\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")
             }
             .padding(20)
             .glassCard(radius: 32)
         }
     }
 
-    private func chart(_ curve: [Point], target: Double, low: Double) -> some View {
+    private func chart(history: [Point], ahead: [Point], target: Double, low: Double) -> some View {
         let line: Color = Glow.deep(Palette.lilac)
         let fill = LinearGradient(colors: [line.opacity(0.25), line.opacity(0)], startPoint: .top, endPoint: .bottom)
         return Chart {
-            ForEach(curve, id: \.day) { (p: Point) in
+            ForEach(history, id: \.day) { (p: Point) in
                 AreaMark(x: .value("Day", p.day), yStart: .value("Floor", low), yEnd: .value("Recall", p.recall))
                     .foregroundStyle(fill)
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("Day", p.day), y: .value("Recall", p.recall))
+                LineMark(x: .value("Day", p.day), y: .value("Recall", p.recall), series: .value("Part", "Past"))
                     .foregroundStyle(line)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                     .interpolationMethod(.monotone)
             }
+            // What lies ahead is a projection, so it is drawn dashed and lighter.
+            ForEach(ahead, id: \.day) { (p: Point) in
+                LineMark(x: .value("Day", p.day), y: .value("Recall", p.recall), series: .value("Part", "Ahead"))
+                    .foregroundStyle(line.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 5]))
+                    .interpolationMethod(.monotone)
+            }
+            RuleMark(x: .value("Now", 0)).foregroundStyle(Ink.fill).lineStyle(StrokeStyle(lineWidth: 1))
+            PointMark(x: .value("Day", 0), y: .value("Recall", ahead[0].recall))
+                .foregroundStyle(line).symbolSize(70)
             RuleMark(y: .value("Target", target))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
                 .foregroundStyle(Palette.streak)
@@ -201,15 +227,17 @@ private struct ForgettingCurve: View {
                 AxisValueLabel(format: FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0)))
             }
         }
-        .chartXScale(domain: 0...30)
+        .chartXScale(domain: -30...30)
         .chartXAxis {
-            AxisMarks(values: [0, 7, 14, 30]) { v in
+            AxisMarks(values: [-30, -15, 0, 15, 30]) { v in
                 let d = v.as(Int.self) ?? 0
                 // Edge labels anchored inward, or the chart drops them for overflowing.
-                AxisValueLabel(anchor: d == 0 ? .topLeading : d == 30 ? .topTrailing : .top) { Text(d == 0 ? "Now" : "\(d)d") }
+                AxisValueLabel(anchor: d == -30 ? .topLeading : d == 30 ? .topTrailing : .top) {
+                    Text(d == 0 ? "Now" : d < 0 ? "−\(-d)d" : "+\(d)d")
+                }
             }
         }
-        .frame(height: 150)
+        .frame(height: 160)
     }
 }
 

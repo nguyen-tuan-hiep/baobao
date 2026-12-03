@@ -159,6 +159,27 @@ enum FSRS {
         return n
     }
 
+    /// Average recall at each moment in `times`, rebuilt by replaying each word's reviews through the scheduler.
+    /// Only words already reviewed by a moment count toward it; nil where none had been.
+    static func recallHistory(_ reviews: [(date: Date, wordId: String, rating: Int)], at times: [Date]) -> [Double?] {
+        // Each word's memory after every review, oldest first.
+        var after: [String: [(date: Date, stability: Double)]] = [:]
+        var memory: [String: Memory] = [:]
+        for r in reviews.sorted(by: { $0.date < $1.date }) {
+            guard let g = Rating(rawValue: r.rating) else { continue }
+            let m = next(memory[r.wordId] ?? Memory(due: r.date), g, now: r.date, id: r.wordId)
+            memory[r.wordId] = m
+            after[r.wordId, default: []].append((r.date, m.stability))
+        }
+        return times.map { t in
+            let recalls = after.values.compactMap { states -> Double? in
+                guard let last = states.last(where: { $0.date <= t }) else { return nil }
+                return retrievability(days: t.timeIntervalSince(last.date) / 86_400, stability: max(last.stability, sMin))
+            }
+            return recalls.isEmpty ? nil : recalls.reduce(0, +) / Double(recalls.count)
+        }
+    }
+
     /// Asserts the basic promises of the scheduler; runs once at launch in debug builds.
     static func selfCheck() {
         let t0 = Date(timeIntervalSince1970: 0)
@@ -185,5 +206,10 @@ enum FSRS {
         let spread = Set((0..<40).map { fuzz(30, elapsed: 10, seed: "w\($0)") })
         assert(spread.count > 3 && spread.allSatisfy { (27...33).contains($0) }, "Fuzz spreads a 30-day interval over 27...33 days")
         assert(fuzz(30, elapsed: 10, seed: "a") == fuzz(30, elapsed: 10, seed: "a") && fuzz(2, elapsed: 0, seed: "a") == 2, "Fuzz is stable and skips short intervals")
+        let day = 86_400.0
+        let past = recallHistory([(t0, "w", 3), (t0.addingTimeInterval(600), "w", 3)],
+                                 at: [t0.addingTimeInterval(-day), t0.addingTimeInterval(601), t0.addingTimeInterval(10 * day)])
+        assert(past[0] == nil, "No recall before the first review")
+        assert(past[1]! > 0.99 && past[2]! < past[1]!, "Recall starts near 100% after a review and fades")
     }
 }
