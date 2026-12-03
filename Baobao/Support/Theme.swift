@@ -228,3 +228,20 @@ struct PageHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// Asks before a destructive action with iOS's bottom action sheet (title, red action, separate Cancel).
+/// SwiftUI's confirmationDialog shows as a popover beside its button on iOS 26.
+@MainActor func confirmDestructive(_ title: String, message: String, action: String, perform: @escaping () -> Void) {
+    let sheet = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
+    sheet.addAction(UIAlertAction(title: action, style: .destructive) { _ in perform() })
+    sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+    guard var top = scene?.keyWindow?.rootViewController else { return }
+    while let p = top.presentedViewController, !p.isBeingDismissed { top = p }
+    // Right after a file picker closes it is still animating out: present once it has gone.
+    if let leaving = top.presentedViewController, let c = leaving.transitionCoordinator {
+        c.animate(alongsideTransition: nil) { [top] _ in top.present(sheet, animated: true) }
+    } else {
+        top.present(sheet, animated: true)
+    }
+}

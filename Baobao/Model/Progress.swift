@@ -162,11 +162,32 @@ enum Progress {
         return seen + Array(fresh)
     }
 
-    @MainActor static func grade(_ card: Card, _ rating: Rating, in context: ModelContext, now: Date = .now) {
+    /// What one answer changed, so it can be taken back.
+    struct Graded {
+        let wordId: String
+        let memory: Memory
+        let firstReview: Date?
+        let log: ReviewLog
+    }
+
+    @MainActor @discardableResult static func grade(_ card: Card, _ rating: Rating, in context: ModelContext, now: Date = .now) -> Graded {
+        let memory = card.memory, firstReview = card.firstReview
         if card.state == .new { card.firstReview = now }
         card.memory = FSRS.next(card.memory, rating, now: now, id: card.wordId)
         card.updatedAt = now
-        context.insert(ReviewLog(date: now, wordId: card.wordId, rating: rating.rawValue))
+        let log = ReviewLog(date: now, wordId: card.wordId, rating: rating.rawValue)
+        context.insert(log)
+        Sync.soon()
+        return Graded(wordId: card.wordId, memory: memory, firstReview: firstReview, log: log)
+    }
+
+    /// Takes an answer back: the card's schedule as it was before, and its review deleted.
+    /// Stamped now, so sync spreads the restored schedule. A review already pushed stays in the server's history.
+    @MainActor static func ungrade(_ g: Graded, card: Card, in context: ModelContext, now: Date = .now) {
+        card.memory = g.memory
+        card.firstReview = g.firstReview
+        card.updatedAt = now
+        if g.log.modelContext != nil { context.delete(g.log) }
         Sync.soon()
     }
 }

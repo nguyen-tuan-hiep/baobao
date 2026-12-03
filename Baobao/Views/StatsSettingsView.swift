@@ -71,6 +71,9 @@ struct StatsView: View {
                 .padding(20)
                 .glassCard(radius: 32)
 
+                ForgettingCurve(cards: mine)
+                MemoryStrength(cards: mine)
+
                 SectionTitle(text: "Progress by level")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                     ForEach(books) { LevelTile(book: $0, learned: learned) }
@@ -131,6 +134,153 @@ private struct StudyChart: View {
     }
 }
 
+/// FSRS forgetting curve: the average chance of recalling each studied word over the next 30 days if no more reviews happen,
+/// against the target retention. Hidden until a word has been reviewed.
+private struct ForgettingCurve: View {
+    let cards: [Card]
+
+    private struct Point { let day: Int; let recall: Double }
+
+    /// Average FSRS retrievability of the reviewed cards, today and each of the next 30 days.
+    private static func curve(_ cards: [Card], now: Date) -> [Point] {
+        let studied: [(since: Double, s: Double)] = cards.compactMap { c in
+            guard let last = c.lastReview, c.stability > 0 else { return nil }
+            return (max(0, now.timeIntervalSince(last) / 86_400), c.stability)
+        }
+        guard !studied.isEmpty else { return [] }
+        return (0...30).map { d in
+            let sum = studied.reduce(0.0) { $0 + FSRS.retrievability(days: $1.since + Double(d), stability: $1.s) }
+            return Point(day: d, recall: sum / Double(studied.count))
+        }
+    }
+
+    private static func pct(_ x: Double) -> String { x.formatted(.percent.precision(.fractionLength(0))) }
+
+    var body: some View {
+        let curve = Self.curve(cards, now: .now)
+        if let first = curve.first, let last = curve.last {
+            let target = FSRS.retention
+            let low = min(last.recall, target) - 0.05
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Memory").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                Text(Self.pct(first.recall)).font(.display(40, .black)).monospacedDigit()
+                Text("If you stopped reviewing, you'd remember \(Self.pct(last.recall)) in 30 days.")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+                chart(curve, target: target, low: low)
+                    .accessibilityLabel("Forgetting curve")
+                    .accessibilityValue("\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")
+            }
+            .padding(20)
+            .glassCard(radius: 32)
+        }
+    }
+
+    private func chart(_ curve: [Point], target: Double, low: Double) -> some View {
+        let line: Color = Glow.deep(Palette.lilac)
+        let fill = LinearGradient(colors: [line.opacity(0.25), line.opacity(0)], startPoint: .top, endPoint: .bottom)
+        return Chart {
+            ForEach(curve, id: \.day) { (p: Point) in
+                AreaMark(x: .value("Day", p.day), yStart: .value("Floor", low), yEnd: .value("Recall", p.recall))
+                    .foregroundStyle(fill)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Day", p.day), y: .value("Recall", p.recall))
+                    .foregroundStyle(line)
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .interpolationMethod(.monotone)
+            }
+            RuleMark(y: .value("Target", target))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                .foregroundStyle(Palette.streak)
+                .annotation(position: .top, alignment: .leading) {
+                    Text("Target \(Self.pct(target))").font(.caption2.weight(.bold)).foregroundStyle(Ink.secondary)
+                }
+        }
+        .chartYScale(domain: low...1)
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
+                AxisValueLabel(format: FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0)))
+            }
+        }
+        .chartXScale(domain: 0...30)
+        .chartXAxis {
+            AxisMarks(values: [0, 7, 14, 30]) { v in
+                let d = v.as(Int.self) ?? 0
+                // Edge labels anchored inward, or the chart drops them for overflowing.
+                AxisValueLabel(anchor: d == 0 ? .topLeading : d == 30 ? .topTrailing : .top) { Text(d == 0 ? "Now" : "\(d)d") }
+            }
+        }
+        .frame(height: 150)
+    }
+}
+
+/// Studied words grouped by FSRS stability (days until recall drops to 90%), fragile on the left, lasting on the right.
+/// Tapping a bar shows its count in the headline. Hidden until a word has been reviewed.
+private struct MemoryStrength: View {
+    let cards: [Card]
+    @State private var picked: Int?
+
+    private static let buckets: [(name: String, short: String, upTo: Double)] = [
+        ("under a day", "<1d", 1), ("1–7 days", "1w", 7), ("1–3 weeks", "3w", 21), ("1–3 months", "3m", 90), ("3+ months", "3m+", .infinity),
+    ]
+
+    var body: some View {
+        let stabilities = cards.filter { $0.lastReview != nil && $0.stability > 0 }.map(\.stability)
+        if !stabilities.isEmpty {
+            let counts = Self.buckets.indices.map { i in
+                let lo = i == 0 ? 0 : Self.buckets[i - 1].upTo
+                return stabilities.filter { $0 >= lo && $0 < Self.buckets[i].upTo }.count
+            }
+            let top = max(1, counts.max() ?? 1)
+            let tint: Color = Glow.deep(Palette.lilac)
+            let big = picked.map { counts[$0] } ?? stabilities.filter { $0 >= 7 }.count
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Memory strength").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                Text("\(Text("\(big)").font(.display(40, .black)))\(Text(big == 1 ? " word" : " words").font(.display(20, .bold)))")
+                    .monospacedDigit().contentTransition(.numericText())
+                Text(picked.map { "last \(Self.buckets[$0].name) before dropping below 90%." } ?? "will stay above 90% for a week or more.")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+                HStack(alignment: .bottom, spacing: 10) {
+                    ForEach(Self.buckets.indices, id: \.self) { i in
+                        let on = picked == nil || picked == i
+                        Button {
+                            withAnimation(.snappy) { picked = picked == i ? nil : i }
+                        } label: {
+                            VStack(spacing: 6) {
+                                Spacer(minLength: 0)
+                                Text("\(counts[i])").font(.caption2.weight(.bold)).foregroundStyle(Ink.secondary)
+                                Capsule()
+                                    .fill(counts[i] == 0 ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(tint.opacity(0.3 + 0.175 * Double(i))))
+                                    .frame(height: counts[i] == 0 ? 6 : max(12, 110 * CGFloat(counts[i]) / CGFloat(top)))
+                                    .opacity(on ? 1 : 0.3)
+                                Text(Self.buckets[i].short).font(.caption2.weight(picked == i ? .bold : .medium))
+                                    .foregroundStyle(picked == i ? Ink.label : Ink.tertiary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(Self.buckets[i].name): \(counts[i]) words")
+                    }
+                }
+                .frame(height: 170)
+                HStack {
+                    Text("Fragile")
+                    Spacer()
+                    Text("Lasting")
+                }
+                .font(.caption2).foregroundStyle(Ink.tertiary)
+                let unreviewed = cards.count - stabilities.count
+                if unreviewed > 0 {
+                    Text("\(unreviewed) more \(unreviewed == 1 ? "word joins" : "words join") after a first review.")
+                        .font(.caption).foregroundStyle(Ink.tertiary).padding(.top, 2)
+                }
+            }
+            .padding(20)
+            .glassCard(radius: 32)
+        }
+    }
+}
+
 /// Native grouped settings, one section per topic, as in the system Settings app.
 struct SettingsView: View {
     @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
@@ -146,12 +296,12 @@ struct SettingsView: View {
     @AppStorage(Settings.soundEffects) private var soundEffects = true
     /// Notifications turned off for Baobao in the iOS Settings app, where only the user can turn them back on.
     @State private var notificationsDenied = false
+    @State private var pickingTime = false
+    @State private var dial: Dial?
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @State private var exportFile: BackupFile?
     @State private var importing = false
-    @State private var pending: Backup.Contents?
-    @State private var erasing = false
     @State private var message: String?
 
     private func checkNotifications() async {
@@ -163,9 +313,7 @@ struct SettingsView: View {
             && newPerDay == Settings.defaultNewPerDay
         Form {
             Section {
-                Stepper(value: $goal, in: 5...120, step: 5) {
-                    Label { HStack { Text("Daily goal"); Spacer(); Text("\(goal) min").foregroundStyle(.secondary) } } icon: { Image(systemName: "target") }
-                }
+                dialRow("Daily goal", "target", "\(goal) min", .goal)
                 Picker(selection: $version) {
                     ForEach(HSKVersion.allCases) { Text("\($0.label) · \($0.levels)").tag($0.rawValue) }
                 } label: { Label("Course", systemImage: "books.vertical") }
@@ -175,10 +323,11 @@ struct SettingsView: View {
                 Toggle(isOn: $reminders) { Label("Review reminders", systemImage: "bell.badge") }
                     .onChange(of: reminders) { _, on in if on { Task { await Reminders.requestPermission(); await checkNotifications() } } }
                 if reminders {
-                    Picker(selection: $reminderTime) {
-                        Text("When words are due").tag(-1)
-                        ForEach(Array(stride(from: 6 * 60, to: 24 * 60, by: 30)), id: \.self) { Text(String(format: "%02d:%02d", $0 / 60, $0 % 60)).tag($0) }
-                    } label: { Label("Remind at", systemImage: "clock") }
+                    Button { pickingTime = true } label: {
+                        LabeledContent { Text(reminderTime < 0 ? "When due" : clock(reminderTime)) } label: { Label("Remind at", systemImage: "clock") }
+                            .contentShape(.rect)
+                    }
+                    .tint(Ink.label)
                 }
                 if reminders && notificationsDenied {
                     Button("Allow Notifications in Settings", systemImage: "gear") {
@@ -188,23 +337,15 @@ struct SettingsView: View {
             } footer: {
                 Text(reminders && notificationsDenied ? "Notifications are off for Baobao in iOS Settings, so no reminders arrive."
                      : reminderTime < 0 ? "A notification when words are due for review."
-                     : String(format: "One notification at %02d:%02d on days with words to review.", reminderTime / 60, reminderTime % 60))
+                     : "One notification at \(clock(reminderTime)) on days with words to review.")
             }
             .task(id: phase) { await checkNotifications() }
 
             Section {
-                Picker(selection: $retention) {
-                    ForEach([0.8, 0.85, 0.9, 0.95, 0.99], id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
-                } label: { Label("Desired retention", systemImage: "brain.head.profile") }
-                Picker(selection: $newPerDay) {
-                    ForEach([5, 10, 15, 20, 30], id: \.self) { Text("\($0)").tag($0) }
-                } label: { Label("New words a day", systemImage: "square.stack.3d.up") }
-                Picker(selection: $maxInterval) {
-                    ForEach([(365, "1 year"), (1095, "3 years"), (1825, "5 years"), (2920, "8 years"), (3650, "10 years")], id: \.0) { Text($0.1).tag($0.0) }
-                } label: { Label("Maximum interval", systemImage: "calendar") }
-                Picker(selection: $learnAhead) {
-                    ForEach([(0, "Off"), (10, "10 min"), (20, "20 min"), (30, "30 min"), (60, "60 min")], id: \.0) { Text($0.1).tag($0.0) }
-                } label: { Label("Learn ahead", systemImage: "forward") }
+                dialRow("Desired retention", "brain.head.profile", Self.percent(retention), .retention)
+                dialRow("New words a day", "square.stack.3d.up", "\(newPerDay)", .newPerDay)
+                dialRow("Maximum interval", "calendar", Self.years(maxInterval), .maxInterval)
+                dialRow("Learn ahead", "forward", Self.minutes(learnAhead), .learnAhead)
                 Button("Restore Defaults", systemImage: "arrow.counterclockwise") {
                     retention = Settings.defaultRetention; maxInterval = Settings.defaultMaxInterval; learnAhead = Settings.defaultLearnAhead
                     newPerDay = Settings.defaultNewPerDay
@@ -215,11 +356,7 @@ struct SettingsView: View {
             }
 
             Section {
-                // AVSpeech's normal pace is a rate of 0.5, so the multiplier is rate / 0.5.
-                LabeledContent { Text((rate / 0.5).formatted(.number.precision(.fractionLength(1))) + "×") } label: { Label("Speed", systemImage: "speedometer") }
-                Slider(value: $rate, in: 0.2...0.6, step: 0.05) {
-                    Text("Speed")
-                } minimumValueLabel: { Image(systemName: "tortoise.fill") } maximumValueLabel: { Image(systemName: "hare.fill") }
+                dialRow("Speed", "speedometer", Self.speed(rate), .speed)
                 Button("Test Voice", systemImage: "speaker.wave.2.fill") { Speech.shared.say("你好，欢迎学习中文。") }
             } header: { Text("Speech") } footer: {
                 Text("Uses the Chinese voice on this iPhone. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
@@ -245,34 +382,28 @@ struct SettingsView: View {
                     do { exportFile = BackupFile(data: try Backup.export(context)) } catch { message = error.localizedDescription }
                 }
                 Button("Restore from Backup", systemImage: "square.and.arrow.down") { importing = true }
-                .confirmationDialog("Replace all progress?", isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }, titleVisibility: .visible) {
-            Button("Replace with Backup", role: .destructive) {
-                guard let b = pending else { return }
-                do { try Backup.restore(b, in: context); message = "Restored \(b.wordCount) words." } catch { message = error.localizedDescription }
-            }
-        } message: { Text("The backup has \(pending?.wordCount ?? 0) words and \(pending?.reviews.count ?? 0) reviews. Your current progress on this iPhone will be replaced.") }
-                Button(role: .destructive) { erasing = true } label: {
+                Button(role: .destructive) {
+                    confirmDestructive("Erase all progress?", message: "Learned words, review history and study time are deleted. This cannot be undone. Export a backup first to keep a copy. Sync is turned off; your other devices keep their progress.", action: "Erase All Progress") {
+                        do { try Backup.erase(context); message = "All progress erased." } catch { message = error.localizedDescription }
+                    }
+                } label: {
                     Label { Text("Erase All Progress") } icon: { Image(systemName: "trash").foregroundStyle(.red) }
                 }
                 .foregroundStyle(.red)
-                .confirmationDialog("Erase all progress?", isPresented: $erasing, titleVisibility: .visible) {
-            Button("Erase All Progress", role: .destructive) {
-                do { try Backup.erase(context); message = "All progress erased." } catch { message = error.localizedDescription }
-            }
-        } message: { Text("Learned words, review history and study time are deleted. This cannot be undone. Export a backup first to keep a copy. Sync is turned off; your other devices keep their progress.") }
-
             } header: { Text("Data") } footer: {
                 Text("A JSON file in the same format as the web app, so you can move progress between them. Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0").")
             }
 
         }
         .tint(Ink.label)
+        .toggleStyle(SwitchToggleStyle(tint: Palette.switchOn))
         .contentMargins(.bottom, 90, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Ink.paper)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
-        .sensoryFeedback(.selection, trigger: goal)
+        .sheet(item: $dial) { dialSheet($0) }
+        .sheet(isPresented: $pickingTime) { ReminderTimeSheet(time: $reminderTime).presentationDetents([.height(420)]) }
         .fileExporter(isPresented: Binding { exportFile != nil } set: { if !$0 { exportFile = nil } }, document: exportFile,
                       contentType: .json, defaultFilename: "hanyu-backup-\(Date.now.dayKey).json") { result in
             if case .failure(let e) = result { message = e.localizedDescription }
@@ -282,11 +413,52 @@ struct SettingsView: View {
                 let url = try result.get()
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                pending = try Backup.parse(try Data(contentsOf: url))
+                let b = try Backup.parse(try Data(contentsOf: url))
+                confirmDestructive("Replace all progress?", message: "The backup has \(b.wordCount) words and \(b.reviews.count) reviews. Your current progress on this iPhone will be replaced.", action: "Replace with Backup") {
+                    do { try Backup.restore(b, in: context); message = "Restored \(b.wordCount) words." } catch { message = error.localizedDescription }
+                }
             } catch { message = error.localizedDescription }
         }
         .alert(message ?? "", isPresented: Binding { message != nil } set: { if !$0 { message = nil } }) { Button("OK") {} }
     }
+
+    private enum Dial: Identifiable {
+        case goal, retention, newPerDay, maxInterval, learnAhead, speed
+        var id: Self { self }
+    }
+
+    /// A row that shows a numeric setting and opens its ruler.
+    private func dialRow(_ title: String, _ icon: String, _ value: String, _ d: Dial) -> some View {
+        Button { dial = d } label: {
+            LabeledContent { Text(value) } label: { Label(title, systemImage: icon) }.contentShape(.rect)
+        }
+    }
+
+    @ViewBuilder private func dialSheet(_ d: Dial) -> some View {
+        switch d {
+        case .goal:
+            ValueSheet("Daily goal", selection: $goal, values: [5, 10, 15, 20, 30, 45, 60], text: { "\($0) min" }) { "\($0)" }
+        case .retention:
+            ValueSheet("Desired retention", selection: $retention, values: [0.8, 0.85, 0.9, 0.95, 0.99], text: Self.percent,
+                       note: { _ in retentionNote }) { Self.percent($0) }
+        case .newPerDay:
+            ValueSheet("New words a day", selection: $newPerDay, values: [5, 10, 15, 20, 30], text: { "\($0)" }, stepper: true) { "\($0)" }
+        case .maxInterval:
+            ValueSheet("Maximum interval", selection: $maxInterval, values: [365, 1095, 1825, 2920, 3650], text: Self.years) { "\($0 / 365)y" }
+        case .learnAhead:
+            ValueSheet("Learn ahead", selection: $learnAhead, values: [0, 10, 20, 30, 60], text: Self.minutes) { $0 == 0 ? "Off" : "\($0)m" }
+        case .speed:
+            // AVSpeech's normal pace is a rate of 0.5, so 0.2…0.6 reads as 0.4×…1.2×; every other stop is labelled.
+            ValueSheet("Speed", selection: $rate, values: (4...12).map { Double($0) / 20 }, text: Self.speed) {
+                Int(($0 * 20).rounded()) % 2 == 0 ? Self.speed($0) : nil
+            }
+        }
+    }
+
+    private static func percent(_ r: Double) -> String { "\(Int((r * 100).rounded()))%" }
+    private static func years(_ days: Int) -> String { days / 365 == 1 ? "1 year" : "\(days / 365) years" }
+    private static func minutes(_ m: Int) -> String { m == 0 ? "Off" : "\(m) min" }
+    private static func speed(_ rate: Double) -> String { (rate / 0.5).formatted(.number.precision(.fractionLength(1))) + "×" }
 
     private var retentionNote: String {
         retention > 0.97 ? "Very high retention can increase the review workload sharply."
@@ -303,30 +475,50 @@ private struct SyncSection: View {
     @State private var showQR = false
     private var status: Sync.Status { Sync.status }
 
+    @State private var copied = false
+
     var body: some View {
         Section {
+            Toggle(isOn: Binding(get: { status.key != nil }, set: { Sync.setKey($0 ? Sync.newKey() : nil) })) {
+                Label("Sync", systemImage: "icloud")
+            }
             if let key = status.key {
-                LabeledContent {
-                    Text(key).font(.footnote.monospaced()).textSelection(.enabled).multilineTextAlignment(.trailing)
-                } label: { Label("Sync Key", systemImage: "key") }
-                Button("Copy Key", systemImage: "doc.on.doc") { UIPasteboard.general.string = key }
-                if let web = Sync.web {
-                    Button("Show QR Code for the Web", systemImage: "qrcode") { showQR = true }
-                        .sheet(isPresented: $showQR) { PairingCode(link: "\(web.absoluteString)#sync=\(key)") }
-                }
                 Button { Task { await Sync.run() } } label: {
                     LabeledContent {
                         if status.syncing { ProgressView() }
                         else if let last = status.lastSync { Text(last, format: .relative(presentation: .named)) }
-                    } label: { Label("Sync Now", systemImage: "arrow.triangle.2.circlepath") }
+                    } label: {
+                        Label { Text("Sync Now") } icon: {
+                            Image(systemName: "arrow.triangle.2.circlepath").symbolEffect(.rotate, isActive: status.syncing)
+                        }
+                    }
+                    .contentShape(.rect)
                 }
                 .disabled(status.syncing)
-                Button(role: .destructive) { Sync.setKey(nil) } label: {
-                    Label { Text("Turn Off Sync") } icon: { Image(systemName: "icloud.slash").foregroundStyle(.red) }
+                Button { UIPasteboard.general.string = key; copied = true } label: {
+                    LabeledContent {
+                        // The first two groups are enough to recognise the key; the whole key is in the QR sheet.
+                        Text(copied ? "Copied" : key.split(separator: "-").prefix(2).joined(separator: "-") + "…")
+                            .font(copied ? .body : .body.monospaced())
+                            .contentTransition(.opacity)
+                    } label: {
+                        Label { Text("Copy Sync Key") } icon: {
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace))
+                        }
+                    }
+                    .contentShape(.rect)
                 }
-                .foregroundStyle(.red)
+                .sensoryFeedback(.success, trigger: copied) { _, now in now }
+                .task(id: copied) {
+                    guard copied else { return }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    withAnimation { copied = false }
+                }
+                if let web = Sync.web {
+                    Button("Show Key and QR Code", systemImage: "qrcode") { showQR = true }
+                        .sheet(isPresented: $showQR) { PairingCode(link: "\(web.absoluteString)#sync=\(key)", key: key) }
+                }
             } else {
-                Button("Turn On Sync", systemImage: "arrow.triangle.2.circlepath") { Sync.setKey(Sync.newKey()) }
                 Button("Use a Key I Already Have", systemImage: "key") { typed = ""; entering = true }
             }
         } header: { Text("Sync") } footer: {
@@ -345,6 +537,7 @@ private struct SyncSection: View {
 /// The pairing link as a QR code: scanned with the camera, it opens the web app already connected.
 private struct PairingCode: View {
     let link: String
+    let key: String
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -354,7 +547,8 @@ private struct PairingCode: View {
                     Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
                         .padding(16).background(.white, in: .rect(cornerRadius: 20, style: .continuous))
                 }
-                Text("Scan with the camera on the device that has the web app open, or open the link there.")
+                Text(key).font(.callout.monospaced().weight(.medium)).textSelection(.enabled).multilineTextAlignment(.center)
+                Text("Scan with the camera on the device that has the web app open, or type the key there.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding(24)
@@ -371,13 +565,14 @@ private struct PairingCode: View {
     }
 }
 
-/// The home screen icon: Baobao, or one of seven other pictures of Chinese.
+/// The home screen icon: Classic Baobao, or one of nine others.
 private struct AppIconPicker: View {
     /// `name` is the alternate icon's asset (nil for the main one); `art` a small copy the picker can show.
     private static let icons: [(name: String?, art: String, label: String)] = [
-        (nil, "icon-classic", "Classic"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Book", "icon-book", "Book"),
-        ("AppIcon-Steamer", "icon-steamer", "Steamer"), ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tea", "icon-tea", "Tea"),
-        ("AppIcon-Fan", "icon-fan", "Fan"), ("AppIcon-Hello", "icon-hello", "Hello"),
+        (nil, "icon-classic", "Classic"), ("AppIcon-Cool", "icon-cool", "Cool"), ("AppIcon-Steamer", "icon-steamer", "Steamer"),
+        ("AppIcon-Steamer2", "icon-steamer2", "Dim Sum"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Book", "icon-book", "Book"),
+        ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tea", "icon-tea", "Tea"), ("AppIcon-Fan", "icon-fan", "Fan"),
+        ("AppIcon-Hello", "icon-hello", "Hello"),
     ]
     @State private var current = UIApplication.shared.alternateIconName
 
@@ -419,5 +614,268 @@ private struct AppIconPicker: View {
             do { try await UIApplication.shared.setAlternateIconName(name) }
             catch { withAnimation(.bouncy(duration: 0.35)) { current = before } }
         }
+    }
+}
+
+/// Minutes after midnight as the user's clock shows them ("8:30 PM" or "20:30").
+private func clock(_ minutes: Int) -> String {
+    Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now)!.formatted(date: .omitted, time: .shortened)
+}
+
+/// The reminder time: "when due", or a time of day dialled on a ruler under a big clock face.
+private struct ReminderTimeSheet: View {
+    @Binding var time: Int
+    @Environment(\.dismiss) private var dismiss
+    /// The ruler's centred quarter hour; kept while "When due" is on so switching back restores it.
+    @State private var index: Int
+
+    init(time: Binding<Int>) {
+        _time = time
+        // Set before the first layout, so the ruler opens centred on it rather than scrolling there.
+        _index = State(initialValue: time.wrappedValue >= 0 ? time.wrappedValue / 15 : 20 * 4)
+    }
+
+    var body: some View {
+        let fixed = time >= 0
+        VStack(spacing: 0) {
+            Picker("Reminder", selection: Binding(get: { fixed }, set: { time = $0 ? index * 15 : -1 })) {
+                Text("When due").tag(false)
+                Text("Set time").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 220)
+            .padding(.top, 28)
+            Spacer()
+            BigValue(title: "Remind me", value: fixed ? clock(time) : "When due",
+                     note: fixed ? "Once, on days with words to review." : "Whenever words fall due.")
+            Spacer()
+            Ruler(index: $index, count: 24 * 4, name: "Reminder time", value: clock(index * 15)) { k in
+                let m = k * 15
+                return m % 60 == 0 ? .major(clock(m).replacingOccurrences(of: ":00", with: "")) : m % 30 == 0 ? .mid : .minor
+            }
+            .opacity(fixed ? 1 : 0.25)
+            .allowsHitTesting(fixed)
+            .animation(.easeOut(duration: 0.2), value: fixed)
+            DoneButton()
+        }
+        .foregroundStyle(Ink.label)
+        .presentationBackground(Ink.card)
+        .onChange(of: index) { _, i in if time >= 0 { time = i * 15 } }
+    }
+}
+
+/// A numeric setting picked from a few fixed stops on a slider under its big current value; changes apply as it moves.
+private struct ValueSheet<V: Strideable>: View {
+    let title: String
+    @Binding var selection: V
+    let values: [V]
+    let text: (V) -> String
+    let label: (V) -> String?
+    let note: (V) -> String?
+    /// − and + either side of the value, for stepping one stop at a time as well as sliding.
+    let stepper: Bool
+    @State private var index: Int
+
+    init(_ title: String, selection: Binding<V>, values: [V], text: @escaping (V) -> String,
+         note: @escaping (V) -> String? = { _ in nil }, stepper: Bool = false, label: @escaping (V) -> String?) {
+        self.title = title; _selection = selection; self.values = values; self.text = text; self.label = label; self.note = note
+        self.stepper = stepper
+        // The nearest stop, since the speed used to be a continuous slider.
+        let v = selection.wrappedValue
+        _index = State(initialValue: values.indices.min { abs(values[$0].distance(to: v)) < abs(values[$1].distance(to: v)) } ?? 0)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            if stepper {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary)
+                HStack(spacing: 20) {
+                    StepButton(name: "Fewer", icon: "minus", enabled: index > 0) { withAnimation(.snappy) { index -= 1 } }
+                    Text(text(selection))
+                        .font(.display(60, .heavy, relativeTo: .largeTitle)).monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.snappy(duration: 0.2), value: index)
+                        .frame(minWidth: 96)
+                    StepButton(name: "More", icon: "plus", enabled: index < values.count - 1) { withAnimation(.snappy) { index += 1 } }
+                }
+            } else {
+                BigValue(title: title, value: text(selection), note: note(selection))
+            }
+            Spacer()
+            Stops(index: $index, labels: values.map(label), name: title, value: text(values[index]))
+                .padding(.horizontal, 24)
+            DoneButton()
+        }
+        .padding(.top, 20)
+        .foregroundStyle(Ink.label)
+        .presentationBackground(Ink.card)
+        .presentationDetents([.height(380)])
+        .onChange(of: index) { _, i in selection = values[i] }
+    }
+}
+
+private struct BigValue: View {
+    let title: String
+    let value: String
+    let note: String?
+    var body: some View {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary)
+        Text(value)
+            .font(.display(60, .heavy, relativeTo: .largeTitle)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .contentTransition(.numericText())
+            .animation(.snappy(duration: 0.2), value: value)
+            .padding(.horizontal, 24)
+        if let note {
+            Text(note).font(.footnote).foregroundStyle(Ink.tertiary).multilineTextAlignment(.center).padding(.horizontal, 32)
+        }
+    }
+}
+
+private struct DoneButton: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Button("Done") { dismiss() }
+            .buttonStyle(InkPillStyle(full: true))
+            .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8)
+    }
+}
+
+/// A discrete slider: a dot per stop, the track filled up to a ringed knob, a label under each stop. Tap or drag.
+private struct Stops: View {
+    @Binding var index: Int
+    let labels: [String?]
+    let name: String
+    let value: String
+
+    var body: some View {
+        GeometryReader { geo in
+            let inset: CGFloat = 20, w = geo.size.width - 2 * inset, last = max(labels.count - 1, 1)
+            let x = { (i: Int) in inset + w * CGFloat(i) / CGFloat(last) }
+            ZStack {
+                // A thick track with the stops as small dots inside it, the knob sitting over the selected stop.
+                Capsule().fill(Ink.fill).frame(width: w + 24, height: 24).position(x: inset + w / 2, y: 22)
+                Capsule().fill(Ink.label).frame(width: x(index) - inset + 24, height: 24).position(x: (inset + x(index)) / 2, y: 22)
+                ForEach(labels.indices, id: \.self) { i in
+                    Circle().fill(i <= index ? Ink.card.opacity(0.6) : Ink.tertiary.opacity(0.5)).frame(width: 7, height: 7).position(x: x(i), y: 22)
+                    if let l = labels[i] {
+                        Text(l).font(.caption.weight(i == index ? .bold : .medium))
+                            .foregroundStyle(i == index ? Ink.label : Ink.tertiary).fixedSize()
+                            .position(x: x(i), y: 62)
+                    }
+                }
+                Circle().strokeBorder(Ink.label, lineWidth: 5).background(Circle().fill(Ink.card))
+                    .frame(width: 40, height: 40).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                    .position(x: x(index), y: 22)
+            }
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                index = min(max(Int(((g.location.x - inset) / w * CGFloat(last)).rounded()), 0), labels.count - 1)
+            })
+            .animation(.snappy(duration: 0.2), value: index)
+        }
+        .frame(height: 76)
+        .sensoryFeedback(.selection, trigger: index)
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { dir in
+            index = min(max(index + (dir == .increment ? 1 : -1), 0), labels.count - 1)
+        }
+    }
+}
+
+/// How tall a ruler tick is; major ticks carry a label.
+private enum Tick {
+    case minor, mid, major(String)
+    var label: String? { switch self { case .major(let s): s; default: nil } }
+    var height: CGFloat { switch self { case .minor: 12; case .mid: 20; case .major: 30 } }
+}
+
+/// Evenly spaced ticks scrolled under a fixed needle.
+/// The scroll offset is the value: tick k sits under the needle when the offset is k × spacing, whatever the width.
+private struct Ruler: View {
+    @Binding var index: Int
+    let count: Int
+    let name: String
+    let value: String
+    let tick: (Int) -> Tick
+    @State private var position: ScrollPosition
+    private static let spacing: CGFloat = 16
+
+    init(index: Binding<Int>, count: Int, name: String, value: String, tick: @escaping (Int) -> Tick) {
+        _index = index; self.count = count; self.name = name; self.value = value; self.tick = tick
+        _position = State(initialValue: ScrollPosition(x: CGFloat(index.wrappedValue) * Self.spacing))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let pad = (geo.size.width - Self.spacing) / 2
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: pad)
+                    ForEach(0..<count, id: \.self) { k in
+                        let t = tick(k)
+                        VStack(spacing: 8) {
+                            Text(t.label ?? "").font(.caption2.weight(.semibold)).foregroundStyle(Ink.tertiary).fixedSize()
+                            Capsule().fill(t.label != nil ? Ink.secondary : Ink.tertiary.opacity(0.6))
+                                .frame(width: 2, height: t.height)
+                        }
+                        .frame(width: Self.spacing, height: 60, alignment: .bottom)
+                    }
+                    Color.clear.frame(width: pad)
+                }
+            }
+            .scrollPosition($position)
+            .scrollTargetBehavior(Snap(step: Self.spacing))
+            .onScrollGeometryChange(for: Int.self, of: { Int(($0.contentOffset.x / Self.spacing).rounded()) }) { _, k in
+                index = min(max(k, 0), count - 1)
+            }
+            .overlay(alignment: .bottom) { Capsule().fill(Palette.streak).frame(width: 4, height: 40) }
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
+                                         .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
+        }
+        .frame(height: 60)
+        .sensoryFeedback(.selection, trigger: index)
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { dir in
+            let k = min(max(index + (dir == .increment ? 1 : -1), 0), count - 1)
+            position.scrollTo(x: CGFloat(k) * Self.spacing)
+        }
+    }
+
+    /// Lands every fling on a tick.
+    private struct Snap: ScrollTargetBehavior {
+        let step: CGFloat
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            target.rect.origin.x = (target.rect.origin.x / step).rounded() * step
+        }
+    }
+}
+
+/// A round − or + beside a value; the whole circle takes the tap, not just the thin glyph.
+private struct StepButton: View {
+    let name: String
+    let icon: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Ink.label)
+                .frame(width: 56, height: 56)
+                .background(Ink.fill, in: .circle)
+                .contentShape(.circle)
+        }
+        .accessibilityLabel(name)
+        .buttonStyle(.press)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.3)
     }
 }

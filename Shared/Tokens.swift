@@ -36,6 +36,8 @@ enum Palette {
     static let pink: UInt32 = 0xffbfd6, peach: UInt32 = 0xfec7a5, sun: UInt32 = 0xffd27a
 
     static let streak = Color(hex: 0xff9d35)
+    /// The "on" colour of switches.
+    static let switchOn = Color(hex: 0x4a6fe0)
     static let streakCore = Color(hex: 0xfed756)
     static let streakGradient = LinearGradient(colors: [streakCore, streak], startPoint: .leading, endPoint: .trailing)
     static let good = Ink.dyn(0x1e7a3c, 0x7ff0a1)

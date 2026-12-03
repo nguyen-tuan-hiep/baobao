@@ -237,7 +237,6 @@ private struct PathStop: View {
     let slot: Int
     let setDone: (Bool) -> Void
     @Environment(\.celebrate) private var celebrate
-    @State private var confirming = false
     @State private var markedDone = 0
     @State private var markedNotDone = 0
 
@@ -310,22 +309,21 @@ private struct PathStop: View {
                 Button("Mark as done", systemImage: "checkmark.circle") { afterMenu(true) }
             }
         }
-        .confirmationDialog("Mark this lesson as not done?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Mark as not done", role: .destructive) { mark(false) }
-        } message: {
-            Text("Its \(lesson.words.count) words leave your review schedule.")
-        }
         .sensoryFeedback(.success, trigger: markedDone)
         .sensoryFeedback(.warning, trigger: markedNotDone)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Lesson \(lesson.number), \(lesson.title)")
         .accessibilityValue(complete ? "Learned" : "\(done) of \(lesson.words.count) words learned")
-        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirming = true : mark(true) }
+        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirmNotDone() : mark(true) }
     }
 
-    /// The menu is still closing when its button runs; changing the lesson then would flip the menu's label mid-dismissal.
+    /// The menu is still closing when its button runs; changing the lesson (or asking) then would clash with its dismissal.
     private func afterMenu(_ done: Bool) {
-        Task { try? await Task.sleep(for: .milliseconds(350)); mark(done) }
+        Task { try? await Task.sleep(for: .milliseconds(350)); done ? mark(true) : confirmNotDone() }
+    }
+
+    private func confirmNotDone() {
+        confirmDestructive("Mark this lesson as not done?", message: "Its \(lesson.words.count) words leave your review schedule.", action: "Mark as not done") { mark(false) }
     }
 
     private func mark(_ done: Bool) {
@@ -344,7 +342,6 @@ private struct LessonStop: View {
     let last: Bool
     let setDone: (Bool) -> Void
     @Environment(\.celebrate) private var celebrate
-    @State private var confirming = false
     @State private var markedDone = 0
     @State private var markedNotDone = 0
 
@@ -357,7 +354,7 @@ private struct LessonStop: View {
                     Rectangle().fill(first ? .clear : Ink.separator).frame(width: 2)
                     Rectangle().fill(last ? .clear : Ink.separator).frame(width: 2)
                 }
-                Button { complete ? confirming = true : mark(true) } label: {
+                Button { complete ? confirmNotDone() : mark(true) } label: {
                     ZStack {
                         Circle().fill(complete ? Palette.level(level) : Ink.card)
                         if complete {
@@ -393,21 +390,20 @@ private struct LessonStop: View {
                 Button("Mark as done", systemImage: "checkmark.circle") { afterMenu(true) }
             }
         }
-        .confirmationDialog("Mark this lesson as not done?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Mark as not done", role: .destructive) { mark(false) }
-        } message: {
-            Text("Its \(lesson.words.count) words leave your review schedule.")
-        }
         .sensoryFeedback(.success, trigger: markedDone)
         .sensoryFeedback(.warning, trigger: markedNotDone)
         .accessibilityElement(children: .combine)
         .accessibilityValue(complete ? "Learned" : "\(done) of \(lesson.words.count) words learned")
-        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirming = true : mark(true) }
+        .accessibilityAction(named: complete ? "Mark as not done" : "Mark as done") { complete ? confirmNotDone() : mark(true) }
     }
 
-    /// The menu is still closing when its button runs; changing the lesson then would flip the menu's label mid-dismissal.
+    /// The menu is still closing when its button runs; changing the lesson (or asking) then would clash with its dismissal.
     private func afterMenu(_ done: Bool) {
-        Task { try? await Task.sleep(for: .milliseconds(350)); mark(done) }
+        Task { try? await Task.sleep(for: .milliseconds(350)); done ? mark(true) : confirmNotDone() }
+    }
+
+    private func confirmNotDone() {
+        confirmDestructive("Mark this lesson as not done?", message: "Its \(lesson.words.count) words leave your review schedule.", action: "Mark as not done") { mark(false) }
     }
 
     private func mark(_ done: Bool) {

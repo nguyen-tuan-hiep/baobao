@@ -31,11 +31,15 @@ struct ReviewView: View {
     @State private var armed = false
     /// Baobao's reaction to the last answer, held a moment in the space under the buttons.
     @State private var reaction: Rating?
+    /// Answers given this visit, newest last, so a mistaken rating can be taken back.
+    @State private var undo: [Progress.Graded] = []
+    /// The card just taken back: shown first, answer up, until it's rated again.
+    @State private var back: String?
 
     var body: some View {
         let prefix = (HSKVersion(rawValue: versionRaw) ?? .v3).prefix
         let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
-        let due = Progress.queue(mine, prefix: prefix, now: now)
+        let due = queue(mine, prefix: prefix)
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
                 PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
@@ -50,6 +54,7 @@ struct ReviewView: View {
                     } else {
                         let learning = due.filter { $0.state == .learning || $0.state == .relearning }.count
                         SessionProgress(prefix: prefix, learning: learning, review: due.count - learning,
+                                        undo: undo.isEmpty || flying ? nil : { undoLast(mine) },
                                         custom: mine.isEmpty ? nil : { picking = true })
                     }
                 }
@@ -297,7 +302,9 @@ struct ReviewView: View {
     /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
-            Progress.grade(card, r, in: context)
+            undo.append(Progress.grade(card, r, in: context))
+            if undo.count > 50 { undo.removeFirst() }
+            back = nil
             flipped = false
             now = .now
             graded += 1
@@ -305,6 +312,32 @@ struct ReviewView: View {
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
         if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
         // The Live Activity refetches every card; after the next card has settled, so it doesn't stall the animation.
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true) }
+    }
+
+    /// The review queue, with a card just taken back at the front.
+    private func queue(_ mine: [Card], prefix: String) -> [Card] {
+        var due = Progress.queue(mine, prefix: prefix, now: now)
+        if let back, let card = mine.first(where: { $0.wordId == back }) {
+            due.removeAll { $0.wordId == back }
+            due.insert(card, at: 0)
+        }
+        return due
+    }
+
+    /// Takes back the last answer: the card returns, answer up, to be rated again.
+    private func undoLast(_ mine: [Card]) {
+        guard let g = undo.popLast() else { return }
+        guard let card = mine.first(where: { $0.wordId == g.wordId }) else { return undoLast(mine) }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            Progress.ungrade(g, card: card, in: context)
+            back = g.wordId
+            gone = nil
+            reaction = nil
+            flipped = true
+            now = .now
+            graded += 1
+        }
         Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true) }
     }
 
@@ -332,10 +365,11 @@ private struct SessionProgress: View {
     let prefix: String
     let learning: Int
     let review: Int
+    var undo: (() -> Void)?
     var custom: (() -> Void)?
     @Query private var logs: [ReviewLog]
-    init(prefix: String, learning: Int, review: Int, custom: (() -> Void)?) {
-        self.prefix = prefix; self.learning = learning; self.review = review; self.custom = custom
+    init(prefix: String, learning: Int, review: Int, undo: (() -> Void)?, custom: (() -> Void)?) {
+        self.prefix = prefix; self.learning = learning; self.review = review; self.undo = undo; self.custom = custom
         // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
         let start = FSRS.studyDay(.now)
         _logs = Query(filter: #Predicate<ReviewLog> { $0.date >= start })
@@ -348,14 +382,22 @@ private struct SessionProgress: View {
             stat(review, "Due", Palette.tone(4))
             stat(done, "Done", Palette.tone(3))
             Spacer(minLength: 0)
+            if let undo {
+                Button(action: undo) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.footnote.weight(.bold)).foregroundStyle(Ink.label)
+                        .frame(width: 44, height: 44).background(Ink.paper, in: .circle)
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel("Undo last answer")
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
             if let custom {
                 Button(action: custom) {
-                    // On narrow phones the label shortens rather than crowding the counts.
-                    ViewThatFits(in: .horizontal) {
-                        Label("Custom study", systemImage: "rectangle.stack")
-                        Label("Custom", systemImage: "rectangle.stack")
-                    }
+                    // Short, so the Undo button can appear beside it without the label changing.
+                    Label("Custom", systemImage: "rectangle.stack")
                     .font(.footnote.weight(.semibold)).foregroundStyle(Ink.label).lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 14).frame(minHeight: 44).background(Ink.paper, in: .capsule)
                 }
                 .buttonStyle(.press)
@@ -365,6 +407,7 @@ private struct SessionProgress: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .glassCard(radius: 22)
         .animation(.snappy, value: [learning, review, done])
+        .animation(.snappy, value: undo == nil)
     }
 
     private func stat(_ n: Int, _ label: String, _ color: Color) -> some View {
