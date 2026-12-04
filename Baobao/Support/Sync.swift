@@ -142,6 +142,19 @@ import UIKit
     /// After a restore: push every record again, so the restored progress reaches the other devices.
     static func pushEverything() { lastPush = 0; soon() }
 
+    /// Reviews taken back after they were pushed, as [wordId, review ms, undone ms], until the next push carries them.
+    private static var undoneQueue: [[String]] {
+        get { d.array(forKey: "syncUndone") as? [[String]] ?? [] }
+        set { d.set(newValue, forKey: "syncUndone") }
+    }
+
+    /// An answer was taken back. If its review already reached the server, the next push marks it undone there, so other
+    /// devices drop it too. (A deleted record can't say which review it was: its id is hidden and its data dropped.)
+    static func undone(wordId: String, review: Date, at: Date) {
+        guard status.key != nil, review.timeIntervalSince1970 < lastPush else { return }
+        undoneQueue.append([wordId, String(ms(review)), String(ms(at))])
+    }
+
     // MARK: When
 
     private static var pending: Task<Void, Never>?
@@ -215,6 +228,8 @@ import UIKit
                 cursor = next; more = body["more"] as? Bool ?? false; at += 500
             }
             lastPush = started.timeIntervalSince1970
+            // Pushed: drop the undone reviews this run carried, keeping any taken back while it ran.
+            undoneQueue.removeAll { (Double($0[2]) ?? 0) < ms(started) }
             status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
         } catch let e as Failure {
             status.error = e.message
@@ -252,6 +267,13 @@ import UIKit
             guard let c = byWord[log.wordId] else { continue }
             add("review", "flash:\(log.wordId)@\(Backup.string(log.date))", Backup.reviewRow(log, card: c, first: firsts[log.wordId] == log.date), log.date)
         }
+        // The same id as the review, so it replaces it on the server. No rating: apps without undo support skip it.
+        for u in undoneQueue {
+            guard u.count == 3, let r = Double(u[1]), let at = Double(u[2]) else { continue }
+            let when = Date(timeIntervalSince1970: r / 1000)
+            add("review", "flash:\(u[0])@\(Backup.string(when))", ["cardId": "flash:\(u[0])", "review": Backup.string(when), "undone": true],
+                Date(timeIntervalSince1970: at / 1000))
+        }
         // Days only grow, and only today's can still change: send each one touched since the last push.
         let fromDay = after.dayKey
         for day in try context.fetch(FetchDescriptor<StudyDay>()) where first || day.key >= fromDay {
@@ -287,6 +309,8 @@ import UIKit
         func card(_ id: String) -> Card? { (try? context.fetch(FetchDescriptor<Card>(predicate: #Predicate { $0.wordId == id })))?.first }
         func forgotten(_ id: String) -> Forgotten? { (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first }
         var touchedDays = Set<String>()
+        // Words whose card or reviews changed here: their cards are rebuilt from the merged review log at the end.
+        var touchedWords = Set<String>()
 
         for c in sorted {
             guard let kind = c["kind"] as? String, let id = c["id"] as? String, let ts = (c["updatedAt"] as? NSNumber)?.doubleValue,
@@ -297,12 +321,13 @@ import UIKit
                 guard let ref = data["ref"] as? String, id == "flash:\(ref)", let entry = Catalog.wordIndex[ref], let m = Backup.memory(data) else { continue }
                 if let local = card(ref) {
                     let stamp = local.updatedAt > .distantPast ? local.updatedAt : local.lastReview ?? local.created
-                    if at > stamp { local.memory = m; local.updatedAt = at }
+                    if at > stamp { local.memory = m; local.updatedAt = at; touchedWords.insert(ref) }
                 } else if (forgotten(ref)?.at ?? .distantPast) < at {
                     // The other device answered it after this one took it out: it is learned again.
                     let new = Card(wordId: ref, lessonId: entry.lesson.id, now: (try? Backup.date(data["createdAt"])) ?? at)
                     new.memory = m; new.updatedAt = at
                     context.insert(new)
+                    touchedWords.insert(ref)
                     if let f = forgotten(ref) { context.delete(f) }
                 }
             case "lesson":
@@ -318,12 +343,19 @@ import UIKit
                     if let gone { gone.at = at } else { context.insert(Forgotten(wordId: id, at: at)) }
                 }
             case "review":
-                guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]),
-                      let rating = (data["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { continue }
+                guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]) else { continue }
                 let word = String(cardId.dropFirst(6))
                 let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
-                if !logs.contains(where: { abs($0.date.timeIntervalSince(when)) < 0.001 }) {
+                let same = logs.filter { abs($0.date.timeIntervalSince(when)) < 0.001 }
+                // Taken back on the device that gave it.
+                if data["undone"] as? Bool == true {
+                    for log in same { context.delete(log); touchedWords.insert(word) }
+                    continue
+                }
+                guard let rating = (data["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { continue }
+                if same.isEmpty {
                     context.insert(ReviewLog(date: when, wordId: word, rating: rating))
+                    touchedWords.insert(word)
                 }
                 // A first answer on another device counts toward today's new words here too (Progress.queue).
                 if (data["state"] as? NSNumber)?.intValue == CardState.new.rawValue, let c = card(word), (c.firstReview ?? .distantFuture) > when {
@@ -350,6 +382,19 @@ import UIKit
             default: continue
             }
         }
+        // Newer-wins alone would drop one side's answers when two devices reviewed the same word between syncs. The
+        // review log holds every answer from every device, so the card is replayed from it instead. Not restamped: each
+        // device merges the same log itself, so there is nothing new to push.
+        // shortcut: replays with today's retention, so a word whose history spans a retention change gets today's schedule.
+        try? context.save()
+        for word in touchedWords {
+            guard let c = card(word) else { continue }
+            let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
+            guard !logs.isEmpty else { continue }
+            c.memory = FSRS.replay(logs.map { ($0.date, $0.rating) }, id: word, created: c.created)
+            if let first = logs.map(\.date).min(), (c.firstReview ?? .distantFuture) > first { c.firstReview = first }
+        }
+
         // Fold the other devices' time into each day, keeping this device's own.
         for key in touchedDays {
             let remote = ((try? context.fetch(FetchDescriptor<RemoteDay>(predicate: #Predicate { $0.key == key }))) ?? []).reduce(0) { $0 + $1.seconds }

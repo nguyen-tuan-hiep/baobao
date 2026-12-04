@@ -159,6 +159,14 @@ enum FSRS {
         return n
     }
 
+    /// A word's memory rebuilt from all its reviews, oldest first, from a new card. Sync uses it to merge answers
+    /// given on different devices, so neither device's answers are lost when both reviewed the same word.
+    static func replay(_ reviews: [(date: Date, rating: Int)], id: String, created: Date) -> Memory {
+        reviews.sorted { $0.date < $1.date }.reduce(Memory(due: created)) { m, r in
+            Rating(rawValue: r.rating).map { next(m, $0, now: r.date, id: id) } ?? m
+        }
+    }
+
     /// Average recall at each moment in `times`, rebuilt by replaying each word's reviews through the scheduler.
     /// Only words already reviewed by a moment count toward it; nil where none had been.
     static func recallHistory(_ reviews: [(date: Date, wordId: String, rating: Int)], at times: [Date]) -> [Double?] {
@@ -211,5 +219,10 @@ enum FSRS {
                                  at: [t0.addingTimeInterval(-day), t0.addingTimeInterval(601), t0.addingTimeInterval(10 * day)])
         assert(past[0] == nil, "No recall before the first review")
         assert(past[1]! > 0.99 && past[2]! < past[1]!, "Recall starts near 100% after a review and fades")
+        // Two devices answered the same word: replaying the merged log, in any order, counts every answer.
+        let a = (date: t0, rating: 3), b = (date: t0.addingTimeInterval(600), rating: 3), c = (date: later, rating: 1)
+        let stepwise = next(next(next(fresh, .good, now: a.date, id: "w"), .good, now: b.date, id: "w"), .again, now: c.date, id: "w")
+        assert(replay([c, a, b], id: "w", created: t0) == stepwise, "Replay equals answering one by one, whatever the log's order")
+        assert(replay([], id: "w", created: t0).state == .new, "No reviews leave a new card")
     }
 }

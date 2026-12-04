@@ -182,11 +182,12 @@ enum Progress {
     }
 
     /// Takes an answer back: the card's schedule as it was before, and its review deleted.
-    /// Stamped now, so sync spreads the restored schedule. A review already pushed stays in the server's history.
+    /// Stamped now, so sync spreads the restored schedule; a review already pushed is marked undone on the server.
     @MainActor static func ungrade(_ g: Graded, card: Card, in context: ModelContext, now: Date = .now) {
         card.memory = g.memory
         card.firstReview = g.firstReview
         card.updatedAt = now
+        Sync.undone(wordId: g.wordId, review: g.log.date, at: now)
         if g.log.modelContext != nil { context.delete(g.log) }
         Sync.soon()
     }
