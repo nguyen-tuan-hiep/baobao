@@ -75,16 +75,30 @@ enum Backup {
         Dictionary(logs.map { ($0.wordId, $0.date) }, uniquingKeysWith: min)
     }
 
-    /// A `reviews` row.
-    // shortcut: the app keeps only date and rating per review, so each log carries its card's current memory; store full logs if FSRS optimisation is added.
+    /// A `reviews` row: as ts-fsrs logs, the card as it was just before the answer (`due` is then its last review).
     /// `first`: the word's first answer. Its state is then New, which the web counts toward the daily limit on new words.
     static func reviewRow(_ log: ReviewLog, card c: Card, first: Bool) -> [String: Any] {
         var o = fsrs(c)
         o.removeValue(forKey: "last_review"); o.removeValue(forKey: "lapses")
+        // shortcut: a review without its prior state (none after fillReviewStates) carries the card's current memory.
         o["state"] = first ? CardState.new.rawValue : max(c.stateRaw, CardState.learning.rawValue)
+        if let b = log.before {
+            o.merge(["state": b.state.rawValue, "learning_steps": b.step, "stability": b.stability, "difficulty": b.difficulty,
+                     "due": string(b.lastReview ?? log.date)]) { $1 }
+        }
         o.merge(["cardId": "flash:\(log.wordId)", "kind": "flash", "rating": log.rating, "date": log.date.dayKey,
                  "review": string(log.date), "last_elapsed_days": 0]) { $1 }
         return o
+    }
+
+    /// The card just before a review, from a `reviews` row (as reviewRow writes it), or nil when the row doesn't say.
+    static func before(_ r: [String: Any]) -> Memory? {
+        guard let state = (r["state"] as? NSNumber)?.intValue, let s = CardState(rawValue: state),
+              let stability = try? num(r["stability"]), let difficulty = try? num(r["difficulty"]) else { return nil }
+        let last = s == .new ? nil : try? date(r["due"])
+        if s != .new && last == nil { return nil }
+        return Memory(state: s, step: (r["learning_steps"] as? NSNumber)?.intValue ?? 0, stability: stability, difficulty: difficulty,
+                      due: last ?? .distantPast, lastReview: last)
     }
 
     /// A card's memory from a `cards` row, or nil when the row is malformed.
@@ -149,7 +163,8 @@ enum Backup {
             if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }
         }
         for r in b.reviews {
-            context.insert(ReviewLog(date: try date(r["review"]), wordId: String((r["cardId"] as! String).dropFirst(6)), rating: (r["rating"] as! NSNumber).intValue))
+            context.insert(ReviewLog(date: try date(r["review"]), wordId: String((r["cardId"] as! String).dropFirst(6)), rating: (r["rating"] as! NSNumber).intValue,
+                                     before: before(r)))
         }
         for d in b.days { context.insert(StudyDay(key: d["date"] as! String, seconds: Int(try num(d["seconds"])))) }
         let ud = UserDefaults.standard

@@ -159,10 +159,12 @@ enum FSRS {
         return n
     }
 
-    /// A word's memory rebuilt from all its reviews, oldest first, from a new card. Sync uses it to merge answers
-    /// given on different devices, so neither device's answers are lost when both reviewed the same word.
-    static func replay(_ reviews: [(date: Date, rating: Int)], id: String, created: Date) -> Memory {
-        reviews.sorted { $0.date < $1.date }.reduce(Memory(due: created)) { m, r in
+    /// A word's memory rebuilt from its reviews, oldest first, starting from the card as the oldest review found it
+    /// (a new card if it doesn't say), so older reviews may be gone. Sync uses it to merge answers given on different
+    /// devices, so neither device's answers are lost when both reviewed the same word.
+    static func replay(_ reviews: [(date: Date, rating: Int, before: Memory?)], id: String, created: Date) -> Memory {
+        let ordered = reviews.sorted { $0.date < $1.date }
+        return ordered.reduce(ordered.first?.before ?? Memory(due: created)) { m, r in
             Rating(rawValue: r.rating).map { next(m, $0, now: r.date, id: id) } ?? m
         }
     }
@@ -220,9 +222,12 @@ enum FSRS {
         assert(past[0] == nil, "No recall before the first review")
         assert(past[1]! > 0.99 && past[2]! < past[1]!, "Recall starts near 100% after a review and fades")
         // Two devices answered the same word: replaying the merged log, in any order, counts every answer.
-        let a = (date: t0, rating: 3), b = (date: t0.addingTimeInterval(600), rating: 3), c = (date: later, rating: 1)
-        let stepwise = next(next(next(fresh, .good, now: a.date, id: "w"), .good, now: b.date, id: "w"), .again, now: c.date, id: "w")
+        let one = next(fresh, .good, now: t0, id: "w"), two = next(one, .good, now: t0.addingTimeInterval(600), id: "w")
+        let a = (date: t0, rating: 3, before: Memory?.none), b = (date: t0.addingTimeInterval(600), rating: 3, before: Optional(one)),
+            c = (date: later, rating: 1, before: Optional(two))
+        let stepwise = next(two, .again, now: c.date, id: "w")
         assert(replay([c, a, b], id: "w", created: t0) == stepwise, "Replay equals answering one by one, whatever the log's order")
+        assert(replay([c, b], id: "w", created: t0) == stepwise, "With older reviews dropped, replay starts from the state the oldest kept")
         assert(replay([], id: "w", created: t0).state == .new, "No reviews leave a new card")
     }
 }

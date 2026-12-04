@@ -556,10 +556,10 @@ private struct SyncSection: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { status.key != nil }, set: { Sync.setKey($0 ? Sync.newKey() : nil) })) {
-                Label("Sync", systemImage: "icloud")
-            }
             if let key = status.key {
+                Toggle(isOn: Binding(get: { true }, set: { if !$0 { Sync.setKey(nil) } })) {
+                    Label("Sync", systemImage: "icloud")
+                }
                 Button { Task { await Sync.run() } } label: {
                     LabeledContent {
                         if status.syncing { ProgressView() }
@@ -596,12 +596,23 @@ private struct SyncSection: View {
                         .sheet(isPresented: $showQR) { PairingCode(link: "\(web.absoluteString)#sync=\(key)", key: key) }
                 }
             } else {
-                Button("Use a Key I Already Have", systemImage: "key") { typed = ""; entering = true }
+                if let previous = status.previous {
+                    Button { Sync.setKey(previous) } label: {
+                        LabeledContent {
+                            Text(previous.split(separator: "-").prefix(2).joined(separator: "-") + "…").font(.body.monospaced())
+                        } label: {
+                            Label("Reconnect", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .contentShape(.rect)
+                    }
+                }
+                Button("Use a Key from Another Device", systemImage: "key") { typed = ""; entering = true }
+                Button("Create a New Key", systemImage: "plus") { Sync.setKey(Sync.newKey()) }
             }
         } header: { Text("Sync") } footer: {
             if let error = status.error { Text(error).foregroundStyle(.red) }
             else if status.key != nil { Text("Enter this key in the web app (Settings › Sync) or on another iPhone or iPad. Anyone with the key can see and change your progress, so keep it private.") }
-            else { Text("Keep progress the same on the web and your other devices. No account: your devices share a private Sync Key.") }
+            else { Text("Keep progress the same on the web and your other devices. No account: your devices share a private Sync Key. Create a new key only on your first device. If no device syncs for 15 days, the copy on the server is deleted.") }
         }
         .alert("Sync Key", isPresented: $entering) {
             TextField("XXXX-XXXX-…", text: $typed).keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled().font(.body.monospaced())

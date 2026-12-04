@@ -22,7 +22,9 @@ import UIKit
     static var web: URL? { URL(string: UserDefaults.standard.string(forKey: "syncWeb") ?? "https://nguyen-tuan-hiep.github.io/learn-chinese/") }
 
     @MainActor @Observable final class Status {
-        var key: String? = Sync.storedKey()
+        var key: String? = Sync.stored(Sync.keyService)
+        /// The key last turned off here, offered back so turning sync on again doesn't make a new space.
+        var previous: String? = Sync.stored(Sync.previousService)
         var syncing = false
         var lastSync: Date? = UserDefaults.standard.object(forKey: "syncLast") as? Date
         var error: String?
@@ -115,24 +117,29 @@ import UIKit
         return k.count == 32 && k.allSatisfy({ "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".contains($0) }) ? grouped(k) : nil
     }
 
-    private static let keychain: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "app.baobao.hanyu.sync"]
+    fileprivate static let keyService = "app.baobao.hanyu.sync", previousService = "app.baobao.hanyu.sync.previous"
 
-    fileprivate static func storedKey() -> String? {
-        var q = keychain; q[kSecReturnData as String] = true
+    fileprivate static func stored(_ service: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecReturnData as String: true]
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
+    private static func store(_ value: String?, _ service: String) {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+        SecItemDelete(q as CFDictionary)
+        guard let value else { return }
+        var add = q
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
     /// Turns sync on with this key (new or pasted) and starts over: push everything, pull everything. Nil turns it off.
     static func setKey(_ key: String?) {
-        SecItemDelete(keychain as CFDictionary)
-        if let key {
-            var q = keychain
-            q[kSecValueData as String] = Data(key.utf8)
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-            SecItemAdd(q as CFDictionary, nil)
-        }
+        if key == nil, let old = status.key { store(old, previousService); status.previous = old }
+        store(key, keyService)
         cursor = 0; lastPush = 0
         status.key = key; status.lastSync = nil; status.error = nil
         d.removeObject(forKey: "syncLast")
@@ -223,6 +230,8 @@ import UIKit
                       let pulled = body["changes"] as? [[String: Any]], let next = (body["cursor"] as? NSNumber)?.intValue else {
                     throw Failure("Sync failed (\(code)).")
                 }
+                // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
+                if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
                 apply(pulled.compactMap { unlock(keys, $0) }, in: context)
                 try context.save()
                 cursor = next; more = body["more"] as? Bool ?? false; at += 500
@@ -354,7 +363,7 @@ import UIKit
                 }
                 guard let rating = (data["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { continue }
                 if same.isEmpty {
-                    context.insert(ReviewLog(date: when, wordId: word, rating: rating))
+                    context.insert(ReviewLog(date: when, wordId: word, rating: rating, before: Backup.before(data)))
                     touchedWords.insert(word)
                 }
                 // A first answer on another device counts toward today's new words here too (Progress.queue).
@@ -391,7 +400,7 @@ import UIKit
             guard let c = card(word) else { continue }
             let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
             guard !logs.isEmpty else { continue }
-            c.memory = FSRS.replay(logs.map { ($0.date, $0.rating) }, id: word, created: c.created)
+            c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created)
             if let first = logs.map(\.date).min(), (c.firstReview ?? .distantFuture) > first { c.firstReview = first }
         }
 

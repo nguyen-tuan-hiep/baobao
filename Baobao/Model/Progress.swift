@@ -38,7 +38,28 @@ import SwiftData
     var date: Date
     var wordId: String
     var rating: Int
-    init(date: Date, wordId: String, rating: Int) { self.date = date; self.wordId = wordId; self.rating = rating }
+    // The card just before this answer (`before`), as the web's reviews keep it, so a card can be rebuilt from any review
+    // on and older ones can be dropped. Nil on reviews from before it was kept, until Progress.fillReviewStates.
+    var beforeState: Int? = nil
+    var beforeStep: Int? = nil
+    var beforeStability: Double? = nil
+    var beforeDifficulty: Double? = nil
+    var beforeLast: Date? = nil
+    var beforeLapses: Int? = nil
+    init(date: Date, wordId: String, rating: Int, before: Memory? = nil) {
+        self.date = date; self.wordId = wordId; self.rating = rating; self.before = before
+    }
+
+    var before: Memory? {
+        get {
+            guard let s = beforeState.flatMap(CardState.init(rawValue:)), let st = beforeStability, let d = beforeDifficulty else { return nil }
+            return Memory(state: s, step: beforeStep ?? 0, stability: st, difficulty: d, due: date, lastReview: beforeLast, lapses: beforeLapses ?? 0)
+        }
+        set {
+            beforeState = newValue?.state.rawValue; beforeStep = newValue?.step; beforeStability = newValue?.stability
+            beforeDifficulty = newValue?.difficulty; beforeLast = newValue?.lastReview; beforeLapses = newValue?.lapses
+        }
+    }
 }
 
 /// Seconds spent in the app on one study day ("2026-11-21", 4 a.m. to 4 a.m.: see Date.dayKey).
@@ -93,6 +114,20 @@ enum Progress {
         for card in cards where card.state == .review {
             guard let last = card.lastReview, card.due == FSRS.studyDay(card.due, cal: cal) else { continue }
             card.due = FSRS.dueDay(last, FSRS.dayCount(from: last, to: card.due, cal: cal), cal: cal)
+        }
+        try? context.save()
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
+    /// Reviews from before each kept its card's prior state get it, once, by replaying each word's reviews in order.
+    @MainActor static func fillReviewStates(in context: ModelContext) {
+        let key = "reviewStatesFilled"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        var memory: [String: Memory] = [:]
+        for log in (try? context.fetch(FetchDescriptor<ReviewLog>(sortBy: [SortDescriptor(\.date)]))) ?? [] {
+            let m = log.before ?? memory[log.wordId] ?? Memory(due: log.date)
+            if log.before == nil { log.before = m }
+            if let r = Rating(rawValue: log.rating) { memory[log.wordId] = FSRS.next(m, r, now: log.date, id: log.wordId) }
         }
         try? context.save()
         UserDefaults.standard.set(true, forKey: key)
@@ -175,7 +210,7 @@ enum Progress {
         if card.state == .new { card.firstReview = now }
         card.memory = FSRS.next(card.memory, rating, now: now, id: card.wordId)
         card.updatedAt = now
-        let log = ReviewLog(date: now, wordId: card.wordId, rating: rating.rawValue)
+        let log = ReviewLog(date: now, wordId: card.wordId, rating: rating.rawValue, before: memory)
         context.insert(log)
         Sync.soon()
         return Graded(wordId: card.wordId, memory: memory, firstReview: firstReview, log: log)
