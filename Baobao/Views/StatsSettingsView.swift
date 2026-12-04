@@ -36,20 +36,6 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Your progress", title: "Stats")
 
-                WordCloud(count: mine.count, words: mine.compactMap { Catalog.wordIndex[$0.wordId]?.word })
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Total study time").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                    Text("\(Text(total >= 60 ? (Double(total) / 60).formatted(.number.precision(.fractionLength(1))) : "\(total)").font(.display(40, .black)))\(Text(total >= 60 ? " hours" : " min").font(.display(20, .bold)))")
-                    Label("\(thisWeek - lastWeek >= 0 ? "+" : "")\(thisWeek - lastWeek) min vs last week", systemImage: thisWeek >= lastWeek ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(thisWeek >= lastWeek ? Palette.good : Palette.tone(1))
-                    Segmented(options: [(7, "7 days"), (30, "30 days"), (90, "90 days")], selection: $range).padding(.top, 4)
-                    StudyChart(series: series, goal: goal)
-                        .animation(.smooth, value: range)
-                }
-                .padding(20)
-                .glassCard(radius: 32)
-
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     tile("Lessons", "\(lessonsDone)", "/\(lessons.count)", Double(lessonsDone) / Double(max(1, lessons.count))) { Glyph("lessons", size: 26) }
                     tile("Today", "\(today)", "/\(goal) min", Double(today) / Double(goal)) { Glyph("today", size: 26) }
@@ -57,11 +43,33 @@ struct StatsView: View {
                     tile("Words", "\(mine.count)", " learned", nil) { Glyph("words", size: 26) }
                 }
 
+                WordCloud(count: mine.count, words: mine.compactMap { c in Catalog.wordIndex[c.wordId].map { ($0.word, c.lastReview == nil ? 0 : c.stability) } })
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Total study time").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text("\(Text(total >= 60 ? (Double(total) / 60).formatted(.number.precision(.fractionLength(1))) : "\(total)").font(.display(40, .black)))\(Text(total >= 60 ? " hours" : " min").font(.display(20, .bold)))")
+                    Label("\(thisWeek - lastWeek >= 0 ? "+" : "")\(thisWeek - lastWeek) min vs last week", systemImage: thisWeek >= lastWeek ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(thisWeek >= lastWeek ? Palette.good : Palette.tone(1))
+                    Text("Minutes studied each day. The dashed orange line is your daily goal.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+
+                    Segmented(options: [(7, "7 days"), (30, "30 days"), (90, "90 days")], selection: $range).padding(.top, 4)
+                    StudyChart(series: series, goal: goal)
+                        .animation(.smooth, value: range)
+                }
+                .padding(20)
+                .glassCard(radius: 32)
+
+                ForgettingCurve(cards: mine)
+                MemoryStrength(cards: mine)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Coming up").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text("Cards due for review each day this week.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+
                     Chart(forecast, id: \.0) { d, n in
                         BarMark(x: .value("Day", d, unit: .day), y: .value("Cards", n), width: .ratio(0.55))
-                            .foregroundStyle(Glow.deep(Palette.lilac)).clipShape(Capsule())
+                            .foregroundStyle(Palette.chart).clipShape(Capsule())
                             .annotation(position: .top) { if n > 0 { Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(Ink.secondary) } }
                     }
                     .chartYAxis(.hidden)
@@ -71,13 +79,7 @@ struct StatsView: View {
                 .padding(20)
                 .glassCard(radius: 32)
 
-                ForgettingCurve(cards: mine)
-                MemoryStrength(cards: mine)
-
-                SectionTitle(text: "Progress by level")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                    ForEach(books) { LevelTile(book: $0, learned: learned) }
-                }
+                LevelChart(books: books, learned: learned)
             }
             .foregroundStyle(Ink.label)
             .page()
@@ -116,7 +118,7 @@ private struct StudyChart: View {
         Chart {
             ForEach(series, id: \.0) { d, m in
                 BarMark(x: .value("Day", d, unit: .day), y: .value("Minutes", m), width: .ratio(0.5))
-                    .foregroundStyle(Ink.label.opacity(picked == nil || cal.isDate(d, inSameDayAs: picked!) ? 1 : 0.3))
+                    .foregroundStyle(Palette.chart.opacity(picked == nil || cal.isDate(d, inSameDayAs: picked!) ? 1 : 0.3))
                     .clipShape(Capsule())
             }
             RuleMark(y: .value("Goal", goal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Palette.streak)
@@ -131,6 +133,49 @@ private struct StudyChart: View {
         .chartXSelection(value: $picked)
         .chartYAxis(.hidden)
         .frame(height: 170)
+    }
+}
+
+/// Words learned per HSK level, as a share of the level, one bar each.
+private struct LevelChart: View {
+    let books: [Book]
+    let learned: Set<String>
+
+    var body: some View {
+        let rows = books.map { b in
+            let words = b.lessons.flatMap(\.words)
+            return (level: "HSK \(b.level)", done: words.filter { learned.contains($0.id) }.count, total: max(1, words.count))
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Progress by level").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+            Text("Words learned out of each HSK level.")
+                .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+            Chart(rows, id: \.level) { r in
+                BarMark(xStart: .value("Start", 0), xEnd: .value("All", 1), y: .value("Level", r.level), height: .fixed(14))
+                    .foregroundStyle(Ink.fill).clipShape(Capsule())
+                // A sliver for a level just started, so it never looks empty once a word is in.
+                BarMark(xStart: .value("Start", 0), xEnd: .value("Done", r.done == 0 ? 0 : max(0.03, Double(r.done) / Double(r.total))),
+                        y: .value("Level", r.level), height: .fixed(14))
+                    .foregroundStyle(Palette.chart).clipShape(Capsule())
+            }
+            .chartXScale(domain: 0...1)
+            .chartXAxis(.hidden)
+            .chartYAxis {
+                AxisMarks(position: .leading) { v in
+                    AxisValueLabel { Text(v.as(String.self) ?? "").font(.footnote.weight(.bold)).foregroundStyle(Ink.label) }
+                }
+                AxisMarks(position: .trailing, values: rows.map(\.level)) { v in
+                    let r = rows.first { $0.level == v.as(String.self) }
+                    AxisValueLabel { Text(r.map { "\($0.done)/\($0.total)" } ?? "").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary) }
+                }
+            }
+            .frame(height: CGFloat(rows.count) * 36)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Progress by level")
+            .accessibilityValue(rows.map { "\($0.level): \($0.done) of \($0.total) words" }.joined(separator: ", "))
+        }
+        .padding(20)
+        .glassCard(radius: 32)
     }
 }
 
@@ -192,7 +237,7 @@ private struct ForgettingCurve: View {
     }
 
     private func chart(history: [Point], ahead: [Point], target: Double, low: Double) -> some View {
-        let line: Color = Glow.deep(Palette.lilac)
+        let line: Color = Palette.chart
         let fill = LinearGradient(colors: [line.opacity(0.25), line.opacity(0)], startPoint: .top, endPoint: .bottom)
         return Chart {
             ForEach(history, id: \.day) { (p: Point) in
@@ -217,14 +262,18 @@ private struct ForgettingCurve: View {
             RuleMark(y: .value("Target", target))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 4]))
                 .foregroundStyle(Palette.streak)
-                .annotation(position: .top, alignment: .leading) {
-                    Text("Target \(Self.pct(target))").font(.caption2.weight(.bold)).foregroundStyle(Ink.secondary)
-                }
+                .accessibilityLabel("Target \(Self.pct(target))")
         }
         .chartYScale(domain: low...1)
         .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
-                AxisValueLabel(format: FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0)))
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
+                // The target gets its own orange label below; skip an automatic one that would sit on top of it.
+                if abs((v.as(Double.self) ?? 0) - target) > 0.04 {
+                    AxisValueLabel(format: FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0)))
+                }
+            }
+            AxisMarks(position: .trailing, values: [target]) { _ in
+                AxisValueLabel { Text(Self.pct(target)).fontWeight(.bold).foregroundStyle(Palette.streak) }
             }
         }
         .chartXScale(domain: -30...30)
@@ -259,7 +308,7 @@ private struct MemoryStrength: View {
                 return stabilities.filter { $0 >= lo && $0 < Self.buckets[i].upTo }.count
             }
             let top = max(1, counts.max() ?? 1)
-            let tint: Color = Glow.deep(Palette.lilac)
+            let tint: Color = Palette.chart
             let big = picked.map { counts[$0] } ?? stabilities.filter { $0 >= 7 }.count
             VStack(alignment: .leading, spacing: 10) {
                 Text("Memory strength").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)

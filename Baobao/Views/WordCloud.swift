@@ -1,105 +1,118 @@
 import SwiftUI
 
-/// The learned-word count in the middle, with up to 100 learned words as coloured bubbles orbiting it.
-/// They burst out of the centre when the card appears, then wander around it, each its own way.
+/// The learned-word count, over a word cloud of up to 200 learned words: the longer a word is remembered
+/// (FSRS stability) the bigger it is, packed around the middle without overlapping.
 struct WordCloud: View {
     let count: Int
-    let words: [Word]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown: [Word] = []
-    /// Each bubble's own wander: two sine waves per axis with random speeds, sizes and phases, so no two move alike.
-    @State private var wander: [[Double]] = []
-    @State private var start = Date.now
-    @State private var visible = true
+    /// Each word with its weight, here its FSRS stability in days (0 until reviewed).
+    let words: [(word: Word, weight: Double)]
+    @State private var width: CGFloat = 0
+    @State private var placed: [Placed] = []
+    @State private var shown = false
 
-    private static let limit = 100
-    /// The empty middle the count sits in, as a fraction of the ring.
-    private static let hole = 0.38
-    private static let golden = Double.pi * (3 - 5.0.squareRoot())
+    struct Placed: Identifiable {
+        let id: String
+        let text: String
+        let size: CGFloat
+        let color: Color
+        let center: CGPoint
+    }
+
+    private static let limit = 200
+    /// A soft ten-colour set, so no single word shouts.
+    private static let colors: [UInt32] = [0xe15759, 0x76b7b2, 0xf28e2b, 0xedc948, 0xb07aa1, 0x59a14f, 0x9c755f, 0xff9da7, 0xbab0ac, 0x4e79a7]
+    private var height: CGFloat { words.count <= 30 ? 220 : words.count <= 100 ? 320 : 480 }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || !visible)) { timeline in
-            let t = reduceMotion ? 10 : timeline.date.timeIntervalSince(start)
-            Canvas { ctx, size in
-                let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                let n = shown.count
-                for i in 0..<n {
-                    guard let bubble = ctx.resolveSymbol(id: i) else { continue }
-                    // Sunflower spread over an elliptical ring, so bubbles sit evenly without overlapping much.
-                    let f = (Double(i) + 0.5) / Double(max(n, 1))
-                    let r = (Self.hole * Self.hole + f * (1 - Self.hole * Self.hole)).squareRoot()
-                    let a = Double(i) * Self.golden + t * 0.09
-                    let w = i < wander.count ? wander[i] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-                    let drift = CGSize(width: w[0] * sin(t * w[1] + w[2]) + w[0] * 0.5 * sin(t * w[3] * 1.9 + w[4]),
-                                       height: w[5] * sin(t * w[6] + w[7]) + w[5] * 0.5 * sin(t * w[8] * 1.7 + w[9]))
-                    let target = CGPoint(x: c.x + cos(a) * r * (size.width / 2 - 28) + drift.width,
-                                         y: c.y + sin(a) * r * (size.height / 2 - 28) + drift.height)
-                    // Out of the centre, one after another, overshooting a little.
-                    let p = Self.backOut(min(max((t - 0.15 - Double(i) * 0.012) / 0.7, 0), 1))
-                    var b = ctx
-                    b.opacity = min(p * 2, 1)
-                    b.translateBy(x: c.x + (target.x - c.x) * p, y: c.y + (target.y - c.y) * p)
-                    b.scaleBy(x: max(p, 0.01), y: max(p, 0.01))
-                    b.draw(bubble, at: .zero)
-                }
-            } symbols: {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { i, word in
-                    Bubble(word: word).tag(i)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Words learned").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+            Text("\(Text("\(count)").font(.display(40, .black)))\(Text(count == 1 ? " word" : " words").font(.display(20, .bold)))")
+                .monospacedDigit().contentTransition(.numericText())
+            Text("The bigger the word, the longer you'll remember it.")
+                .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(placed.enumerated()), id: \.element.id) { i, p in
+                    Text(p.text)
+                        .font(.han(p.size)).fontWeight(.semibold)
+                        .foregroundStyle(p.color)
+                        .fixedSize()
+                        .position(p.center)
+                        .opacity(shown ? 1 : 0)
+                        .scaleEffect(shown ? 1 : 0.6)
+                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.015), value: shown)
                 }
             }
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .accessibilityHidden(true)
         }
-        .background {
-            // A soft pastel glow behind the number.
-            RadialGradient(colors: [Palette.tone(2).opacity(0.16), Palette.tone(4).opacity(0.08), .clear], center: .center, startRadius: 10, endRadius: 150)
-        }
-        .overlay {
-            VStack(spacing: 0) {
-                Text("\(count)").font(.display(48, .black)).monospacedDigit().contentTransition(.numericText())
-                Text(count == 1 ? "word learned" : "words learned").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        .frame(height: 480)
-        .frame(maxWidth: .infinity)
+        .padding(20)
         .glassCard(radius: 32)
-        .clipShape(.rect(cornerRadius: 32, style: .continuous))
-        .onScrollVisibilityChange { visible = $0 }
-        .onAppear { pick() }
-        .onChange(of: words.count) { if shown.count < Self.limit || words.count < shown.count { pick() } }
+        .onChange(of: width) { layout() }
+        .onChange(of: words.count) { layout() }
     }
 
-    private func pick() {
-        // Longer words would need bubbles too big for the ring.
-        shown = Array(words.filter { $0.hanzi.count <= 3 }.shuffled().prefix(Self.limit))
-        let r = { (a: Double, b: Double) in Double.random(in: a...b) }
-        wander = shown.map { _ in [r(3, 7), r(0.8, 1.8), r(0, 6.3), r(0.8, 1.8), r(0, 6.3), r(3, 7), r(0.8, 1.8), r(0, 6.3), r(0.8, 1.8), r(0, 6.3)] }
-        start = .now
+    private func layout() {
+        guard width > 0 else { return }
+        let top = words.sorted { $0.weight > $1.weight }.prefix(Self.limit)
+        let maxW = top.map { log1p($0.weight) }.max() ?? 0
+        let (lo, hi): (CGFloat, CGFloat) = top.count <= 30 ? (22, 60) : top.count <= 100 ? (12, 36) : (9, 20)
+        let items = top.map { w -> (id: String, text: String, size: CGFloat, color: Color) in
+            let hash = w.word.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+            // Before any review every weight is 0; a small per-word jitter still gives the cloud some rhythm.
+            let jitter = Double(hash % 7) / 7 * 0.35
+            let share = maxW > 0 ? log1p(w.weight) / maxW * 0.65 + jitter : jitter + 0.2
+            return (w.word.id, w.word.hanzi, lo + (hi - lo) * CGFloat(min(share, 1)), Color(hex: Self.colors[hash % Self.colors.count]))
+        }.sorted { $0.size > $1.size }
+        // Hanzi are square, so a word is about its size wide per character.
+        let boxes = items.map { CGSize(width: $0.size * CGFloat($0.text.count) * 1.02 + 4, height: $0.size * 1.15 + 2) }
+        let area = CGSize(width: width, height: height)
+        // Up to ~150 ms for 200 words, so it runs off the main thread.
+        Task {
+            let rects = await Task.detached { Self.pack(boxes, in: area) }.value
+            placed = zip(items, rects).compactMap { item, r in
+                r.map { Placed(id: item.id, text: item.text, size: item.size, color: item.color, center: CGPoint(x: $0.midX, y: $0.midY)) }
+            }
+            shown = false
+            withAnimation { shown = true }
+        }
     }
 
-    private static func backOut(_ x: Double) -> Double {
-        let s = 1.4
-        let y = x - 1
-        return 1 + (s + 1) * y * y * y + s * y * y
+    /// Places each box, biggest first, at the first free spot along an elliptical spiral out from the middle.
+    /// A box that finds no room is left out (nil).
+    nonisolated static func pack(_ sizes: [CGSize], in area: CGSize) -> [CGRect?] {
+        var taken: [CGRect] = []
+        let bounds = CGRect(origin: .zero, size: area)
+        let aspect = area.width / max(area.height, 1)
+        // Past this radius the spiral is wholly outside the area.
+        let reach = max(area.height, area.width / (aspect * 0.8))
+        return sizes.map { s in
+            var t = 0.0
+            while 1.6 * t < reach {
+                let r = 1.6 * t
+                let c = CGPoint(x: area.width / 2 + r * cos(t) * aspect * 0.8, y: area.height / 2 + r * sin(t))
+                let rect = CGRect(x: c.x - s.width / 2, y: c.y - s.height / 2, width: s.width, height: s.height)
+                if bounds.contains(rect), !taken.contains(where: { $0.intersects(rect) }) {
+                    taken.append(rect)
+                    return rect
+                }
+                // Even ~3 pt steps along the spiral, so the outer turns don't skip gaps.
+                t += min(0.15, 3 / max(r, 1))
+            }
+            return nil
+        }
     }
-}
 
-/// One word in a flat bubble, each word its own colour from the app icons' bold set.
-private struct Bubble: View {
-    let word: Word
-    private static let colors: [UInt32] = [0xff4b4b, 0xff7a59, 0xff9600, 0xffc800, 0x58cc02, 0x00b8a9, 0x1cb0f6, 0x5865f2, 0xa560e8, 0xff6fa8]
-
-    var body: some View {
-        let chars = word.hanzi.count
-        let side: CGFloat = chars <= 1 ? 26 : chars == 2 ? 32 : 36
-        // Stable per word, so a word keeps its colour between visits.
-        let hex = Self.colors[word.id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % Self.colors.count]
-        Text(word.hanzi)
-            .font(.han(chars <= 1 ? 13 : chars == 2 ? 11 : 9)).fontWeight(.bold)
-            // White on the bold colours; yellow is too light for it, so it keeps dark ink.
-            .foregroundStyle(hex == 0xffc800 ? Palette.ink : .white)
-            .lineLimit(1).minimumScaleFactor(0.5)
-            .padding(4)
-            .frame(width: side, height: side)
-            .background(Color(hex: hex), in: .circle)
+    #if DEBUG
+    /// Packed boxes stay inside the area and never overlap.
+    nonisolated static func selfCheck() {
+        let area = CGRect(x: 0, y: 0, width: 340, height: 220)
+        let boxes = pack((0..<60).map { CGSize(width: 20 + CGFloat($0 % 5) * 15, height: 24) }, in: area.size).compactMap { $0 }
+        assert(!boxes.isEmpty)
+        for (i, a) in boxes.enumerated() {
+            assert(area.contains(a))
+            for b in boxes[(i + 1)...] { assert(!a.intersects(b)) }
+        }
     }
+    #endif
 }

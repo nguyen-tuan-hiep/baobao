@@ -18,6 +18,7 @@ struct BaobaoApp: App {
         FSRS.selfCheck()
         Reminders.selfCheck()
         WidgetSnapshot.selfCheck()
+        WordCloud.selfCheck()
         #endif
     }
 
