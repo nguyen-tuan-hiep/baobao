@@ -104,13 +104,11 @@ struct ArtTile: ViewModifier {
             .environment(\.colorScheme, .light)
             .background {
                 // The whole painting, pinned bottom right so its scene stays put however tall the card grows;
-                // a blurred copy fills any sky left over, and the edges fade into it.
+                // a blurred copy fills any sky left over.
                 Color.clear
                     .overlay { Image(uiImage: Self.blurred(art)).resizable().scaledToFill() }
                     .overlay(alignment: .bottomTrailing) {
                         Image(art).resizable().scaledToFit()
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18)], startPoint: .top, endPoint: .bottom))
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12)], startPoint: .leading, endPoint: .trailing))
                     }
                     .overlay(Ink.artDim)
                     .clipShape(.rect(cornerRadius: radius, style: .continuous))
