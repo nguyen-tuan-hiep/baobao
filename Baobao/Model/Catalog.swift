@@ -82,7 +82,10 @@ enum Catalog {
     static let radicals: [Radical] = radicalFile.radicals
     static let radicalChars: [String: [RadicalChar]] = {
         let rows: [String: [[String]]] = load("radicalChars")
-        return rows.mapValues { $0.map { RadicalChar(char: $0[0], pinyin: $0[1], meaning: $0[2], other: $0[3]) } }
+        // Only characters the course's books use (words and proper nouns): radicalChars.json covers a wider word
+        // list, so a new book's characters show up once its JSON is added.
+        let inCourse = Set(books.flatMap(\.lessons).flatMap { $0.words + $0.properNouns }.flatMap { $0.hanzi.map(String.init) })
+        return rows.mapValues { $0.filter { inCourse.contains($0[0]) }.map { RadicalChar(char: $0[0], pinyin: $0[1], meaning: $0[2], other: $0[3]) } }
     }()
     static let tones = pronunciation.tones
     static let tonePairs = pronunciation.tonePairs
