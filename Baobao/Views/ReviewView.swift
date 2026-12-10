@@ -10,7 +10,8 @@ struct CustomDeck: Equatable {
 
 struct ReviewView: View {
     @Binding var path: NavigationPath
-    @Query(sort: \Card.due) private var cards: [Card]
+    /// From the root's query: each tab querying for itself re-read every card after every answer.
+    let cards: [Card]
     @Environment(\.modelContext) private var context
     @Environment(\.selectTab) private var selectTab
     @State private var now = Date.now
@@ -33,8 +34,9 @@ struct ReviewView: View {
     @State private var reaction: Rating?
     /// Answers given this visit, newest last, so a mistaken rating can be taken back.
     @State private var undo: [Progress.Graded] = []
-    /// The card just taken back: shown first, answer up, until it's rated again.
-    @State private var back: String?
+    /// The card held at the front until it's rated: one whose answer has been shown, or one just taken back.
+    /// Without it, a card coming due could take its place, answer up and unseen.
+    @State private var back: (id: String, reviewed: Date?)?
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -95,7 +97,9 @@ struct ReviewView: View {
                         Button { selectTab(.lessons) } label: { Label("Open Lessons", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
                     }
                 } else {
-                    empty(mood: .happy, art: "baobao-sleep", title: "All caught up", text: mine.first.map { "Next card \($0.due.formatted(.relative(presentation: .named)))." } ?? "") {
+                    // New words past today's limit have a due time already gone, so only scheduled cards say when.
+                    let next = mine.filter { $0.state != .new && $0.due > now }.map(\.due).min()
+                    empty(mood: .happy, art: "baobao-sleep", title: "All caught up", text: next.map { "Next card \($0.formatted(.relative(presentation: .named)))." } ?? "More new words tomorrow.") {
                         Button { picking = true } label: { Label("Custom study", systemImage: "rectangle.stack") }.buttonStyle(.inkPill)
                     }
                 }
@@ -108,6 +112,7 @@ struct ReviewView: View {
             .rootChrome()
             .appDestinations()
             .sensoryFeedback(.impact(weight: .light), trigger: graded)
+            .onChange(of: flipped) { _, up in if up && custom == nil { back = due.first.map { ($0.wordId, $0.lastReview) } } }
             #if DEBUG
             // Screenshot hook: `-reaction 3` holds Baobao's Good reaction on screen.
             .onAppear { if let r = Rating(rawValue: UserDefaults.standard.integer(forKey: "reaction")) { reaction = r } }
@@ -245,15 +250,16 @@ struct ReviewView: View {
         }
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
         if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
-        // The Live Activity refetches every card; after the next card has settled, so it doesn't stall the animation.
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true) }
+        // After the next card has settled, so updating the Live Activity doesn't stall the animation.
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, cards: cards) }
     }
 
-    /// The review queue, with a card just taken back at the front.
+    /// The review queue, with the held card at the front.
     private func queue(_ mine: [Card], prefix: String) -> [Card] {
         var due = Progress.queue(mine, prefix: prefix, now: now)
-        if let back, let card = mine.first(where: { $0.wordId == back }) {
-            due.removeAll { $0.wordId == back }
+        // Answered since (on the Lock Screen or another device), it lets go.
+        if let back, let card = mine.first(where: { $0.wordId == back.id && $0.lastReview == back.reviewed }) {
+            due.removeAll { $0.wordId == back.id }
             due.insert(card, at: 0)
         }
         return due
@@ -265,14 +271,14 @@ struct ReviewView: View {
         guard let card = mine.first(where: { $0.wordId == g.wordId }) else { return undoLast(mine) }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
             Progress.ungrade(g, card: card, in: context)
-            back = g.wordId
+            back = (g.wordId, card.lastReview)
             gone = nil
             reaction = nil
             flipped = true
             now = .now
             graded += 1
         }
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true) }
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, cards: cards) }
     }
 
     /// When the card would come back after this answer: "1m", "10m", "3d", "2mo".

@@ -3,7 +3,7 @@ import SwiftData
 
 struct LessonsView: View {
     @Binding var path: NavigationPath
-    @Query private var cards: [Card]
+    let cards: [Card]
     @Environment(\.modelContext) private var context
     @State private var open: Set<String> = []
     @State private var opened = false

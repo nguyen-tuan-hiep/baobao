@@ -24,10 +24,11 @@ struct StatsView: View {
         let lessons = books.flatMap(\.lessons)
         let lessonsDone = lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count
         let today = Progress.minutes(days)
+        let coming = Progress.scheduled(mine, prefix: Catalog.prefix)
         let forecast = (0..<7).map { i -> (Date, Int) in
             let day = cal.date(byAdding: .day, value: i, to: noon)!
             let end = day.dayEnd, start = end.addingTimeInterval(-86_400)
-            return (cal.startOfDay(for: day), mine.filter { (i == 0 || $0.due >= start) && $0.due < end }.count)
+            return (cal.startOfDay(for: day), coming.filter { (i == 0 || $0.due >= start) && $0.due < end }.count)
         }
 
         ScrollView {
@@ -182,6 +183,9 @@ private struct LevelChart: View {
 private struct ForgettingCurve: View {
     let cards: [Card]
     @Query(sort: \ReviewLog.date) private var logs: [ReviewLog]
+    /// The past 30 days, rebuilt only when the reviews or the day change: replaying every review took tens of ms on
+    /// each redraw, and the page redraws every minute (the study clock) and with each tap on the minutes chart.
+    @State private var behind: [Point] = []
 
     private struct Point { let day: Int; let recall: Double; let past: Bool }
 
@@ -199,7 +203,6 @@ private struct ForgettingCurve: View {
     }
 
     /// The same average on each of the past 30 days, from replaying this course's reviews.
-    /// shortcut: replays every review on each redraw; cache it if the log grows to tens of thousands.
     private static func past(_ logs: [ReviewLog], words: Set<String>, now: Date) -> [Point] {
         let reviews = logs.filter { words.contains($0.wordId) }.map { (date: $0.date, wordId: $0.wordId, rating: $0.rating) }
         let days = Array(-30 ... -1)
@@ -213,7 +216,6 @@ private struct ForgettingCurve: View {
         let now = Date.now
         let ahead = Self.future(cards, now: now)
         if let first = ahead.first, let last = ahead.last {
-            let behind = Self.past(logs, words: Set(cards.map(\.wordId)), now: now)
             // The past line runs into today's point, so the two halves meet.
             let history = behind.isEmpty ? [] : behind + [Point(day: 0, recall: first.recall, past: true)]
             let target = FSRS.retention
@@ -225,6 +227,7 @@ private struct ForgettingCurve: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
                 chart(history: history, ahead: ahead, target: target, low: low)
                     .accessibilityLabel("Memory over time")
+                    .task(id: "\(logs.count) \(cards.count) \(now.dayKey)") { behind = Self.past(logs, words: Set(cards.map(\.wordId)), now: .now) }
                     .accessibilityValue(
                         (behind.first.map { "\(Self.pct($0.recall)) \(-$0.day) days ago, " } ?? "")
                         + "\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")

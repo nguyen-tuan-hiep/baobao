@@ -37,8 +37,9 @@ import UIKit
 
     /// Call after every answer (`answered`) and when the app comes back. The first answer starts the session's activity;
     /// later calls move it to the next card, and an empty queue ends it with a short "All caught up".
-    static func review(answered: Bool) {
-        let q = queue()
+    /// `cards`: every card, when the caller already has them, so they aren't read again.
+    static func review(answered: Bool, cards: [Card]? = nil) {
+        let q = cards.map { Progress.queue($0, prefix: prefix) } ?? queue()
         // A scheduled one is out of date once the app is open; planDue sets a new one on leaving.
         for a in live(.review) where a.activityState == .pending { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         let current = current()
@@ -71,7 +72,12 @@ import UIKit
 
     /// An answer given on the Lock Screen: the same as in the Review tab, for the card the activity shows.
     private static func grade(_ r: Rating) {
-        guard let card = queue().first else { review(answered: false); return }
+        // The queue may have moved since the activity was drawn (a card came due): never grade a word not on screen.
+        let shown = current()?.content.state
+        guard let card = queue().first(where: {
+            let word = Catalog.wordIndex[$0.wordId]?.word
+            return word?.hanzi == shown?.hanzi && word?.pinyin == shown?.pinyin
+        }) else { review(answered: false); return }
         Progress.grade(card, r, in: context)
         try? context.save()
         Sfx.answer(r)
@@ -99,7 +105,7 @@ import UIKit
         for a in live(.review) where a.activityState != .active { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         // Not over a session still open, and not without the reminders or Live Activities turned on.
         guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-        let cards = ((try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { $0.wordId.hasPrefix(prefix) }
+        let cards = Progress.scheduled((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)
         let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
         guard let start = Reminders.slots(cards.map { ($0.due, $0.state == .review) }, now: now, time: time >= 0 ? time : nil, limit: 1).first?.0
         else { return nil }

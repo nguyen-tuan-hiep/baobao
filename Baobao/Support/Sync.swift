@@ -217,13 +217,16 @@ import UIKit
             let changes = try collect(since: lastPush, in: context).map { try lock(keys, $0) }
             var at = 0, more = true
             while at < changes.count || more {
-                let page = Array(changes[at..<min(at + 500, changes.count)])
+                // Past the last change while the server still has more to send, the page is empty.
+                let page = Array(changes.dropFirst(at).prefix(500))
                 var req = URLRequest(url: server.appending(path: "sync"))
                 req.httpMethod = "POST"
                 req.setValue("Bearer \(keys.auth)", forHTTPHeaderField: "Authorization")
                 req.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 req.httpBody = try JSONSerialization.data(withJSONObject: ["since": cursor, "device": device, "changes": page])
                 let (data, response) = try await URLSession.shared.data(for: req)
+                // Sync was turned off or moved to another key meanwhile (or progress erased): this answer is for the old one.
+                guard status.key == key else { return }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 { throw Failure("This Sync Key is not valid.") }
                 guard code == 200, let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -232,7 +235,7 @@ import UIKit
                 }
                 // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
                 if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
-                apply(pulled.compactMap { unlock(keys, $0) }, in: context)
+                try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
                 try context.save()
                 cursor = next; more = body["more"] as? Bool ?? false; at += 500
             }
@@ -255,16 +258,20 @@ import UIKit
     private static func collect(since: Double, in context: ModelContext) throws -> [[String: Any]] {
         let first = since == 0, after = Date(timeIntervalSince1970: since)
         let cards = try context.fetch(FetchDescriptor<Card>())
-        let logs = try context.fetch(FetchDescriptor<ReviewLog>())
+        // Cards from before sync carry no stamp; their last answer is the next best thing.
+        func stamp(_ c: Card) -> Date { c.updatedAt > .distantPast ? c.updatedAt : c.lastReview ?? c.created }
+        // After the first push, only the histories of words that changed are read, not the whole log after every answer.
+        let fresh = first ? [] : try context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.date > after }))
+        let words = Array(Set(cards.filter { stamp($0) > after }.map(\.wordId) + fresh.map(\.wordId)))
+        let logs = try context.fetch(first ? FetchDescriptor<ReviewLog>() : FetchDescriptor<ReviewLog>(predicate: #Predicate { words.contains($0.wordId) }))
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         var out: [[String: Any]] = []
         func add(_ kind: String, _ id: String, _ data: Any, _ at: Date) { out.append(["kind": kind, "id": id, "data": data, "updatedAt": ms(at)]) }
 
         for c in cards {
-            // Cards from before sync carry no stamp; their last answer is the next best thing.
-            let stamp = c.updatedAt > .distantPast ? c.updatedAt : c.lastReview ?? c.created
-            if first || stamp > after { add("card", "flash:\(c.wordId)", Backup.cardRow(c, reps: reps[c.wordId] ?? 0), stamp) }
+            let at = stamp(c)
+            if first || at > after { add("card", "flash:\(c.wordId)", Backup.cardRow(c, reps: reps[c.wordId] ?? 0), at) }
             // A word is learned from when its card was made; this keeps both sides comparing the same time.
             if first || c.created > after { add("lesson", c.wordId, ["lessonId": c.wordId, "done": ["vocab": ms(c.created)]], c.created) }
         }
@@ -311,7 +318,7 @@ import UIKit
     }
 
     /// Applies what other devices pushed. Malformed records are skipped.
-    private static func apply(_ changes: [[String: Any]], in context: ModelContext) {
+    private static func apply(_ changes: [[String: Any]], in context: ModelContext) throws {
         // Cards before lessons: a lesson row decides in the end whether the word is learned.
         let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4, "saved": 5]
         let sorted = changes.sorted { order[$0["kind"] as? String ?? ""] ?? 9 < order[$1["kind"] as? String ?? ""] ?? 9 }
@@ -320,6 +327,12 @@ import UIKit
         var touchedDays = Set<String>()
         // Words whose card or reviews changed here: their cards are rebuilt from the merged review log at the end.
         var touchedWords = Set<String>()
+        // The histories of every word in this page, read once: a fetch per pulled review stalled a large first sync.
+        let words = Array(Set(changes.compactMap { c -> String? in
+            let data = c["data"] as? [String: Any]
+            return (data?["cardId"] as? String ?? data?["id"] as? String).map { String($0.dropFirst(6)) }
+        }))
+        var history = Dictionary(grouping: try context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { words.contains($0.wordId) })), by: \.wordId)
 
         for c in sorted {
             guard let kind = c["kind"] as? String, let id = c["id"] as? String, let ts = (c["updatedAt"] as? NSNumber)?.doubleValue,
@@ -355,16 +368,19 @@ import UIKit
                 guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]) else { continue }
                 let word = String(cardId.dropFirst(6))
                 guard !word.hasPrefix("hsk2-") else { continue } // the removed HSK 2.0 course
-                let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
+                let logs = history[word] ?? []
                 let same = logs.filter { abs($0.date.timeIntervalSince(when)) < 0.001 }
                 // Taken back on the device that gave it.
                 if data["undone"] as? Bool == true {
                     for log in same { context.delete(log); touchedWords.insert(word) }
+                    history[word] = logs.filter { log in !same.contains { $0 === log } }
                     continue
                 }
                 guard let rating = (data["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { continue }
                 if same.isEmpty {
-                    context.insert(ReviewLog(date: when, wordId: word, rating: rating, before: Backup.before(data)))
+                    let log = ReviewLog(date: when, wordId: word, rating: rating, before: Backup.before(data))
+                    context.insert(log)
+                    history[word, default: []].append(log)
                     touchedWords.insert(word)
                 }
                 // A first answer on another device counts toward today's new words here too (Progress.queue).
@@ -399,7 +415,7 @@ import UIKit
         try? context.save()
         for word in touchedWords {
             guard let c = card(word) else { continue }
-            let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
+            let logs = history[word] ?? []
             guard !logs.isEmpty else { continue }
             c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created)
             if let first = logs.map(\.date).min(), (c.firstReview ?? .distantFuture) > first { c.firstReview = first }

@@ -3,7 +3,7 @@ import SwiftData
 
 struct HomeView: View {
     @Binding var path: NavigationPath
-    @Query private var cards: [Card]
+    let cards: [Card]
     /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
     @State private var day = Date.now.dayKey
 

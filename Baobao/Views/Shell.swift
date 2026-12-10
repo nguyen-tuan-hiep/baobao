@@ -29,6 +29,9 @@ struct RootView: View {
     @State private var openWord: Word?
     /// The due count as the clock last saw it. Read by the tab bar, so cards coming due with time alone update the badge.
     @State private var dueSeen = 0
+    /// The cards each tab last saw while on screen. A tab out of sight keeps them, so an answer in Review doesn't
+    /// redraw Home and Lessons too; back on screen it gets the current ones.
+    @State private var held: [AppTab: [Card]] = [:]
     var body: some View {
         MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0) { page in
             paths[tab, default: NavigationPath()].append(page)
@@ -39,6 +42,7 @@ struct RootView: View {
         .environment(\.selectTab) { tab = $0 }
         .environment(\.celebrate) { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } }
         .onChange(of: tab) { old, _ in
+            held[old] = cards
             if old == menuTab { paths[old] = NavigationPath(); menuTab = nil }
         }
         .overlay { if splash { SplashView { splash = false } } }
@@ -64,7 +68,7 @@ struct RootView: View {
             } else if now == .background {
                 Sync.inBackground()
                 let banner = LiveStudy.planDue(enabled: reminders)
-                Reminders.schedule(cards.filter { $0.wordId.hasPrefix(prefix) }.map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
+                Reminders.schedule(Progress.scheduled(cards, prefix: prefix).map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
                 if widgetSnapshot().save() { WidgetCenter.shared.reloadAllTimelines() }
             }
         }
@@ -117,11 +121,12 @@ struct RootView: View {
         // A projected binding, unlike one built from closures, compares equal from one pass to the next, so a tab
         // whose path didn't change isn't redrawn whenever the root is.
         let path = $paths[path: t]
+        let shown = t == tab ? cards : held[t] ?? cards
         Group {
             switch t {
-            case .home: HomeView(path: path)
-            case .review: ReviewView(path: path)
-            case .lessons: LessonsView(path: path)
+            case .home: HomeView(path: path, cards: shown)
+            case .review: ReviewView(path: path, cards: shown)
+            case .lessons: LessonsView(path: path, cards: shown)
             case .pronunciation: PronunciationView(path: path)
             case .radicals: RadicalsView(path: path)
             }
@@ -139,8 +144,7 @@ struct RootView: View {
         let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
         let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
         // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
-        let allowed = Set(Progress.queue(mine, prefix: Catalog.prefix, now: now).filter { $0.state == .new }.map(\.wordId))
-        let due = mine.filter { $0.state != .new || allowed.contains($0.wordId) }.map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
+        let due = Progress.scheduled(mine, prefix: Catalog.prefix, now: now).map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
         let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
         let books = Catalog.books
         let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in

@@ -119,7 +119,6 @@ enum Progress {
         UserDefaults.standard.set(true, forKey: key)
     }
 
-    /// Reviews from before each kept its card's prior state get it, once, by replaying each word's reviews in order.
     /// The HSK 2.0 course is gone: its words' cards, answers, saves and take-backs ("hsk2-…") are deleted, here only
     /// (sync has no deletions; pulls skip words the app doesn't have). Each launch, so a pull from an old device can't bring them back.
     @MainActor static func dropOldCourse(in context: ModelContext) {
@@ -130,6 +129,7 @@ enum Progress {
         try? context.save()
     }
 
+    /// Reviews from before each kept its card's prior state get it, once, by replaying each word's reviews in order.
     @MainActor static func fillReviewStates(in context: ModelContext) {
         let key = "reviewStatesFilled"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
@@ -193,19 +193,32 @@ enum Progress {
     /// The review queue for a course, as the Review tab and the review Live Activity both ask it: reviews that are due
     /// first (oldest first), then learning steps, then words never answered, up to the day's limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
-        let learning = { (c: Card) in c.state == .learning || c.state == .relearning }
+        // Each card's fields are read once: reading a SwiftData property is slow enough that sorting on them showed.
         // Words no longer in the course (HSK 4B lessons until hsk4b.json is added) wait, rather than stalling the deck.
-        let mine = cards.filter { $0.wordId.hasPrefix(prefix) && Catalog.wordIndex[$0.wordId] != nil }
-        let order = { (a: Card, b: Card) in learning(a) == learning(b) ? a.due < b.due : !learning(a) }
+        let mine = cards.compactMap { c -> (card: Card, state: CardState, due: Date)? in
+            let id = c.wordId
+            return id.hasPrefix(prefix) && Catalog.wordIndex[id] != nil ? (c, c.state, c.due) : nil
+        }
+        let learning = { (s: CardState) in s == .learning || s == .relearning }
+        typealias Row = (card: Card, state: CardState, due: Date)
+        let order = { (a: Row, b: Row) in learning(a.state) == learning(b.state) ? a.due < b.due : !learning(a.state) }
         let seen = mine.filter { $0.state != .new && $0.due <= now }.sorted(by: order)
-        let today = now.dayKey
-        let started = mine.filter { $0.firstReview?.dayKey == today }.count
+        // Compared as times, not day keys: this runs on every redraw of the root and Review, over every card.
+        let day = FSRS.studyDay(now)..<now.dayEnd
+        let started = mine.filter { $0.card.firstReview.map(day.contains) ?? false }.count
         let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
-        let fresh = mine.filter { $0.state == .new }.sorted { $0.created < $1.created }.prefix(max(0, limit - started))
+        let fresh = mine.filter { $0.state == .new }.map { ($0.card, $0.card.created) }.sorted { $0.1 < $1.1 }.prefix(max(0, limit - started))
         // Learn ahead only once nothing else is left (as the web's buildQueue), so a card just answered
         // doesn't come straight back while other words wait.
-        if seen.isEmpty && fresh.isEmpty { return mine.filter { $0.state != .new && isDue($0, now: now) }.sorted(by: order) }
-        return seen + Array(fresh)
+        if seen.isEmpty && fresh.isEmpty { return mine.filter { $0.state != .new && isDue($0.card, now: now) }.sorted(by: order).map(\.card) }
+        return seen.map(\.card) + fresh.map { $0.0 }
+    }
+
+    /// The cards that count as coming due, as the Review tab shows them: every scheduled card of the course, but only
+    /// today's allowance of new words. Reminders, the widgets and the forecast counted every new word learned as due.
+    static func scheduled(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
+        let allowed = Set(queue(cards, prefix: prefix, now: now).filter { $0.state == .new }.map(\.wordId))
+        return cards.filter { $0.wordId.hasPrefix(prefix) && Catalog.wordIndex[$0.wordId] != nil && ($0.state != .new || allowed.contains($0.wordId)) }
     }
 
     /// What one answer changed, so it can be taken back.
