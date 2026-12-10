@@ -176,7 +176,12 @@ extension WidgetSnapshot {
         let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
         let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
         // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
-        let due = Progress.scheduled(mine, prefix: Catalog.prefix, now: now).map { c in
+        let scheduled = Progress.scheduled(mine, prefix: Catalog.prefix, now: now)
+        let learning = scheduled.filter { $0.state == .learning || $0.state == .relearning }
+        let newWords = mine.filter { $0.state == .new && Catalog.wordIndex[$0.wordId] != nil }.count
+        let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
+        let newTomorrow = max(0, min(newWords, limit) - scheduled.filter { $0.state == .new }.count)
+        let due = scheduled.map { c in
             (card: c, at: c.state == .learning || c.state == .relearning ? c.due.addingTimeInterval(-ahead) : c.due)
         }.sorted { $0.at < $1.at }
         let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
@@ -192,9 +197,10 @@ extension WidgetSnapshot {
         // Fetched here rather than through @Query: the clock writes today's StudyDay every 15 s, and a query on the
         // root would redraw the whole app each time.
         let studyDays = (try? context.fetch(FetchDescriptor<StudyDay>())) ?? []
-        return WidgetSnapshot(due: due.map(\.at), studied: studyDays.filter { $0.seconds >= 60 && $0.key >= since }.map(\.key).sorted(),
+        return WidgetSnapshot(due: scheduled.map(\.due), studied: studyDays.filter { $0.seconds >= 60 && $0.key >= since }.map(\.key).sorted(),
                               minutesToday: Progress.minutes(studyDays, on: now), today: now.dayKey,
                               goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
-                              learned: mine.count, words: words, cards: Array(next))
+                              learned: mine.count, words: words, cards: Array(next),
+                              ahead: learning.map { $0.due.addingTimeInterval(-ahead) }, newTomorrow: newTomorrow)
     }
 }

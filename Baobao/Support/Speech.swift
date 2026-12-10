@@ -62,7 +62,7 @@ enum Settings {
     static let soundEffects = "soundEffects"
     /// What the review card shows first: "hanzi", or "meaning" to recall the word from what it means.
     static let cardFront = "cardFront"
-    /// A box on the card's front to type the pinyin before turning it; only echoed on the back, never marked.
+    /// A box on the card's front to type pinyin before turning it; the back shows it with a tick or a cross.
     static let typePinyin = "typePinyin"
     static let defaultRate = 0.42
     // Spaced repetition: the web app's names and defaults, so sync and backups carry them as-is.

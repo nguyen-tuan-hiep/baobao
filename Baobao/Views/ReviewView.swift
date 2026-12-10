@@ -55,7 +55,7 @@ struct ReviewView: View {
                             Label("Meaning", systemImage: "text.quote").tag("meaning")
                         }
                         .pickerStyle(.inline)
-                        Toggle(isOn: $typePinyin) { Label("Type the pinyin", systemImage: "keyboard") }
+                        Toggle(isOn: $typePinyin) { Label("Type pinyin", systemImage: "keyboard") }
                     } label: {
                         Image(systemName: "slider.horizontal.3").font(.body.weight(.semibold)).foregroundStyle(Ink.label)
                             .frame(width: 44, height: 44).glassCard(radius: 22)
@@ -410,7 +410,7 @@ private struct SwipeCard: View {
         let r = ReviewView.rating(drag)
         let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
         Flashcard(word: word, flipped: $flipped)
-            .aspectRatio(1.12, contentMode: .fit)
+            .aspectRatio(1.25, contentMode: .fit)
             .frame(maxWidth: .infinity)
             // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
             .overlay {
@@ -474,35 +474,62 @@ private struct Flashcard: View {
                 } else {
                     Text(word.hanzi).font(.han(96)).minimumScaleFactor(0.4).lineLimit(1)
                 }
-                // Mid-card rather than at the foot, so the keyboard doesn't cover it.
+                Spacer(minLength: 0)
                 if typing {
-                    TextField("Type the pinyin", text: $typed)
+                    // Tone keys over the field, so marking a tone doesn't mean switching to the digit keys.
+                    HStack(spacing: 8) {
+                        ForEach(1...4, id: \.self) { t in
+                            Button {
+                                // Only once a syllable is typed: a lone digit would stay in the answer.
+                                let m = Pinyin.marked(typed + "\(t)"); if m != typed + "\(t)" { typed = m }
+                            } label: {
+                                // Frame and fill inside the label, so the whole key takes the tap.
+                                // Drawn, not typed: the font's ˉ ˊ ˇ ˋ come in different weights and sizes.
+                                ToneMark(tone: t).stroke(Palette.tone(t), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                                    .frame(width: 17, height: 11)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(Palette.tone(t).opacity(0.12), in: .capsule).contentShape(.capsule)
+                            }
+                            .accessibilityLabel("Tone \(t)")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    TextField("Type pinyin", text: $typed)
                         .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
                         // ASCII keyboards only, so a Vietnamese Telex keyboard doesn't turn "xue" into "xuê".
                         .keyboardType(.asciiCapable)
                         .focused($focused)
+                        .onChange(of: typed) { _, t in if Pinyin.marked(t) != t { typed = Pinyin.marked(t) } }
                         .onSubmit { withAnimation(.smooth(duration: 0.35)) { flipped = true } }
                         .padding(.horizontal, 16).frame(minHeight: 48)
                         .background(Ink.fill, in: .capsule)
-                        .padding(.top, 8)
                 }
-                Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
             face {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
-                Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
-                if !typed.isEmpty {
-                    Text("You typed: \(typed)").font(.callout).foregroundStyle(Ink.tertiary).lineLimit(1)
+                // The speak button beside the pinyin, so a long meaning keeps its room.
+                HStack(spacing: 10) {
+                    Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
+                    SpeakButton(text: word.hanzi, size: 40)
                 }
-                Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 6)
+                if !typed.isEmpty {
+                    let right = Pinyin.same(typed, word.pinyin)
+                    HStack(spacing: 6) {
+                        Text("You typed: \(typed)").foregroundStyle(Ink.tertiary)
+                        Image(systemName: right ? "checkmark" : "xmark").fontWeight(.bold).foregroundStyle(right ? Palette.good : Palette.tone(1))
+                    }
+                    .font(.callout).lineLimit(1)
+                    .accessibilityLabel("You typed \(typed), \(right ? "correct" : "wrong")")
+                }
+                Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 4)
                 HStack(spacing: 8) {
-                    Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
+                    Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary).minimumScaleFactor(0.7)
                     if let e = word.emoji { Text(e).font(.title2) }
                 }
-                SpeakButton(text: word.hanzi, size: 48).padding(.top, 8)
+                .layoutPriority(1)
                 Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: true))
@@ -592,3 +619,17 @@ private struct CustomStudySheet: View {
     }
 }
 
+/// A tone mark as a stroke: level, rising, dipping, falling.
+private struct ToneMark: Shape {
+    let tone: Int
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            switch tone {
+            case 1: p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+            case 2: p.move(to: CGPoint(x: r.minX + r.width * 0.2, y: r.maxY)); p.addLine(to: CGPoint(x: r.maxX - r.width * 0.2, y: r.minY))
+            case 3: p.move(to: CGPoint(x: r.minX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+            default: p.move(to: CGPoint(x: r.minX + r.width * 0.2, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX - r.width * 0.2, y: r.maxY))
+            }
+        }
+    }
+}

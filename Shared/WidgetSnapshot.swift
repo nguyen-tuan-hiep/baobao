@@ -7,7 +7,7 @@ struct WidgetSnapshot: Codable, Equatable {
         let day, hanzi, pinyin, meaning: String
     }
 
-    /// When each card of the current course counts as due (learning steps pulled forward by the learn-ahead limit).
+    /// When each card of the current course comes due (new words: today's allowance only).
     var due: [Date]
     /// Days ("2026-11-21") with at least a minute of study, recent ones only.
     var studied: [String]
@@ -27,6 +27,10 @@ struct WidgetSnapshot: Codable, Equatable {
     var cards: [ReviewCard]? = nil
     /// The card turned over on the widget, answer up.
     var flipped: String? = nil
+    /// Learning steps pulled forward by the learn-ahead limit: they count only once nothing else is due, as in the Review tab.
+    var ahead: [Date]? = nil
+    /// New words a new day's allowance adds past today's (the Review tab tops them up at 4 a.m.).
+    var newTomorrow: Int? = nil
 
     static let group = "group.app.baobao.hanyu"
     private static let key = "widgetSnapshot"
@@ -44,7 +48,10 @@ struct WidgetSnapshot: Codable, Equatable {
         return true
     }
 
-    func dueCount(at t: Date) -> Int { due.filter { $0 <= t }.count }
+    func dueCount(at t: Date) -> Int {
+        let n = due.filter { $0 <= t }.count + (t.dayKey > today ? newTomorrow ?? 0 : 0)
+        return n > 0 ? n : (ahead ?? []).filter { $0 <= t }.count
+    }
     func minutes(at t: Date) -> Int { t.dayKey == today ? minutesToday : 0 }
     func streak(at t: Date) -> Int { Streak.count(Set(studied), today: t) }
     func word(at t: Date) -> DayWord? { words.first { $0.day == t.dayKey } }
@@ -52,8 +59,9 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The next time the due count goes up after `t`, with how many more by then.
     func nextDue(after t: Date) -> (at: Date, count: Int)? {
-        guard let first = due.filter({ $0 > t }).min() else { return nil }
-        return (first, due.filter { $0 > t && $0 <= first.addingTimeInterval(3600) }.count)
+        let times = due + (dueCount(at: t) == 0 ? ahead ?? [] : [])
+        guard let first = times.filter({ $0 > t }).min() else { return nil }
+        return (first, times.filter { $0 > t && $0 <= first.addingTimeInterval(3600) }.count)
     }
 
     /// Moments the widget should redraw: every change in the due count over the next day, and the next two day ends.
@@ -62,7 +70,7 @@ struct WidgetSnapshot: Codable, Equatable {
         let ends = [now.dayEnd, now.dayEnd.addingTimeInterval(3600).dayEnd]
         // The streak widget's mood turns at 6 p.m. and 9 p.m.
         let evening = [18, 21].compactMap { cal.date(bySettingHour: $0, minute: 0, second: 0, of: now.studyNoon) }.filter { $0 > now }
-        let times = Set(due.filter { $0 > now && $0 <= horizon } + ends + evening)
+        let times = Set((due + (ahead ?? [])).filter { $0 > now && $0 <= horizon } + ends + evening)
         return Array(times.sorted().prefix(limit))
     }
 
@@ -81,6 +89,10 @@ struct WidgetSnapshot: Codable, Equatable {
                                learned: 4, words: [])
         assert(s.dueCount(at: now) == 1 && s.dueCount(at: now.addingTimeInterval(3600)) == 3, "snapshot due counts")
         assert(s.nextDue(after: now)! == (now.addingTimeInterval(1800), 2), "next due groups the hour after it")
+        var l = s; l.ahead = [now.addingTimeInterval(-300)]; l.newTomorrow = 5
+        assert(l.dueCount(at: now) == 1 && l.dueCount(at: day(1)) == 3 + 5, "learn-ahead waits behind due cards; a new day adds new words")
+        l.due = [day(3)]
+        assert(l.dueCount(at: now) == 1 && l.dueCount(at: now.addingTimeInterval(-600)) == 0, "learn-ahead counts once nothing else is due")
         assert(s.streak(at: now) == 3 && s.streak(at: day(1)) == 3 && s.streak(at: day(2)) == 0, "streak holds a day, then breaks")
         assert(s.minutes(at: now) == 20 && s.minutes(at: day(1)) == 0, "minutes reset with the day")
         let at = { (n: Int, h: Int) in cal.date(bySettingHour: h, minute: 0, second: 0, of: day(n))! }

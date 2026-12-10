@@ -1,3 +1,4 @@
+import WidgetKit
 import CryptoKit
 import Foundation
 import Observation
@@ -215,7 +216,7 @@ import UIKit
             let started = Date.now
             let keys = Self.keys(key)
             let changes = try collect(since: lastPush, in: context).map { try lock(keys, $0) }
-            var at = 0, more = true
+            var at = 0, more = true, pulledAny = false
             while at < changes.count || more {
                 // Past the last change while the server still has more to send, the page is empty.
                 let page = Array(changes.dropFirst(at).prefix(500))
@@ -235,6 +236,7 @@ import UIKit
                 }
                 // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
                 if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
+                pulledAny = pulledAny || !pulled.isEmpty
                 try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
                 try context.save()
                 cursor = next; more = body["more"] as? Bool ?? false; at += 500
@@ -243,6 +245,10 @@ import UIKit
             // Pushed: drop the undone reviews this run carried, keeping any taken back while it ran.
             undoneQueue.removeAll { (Double($0[2]) ?? 0) < ms(started) }
             status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
+            // Reviews pulled in (from the web, often after the app left the screen) move the widgets' due counts.
+            if pulledAny, WidgetSnapshot.make(cards: (try? context.fetch(FetchDescriptor<Card>())) ?? [], context: context).save() {
+                WidgetCenter.shared.reloadAllTimelines()
+            }
         } catch let e as Failure {
             status.error = e.message
         } catch {
