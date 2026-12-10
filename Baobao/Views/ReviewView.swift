@@ -41,6 +41,7 @@ struct ReviewView: View {
     @AppStorage(Settings.typePinyin) private var typePinyin = false
     /// The keyboard is up for typing pinyin: the header steps aside so the card keeps its size above it.
     @State private var keyboard = false
+    @State private var typed = ""
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -126,12 +127,51 @@ struct ReviewView: View {
             }
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 16)
-            .padding(.bottom, 96)
-            .padding(.top, keyboard ? 16 : 0)
+            // Room for the dock, which the keyboard covers while it's up.
+            .padding(.bottom, keyboard ? 0 : 96)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             // The card would shrink to fit above the keyboard; the header makes the room instead.
             .ignoresSafeArea(.keyboard)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation(.smooth) { keyboard = true } }
+            // Tone keys just above the keyboard, under the thumb, so marking a tone doesn't mean switching to the digit keys.
+            .overlay(alignment: .bottom) {
+                if keyboard && typePinyin && !flipped {
+                    GlassEffectContainer {
+                        HStack(spacing: 8) {
+                            ForEach(1...4, id: \.self) { t in
+                                Button {
+                                    // Only once a syllable is typed: a lone digit would stay in the answer.
+                                    let m = Pinyin.marked(typed + "\(t)"); if m != typed + "\(t)" { typed = m }
+                                } label: {
+                                    // Drawn, not typed: the font's ˉ ˊ ˇ ˋ come in different weights and sizes.
+                                    ToneMark(tone: t).stroke(Palette.tone(t), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                                        .frame(width: 17, height: 11).frame(maxWidth: .infinity, minHeight: 44).contentShape(.capsule)
+                                }
+                                .buttonStyle(.plain)
+                                .glassEffect(.regular.tint(Palette.tone(t).opacity(0.12)).interactive(), in: .capsule)
+                                .accessibilityLabel("Tone \(t)")
+                            }
+                            // Put the keyboard away and keep the hanzi up, to just look and then turn the card.
+                            Button {
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            } label: {
+                                Image(systemName: "keyboard.chevron.compact.down").font(.body.weight(.semibold)).foregroundStyle(Ink.secondary)
+                                    .frame(width: 52, height: 44).contentShape(.capsule)
+                            }
+                            .buttonStyle(.plain)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .accessibilityLabel("Hide keyboard")
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            // Up only when the on-screen keyboard takes real room: a hardware keyboard still sends "will show" for its slim bar.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+                let frame = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
+                let up = frame.height > 150 && frame.minY < ((n.object as? UIScreen)?.bounds.height ?? .infinity) - 150
+                if up != keyboard { withAnimation(.smooth) { keyboard = up } }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.smooth) { keyboard = false } }
             .background(Ink.paper)
             .rootChrome()
@@ -156,7 +196,7 @@ struct ReviewView: View {
     /// The card, a little wider than tall. Once turned over it answers by swipe:
     /// left Again, down Hard, right Good, up Easy, flying off that way.
     private func card(_ word: Word, id: String, rated: Bool = true, answer: @escaping (Rating) -> Void) -> some View {
-        SwipeCard(word: word, flipped: $flipped, rated: rated, swipe: swipe) { end in
+        SwipeCard(word: word, flipped: $flipped, typed: $typed, rated: rated, swipe: swipe) { end in
             if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
             else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { swipe.drag = .zero } }
         }
@@ -258,6 +298,8 @@ struct ReviewView: View {
             Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").frame(minHeight: 62)
         }
         .buttonStyle(.inkPillFull)
+        // Under the tone keys while typing; the keyboard's return key turns the card.
+        .opacity(keyboard && typePinyin ? 0 : 1)
         .transition(.blurReplace)
     }
 
@@ -409,6 +451,7 @@ private struct ReactionSlot: View {
 private struct SwipeCard: View {
     let word: Word
     @Binding var flipped: Bool
+    @Binding var typed: String
     let rated: Bool
     let swipe: Swipe
     let release: (CGSize) -> Void
@@ -417,7 +460,7 @@ private struct SwipeCard: View {
         let drag = swipe.drag
         let r = ReviewView.rating(drag)
         let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
-        Flashcard(word: word, flipped: $flipped)
+        Flashcard(word: word, flipped: $flipped, typed: $typed)
             .aspectRatio(1.25, contentMode: .fit)
             .frame(maxWidth: .infinity)
             // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
@@ -466,8 +509,8 @@ private struct Flashcard: View {
     @Binding var flipped: Bool
     @AppStorage(Settings.cardFront) private var front = "hanzi"
     @AppStorage(Settings.typePinyin) private var typing = false
-    /// Kept per card: the card view is rebuilt for each word.
-    @State private var typed = ""
+    /// Owned by the Review page, whose tone keys sit on the keyboard; cleared for each new word.
+    @Binding var typed: String
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -484,24 +527,6 @@ private struct Flashcard: View {
                 }
                 Spacer(minLength: 0)
                 if typing {
-                    // Tone keys over the field, so marking a tone doesn't mean switching to the digit keys.
-                    HStack(spacing: 8) {
-                        ForEach(1...4, id: \.self) { t in
-                            Button {
-                                // Only once a syllable is typed: a lone digit would stay in the answer.
-                                let m = Pinyin.marked(typed + "\(t)"); if m != typed + "\(t)" { typed = m }
-                            } label: {
-                                // Frame and fill inside the label, so the whole key takes the tap.
-                                // Drawn, not typed: the font's ˉ ˊ ˇ ˋ come in different weights and sizes.
-                                ToneMark(tone: t).stroke(Palette.tone(t), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                                    .frame(width: 17, height: 11)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .background(Palette.tone(t).opacity(0.12), in: .capsule).contentShape(.capsule)
-                            }
-                            .accessibilityLabel("Tone \(t)")
-                        }
-                    }
-                    .buttonStyle(.plain)
                     TextField("Type pinyin", text: $typed)
                         .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
@@ -515,6 +540,9 @@ private struct Flashcard: View {
                 }
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
+            .onAppear { typed = "" }
+            // Each new card opens the keyboard, so typing starts without tapping the field; after a beat, once it's on screen.
+            .task { if typing && !flipped { try? await Task.sleep(for: .milliseconds(350)); focused = true } }
             face {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
@@ -576,6 +604,8 @@ private struct CustomStudySheet: View {
     let start: (CustomDeck) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var picked: String?
+    /// 0 by level, 1 by lesson.
+    @State private var mode = 0
 
     var body: some View {
         let ids = Set(cards.map(\.wordId))
@@ -589,7 +619,33 @@ private struct CustomStudySheet: View {
                     }
                 } footer: { Text("Flip through words you have learned. It does not change your review schedule.") }
 
-                if let shown {
+                // Every word of a level, learned or not, in random order: a run-through that saves nothing.
+                // Painted tiles, as on Lessons, two to a row.
+                if mode == 0 { Section {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                        // One tile per textbook (HSK 4A, 4B), as the course has them.
+                        ForEach(books) { book in
+                            let words = Array(Set(book.lessons.flatMap(\.words).map(\.id)))
+                            Button { start(CustomDeck(title: book.name, ids: words.shuffled())) } label: {
+                                Color.clear.aspectRatio(1.6, contentMode: .fit)
+                                    .overlay(alignment: .topLeading) {
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(book.name).font(.display(19, .heavy, relativeTo: .headline))
+                                            Text("\(words.count) words").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                                        }
+                                        .foregroundStyle(Ink.label).padding(12)
+                                    }
+                                    .artTile(book.art, radius: 22)
+                            }
+                            .buttonStyle(.press)
+                            .accessibilityLabel("\(book.name), \(words.count) words, \(words.filter(ids.contains).count) learned")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                } header: { Text("By level") } footer: { Text("Every word of the level, learned or not, shuffled.") } }
+
+                if mode == 1, let shown {
                     Section {
                         Picker("HSK book", selection: Binding(get: { shown.id }, set: { picked = $0 })) {
                             ForEach(books) { Text("\($0.level)\($0.volume)").tag($0.id) }
@@ -619,6 +675,12 @@ private struct CustomStudySheet: View {
             }
             .tint(Ink.label)
             .foregroundStyle(Ink.label)
+            // By level or by lesson along the bottom, as the writing sheet picks a character: only the chosen icon on grey.
+            .safeAreaBar(edge: .bottom) {
+                IconSwitch(icons: [("square.grid.2x2", "By level"), ("list.bullet", "By lesson")], pick: $mode.animation(.snappy))
+                    .frame(width: 152, height: 48)
+                    .padding(.bottom, -14)
+            }
             .navigationTitle("Custom study")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
@@ -640,4 +702,29 @@ private struct ToneMark: Shape {
             }
         }
     }
+}
+
+/// A row of SF Symbols in the system segmented control without its track (see Trackless), as the writing sheet's characters.
+private struct IconSwitch: UIViewRepresentable {
+    let icons: [(symbol: String, label: String)]
+    @Binding var pick: Int
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+        let c = Trackless(items: icons.map { i in
+            let image = UIImage(systemName: i.symbol, withConfiguration: config)!
+            image.accessibilityLabel = i.label
+            return image
+        })
+        c.setContentHuggingPriority(.defaultLow, for: .vertical)
+        c.selectedSegmentTintColor = .systemGray5
+        c.setTitleTextAttributes([.foregroundColor: UIColor.secondaryLabel], for: .normal)
+        c.setTitleTextAttributes([.foregroundColor: UIColor.label], for: .selected)
+        c.addAction(UIAction { [binding = $pick] action in
+            if let c = action.sender as? UISegmentedControl { binding.wrappedValue = c.selectedSegmentIndex }
+        }, for: .valueChanged)
+        return c
+    }
+
+    func updateUIView(_ c: UISegmentedControl, context: Context) { c.selectedSegmentIndex = pick }
 }
