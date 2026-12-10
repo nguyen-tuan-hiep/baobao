@@ -241,14 +241,14 @@ struct LevelTile: View {
         .overlay(alignment: .topLeading) {
             // Kept to two short lines at the top left: Baobao and the scene fill the rest of every painting.
             VStack(alignment: .leading, spacing: 2) {
-                Text("HSK \(book.level)").font(.display(22, .heavy, relativeTo: .title3))
+                Text(book.name).font(.display(22, .heavy, relativeTo: .title3))
                 Text("\(done)/\(words.count) words").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(Ink.label)
             .padding(14)
         }
-        .artTile("level-\(min(max(book.level, 1), 6))")
+        .artTile(book.art)
         .overlay(alignment: .topTrailing) {
             if isNext {
                 Text("Up next").font(.caption2.weight(.bold)).padding(.horizontal, 9).padding(.vertical, 3)
@@ -259,33 +259,26 @@ struct LevelTile: View {
     }
 }
 
-/// HSK 2.0 / 3.0 as two big buttons: the chosen one in ink with a tick.
-struct VersionPicker: View {
-    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
+/// A textbook not out yet: its painting, name and a white "Coming soon" tag; not a link.
+struct ComingSoonTile: View {
+    let book: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                ForEach(HSKVersion.allCases) { v in
-                    let on = v.rawValue == version
-                    Button { withAnimation(.smooth) { version = v.rawValue } } label: {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(v.label).font(.headline)
-                            Text(v.levels).font(.caption).foregroundStyle(on ? Ink.pillFG.opacity(0.7) : Ink.secondary)
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-                        .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark").font(.footnote.weight(.bold)).padding(14) } }
-                        .foregroundStyle(on ? Ink.pillFG : Ink.label)
-                        .background { if on { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ink.pillBG).shadow(color: .black.opacity(0.2), radius: 10, y: 6) } }
-                        .glassCard(radius: 22)
-                    }
-                    .buttonStyle(.press)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+        Color.clear.aspectRatio(1.6, contentMode: .fit)
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("HSK \(book)").font(.display(22, .heavy, relativeTo: .title3))
+                    Text("Lessons on the way").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .foregroundStyle(Ink.label)
+                .padding(14)
             }
-            Text("Progress is saved per version.").font(.caption).foregroundStyle(Ink.secondary).padding(.leading, 4)
-        }
-        .sensoryFeedback(.selection, trigger: version)
+            .artTile(Catalog.art(book))
+            .overlay(alignment: .topTrailing) {
+                Text("Coming soon").font(.caption2.weight(.bold)).padding(.horizontal, 9).padding(.vertical, 3)
+                    .foregroundStyle(Color.black).background(.white, in: .capsule).offset(x: -14, y: -9)
+            }
+            .accessibilityElement(children: .combine)
     }
 }
 

@@ -10,7 +10,6 @@ struct CustomDeck: Equatable {
 
 struct ReviewView: View {
     @Binding var path: NavigationPath
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @Query(sort: \Card.due) private var cards: [Card]
     @Environment(\.modelContext) private var context
     @Environment(\.selectTab) private var selectTab
@@ -19,8 +18,9 @@ struct ReviewView: View {
     @State private var graded = 0
     @State private var custom: CustomDeck?
     @State private var picking = false
-    /// The card's drag while answering by swipe, and where it flies when let go.
-    @State private var drag = CGSize.zero
+    /// The card's drag while answering by swipe, and where it flies when let go. In an observable box read only by the
+    /// card and Baobao's slot, so a drag redraws those two each frame, not the whole screen (queue, FSRS waits, stats).
+    @State private var swipe = Swipe()
     /// A card is on its way off; extra answers wait until it's gone.
     @State private var flying = false
     /// The card just thrown off. It stays hidden until the next takes its place: the review list updates a beat
@@ -37,7 +37,7 @@ struct ReviewView: View {
     @State private var back: String?
 
     var body: some View {
-        let prefix = (HSKVersion(rawValue: versionRaw) ?? .v3).prefix
+        let prefix = Catalog.prefix
         let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
         let due = queue(mine, prefix: prefix)
         NavigationStack(path: $path) {
@@ -83,14 +83,7 @@ struct ReviewView: View {
                         // An overlay, so he takes no room from the card; it hangs below the card by the buttons' height.
                         // shortcut: assumes the 62pt button row; at the largest text sizes he may touch it.
                         .overlay(alignment: .bottom) {
-                            ZStack {
-                                if let shown = (flipped ? Self.rating(drag) : nil) ?? reaction {
-                                    RatingReaction(rating: shown).frame(width: 130, height: 130)
-                                        .id(shown)
-                                        .transition(.scale(scale: 0.3).combined(with: .opacity))
-                                }
-                            }
-                            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: (flipped ? Self.rating(drag) : nil) ?? reaction)
+                            ReactionSlot(swipe: swipe, flipped: flipped, reaction: reaction)
                             .frame(height: 130)
                             .offset(y: 130 + 14 + 62 + 24)
                             .allowsHitTesting(false)
@@ -133,80 +126,20 @@ struct ReviewView: View {
     /// The card, a little wider than tall. Once turned over it answers by swipe:
     /// left Again, down Hard, right Good, up Easy, flying off that way.
     private func card(_ word: Word, id: String, rated: Bool = true, answer: @escaping (Rating) -> Void) -> some View {
-        let r = Self.rating(drag)
-        let reach = min(1, hypot(drag.width, drag.height) / Self.threshold)
-        return Flashcard(word: word, flipped: $flipped)
-            .aspectRatio(1.12, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
-            .overlay {
-                if let r, flipped {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Ink.card.opacity(0.88))
-                        VStack(spacing: 10) {
-                            Text(r.label).font(.headline).foregroundStyle(.white)
-                                .padding(.horizontal, 18).frame(minHeight: 38)
-                                .background(color(r), in: .capsule)
-                        }
-                        .scaleEffect(0.7 + 0.3 * reach)
-                    }
-                    .opacity(reach)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: r)
-                    .allowsHitTesting(false)
-                }
-            }
-            // The edge takes the colour of the answer it's heading for, firming up as the drag nears the threshold.
-            .overlay {
-                if let r, flipped {
-                    RoundedRectangle(cornerRadius: 36, style: .continuous)
-                        .strokeBorder(color(r), lineWidth: 2)
-                        .opacity(reach)
-                        .animation(.easeOut(duration: 0.15), value: r)
-                        .allowsHitTesting(false)
-                }
-            }
-            // Each answer sits on the edge it's swiped toward; the one being dragged to lights up, the rest fade.
-            .overlay {
-                if flipped && rated {
-                    ZStack { ForEach(Rating.allCases) { e in edgeLabel(e, toward: r, reach: reach) } }
-                        .padding(12)
-                        .transition(.opacity.animation(.easeOut(duration: 0.25).delay(0.2)))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .offset(drag)
-            .rotationEffect(.degrees(Double(drag.width) / 22), anchor: .bottom)
-            .gesture(DragGesture(minimumDistance: 12)
-                .onChanged { drag = $0.translation }
-                .onEnded { v in
-                    let end = CGSize(width: v.translation.width + (v.predictedEndTranslation.width - v.translation.width) * 0.4,
-                                     height: v.translation.height + (v.predictedEndTranslation.height - v.translation.height) * 0.4)
-                    if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
-                    else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { drag = .zero } }
-                },
-                including: flipped && rated ? .all : .subviews)
-            .sensoryFeedback(.selection, trigger: reach >= 1 ? r : nil)
-            .opacity(gone == id ? 0 : 1)
-            .id(id)
-            .transition(Self.arrive)
-            .padding(.top, 4)
-    }
-
-    private func edgeLabel(_ e: Rating, toward r: Rating?, reach: CGFloat) -> some View {
-        let edge: Alignment = switch e { case .again: .leading; case .good: .trailing; case .easy: .top; case .hard: .bottom }
-        let rest = 0.45
-        return Text(e.label)
-        .font(.caption.weight(.bold))
-        .foregroundStyle(color(e))
-        .opacity(r == nil ? rest : r == e ? rest + (1 - rest) * reach : rest * (1 - reach))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
+        SwipeCard(word: word, flipped: $flipped, rated: rated, swipe: swipe) { end in
+            if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
+            else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { swipe.drag = .zero } }
+        }
+        .opacity(gone == id ? 0 : 1)
+        .id(id)
+        .transition(Self.arrive)
+        .padding(.top, 4)
     }
 
     /// The next card fades and grows into place; the old one has already flown off. (A blur over the glass card dropped frames.)
     private static let arrive = AnyTransition.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94)), removal: .identity)
-    private static let threshold: CGFloat = 100
-    private static func rating(_ d: CGSize) -> Rating? {
+    fileprivate static let threshold: CGFloat = 100
+    fileprivate static func rating(_ d: CGSize) -> Rating? {
         guard hypot(d.width, d.height) > 24 else { return nil }
         return abs(d.width) > abs(d.height) ? (d.width < 0 ? .again : .good) : (d.height < 0 ? .easy : .hard)
     }
@@ -221,13 +154,14 @@ struct ReviewView: View {
             withAnimation(.easeOut(duration: 0.25)) { if reaction == r { reaction = nil } }
         }
         let far: CGFloat = 700
+        let drag = swipe.drag
         let to: CGSize = switch r { case .again: CGSize(width: -far, height: drag.height); case .good: CGSize(width: far, height: drag.height)
                                     case .easy: CGSize(width: drag.width, height: -far); case .hard: CGSize(width: drag.width, height: far) }
-        withAnimation(.easeIn(duration: 0.24)) { drag = to } completion: {
+        withAnimation(.easeIn(duration: 0.24)) { swipe.drag = to } completion: {
             gone = id
             then()
             var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { drag = .zero }
+            withTransaction(t) { swipe.drag = .zero }
             flying = false
             // The same word can come straight back (Again, learn ahead); let it show again once it's turned to the front.
             Task {
@@ -271,7 +205,7 @@ struct ReviewView: View {
                 ForEach(Rating.allCases) { r in
                     Button { fly(r, id: card.wordId) { grade(card, r, last: last) } } label: {
                         VStack(spacing: 2) {
-                            Text(r.label).font(.headline).foregroundStyle(color(r))
+                            Text(r.label).font(.headline).foregroundStyle(Self.color(r))
                             Text(wait(card, r)).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: 62)
@@ -297,7 +231,7 @@ struct ReviewView: View {
         .transition(.blurReplace)
     }
 
-    private func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
+    fileprivate static func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
 
     /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
@@ -419,6 +353,82 @@ private struct SessionProgress: View {
     }
 }
 
+@Observable private final class Swipe { var drag = CGSize.zero }
+
+/// Baobao under the buttons: the answer being swiped toward, then the one given.
+private struct ReactionSlot: View {
+    let swipe: Swipe
+    let flipped: Bool
+    let reaction: Rating?
+    var body: some View {
+        let shown = (flipped ? ReviewView.rating(swipe.drag) : nil) ?? reaction
+        ZStack {
+            if let shown {
+                RatingReaction(rating: shown).frame(width: 130, height: 130)
+                    .id(shown)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.55), value: shown)
+    }
+}
+
+/// The card, a little wider than tall. Once turned over it answers by swipe:
+/// left Again, down Hard, right Good, up Easy; `release` gets where the throw would land.
+private struct SwipeCard: View {
+    let word: Word
+    @Binding var flipped: Bool
+    let rated: Bool
+    let swipe: Swipe
+    let release: (CGSize) -> Void
+
+    var body: some View {
+        let drag = swipe.drag
+        let r = ReviewView.rating(drag)
+        let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
+        Flashcard(word: word, flipped: $flipped)
+            .aspectRatio(1.12, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
+            .overlay {
+                if let r, flipped {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Ink.card.opacity(0.88))
+                        VStack(spacing: 10) {
+                            Text(r.label).font(.headline).foregroundStyle(.white)
+                                .padding(.horizontal, 18).frame(minHeight: 38)
+                                .background(ReviewView.color(r), in: .capsule)
+                        }
+                        .scaleEffect(0.7 + 0.3 * reach)
+                    }
+                    .opacity(reach)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: r)
+                    .allowsHitTesting(false)
+                }
+            }
+            // The edge takes the colour of the answer it's heading for, firming up as the drag nears the threshold.
+            .overlay {
+                if let r, flipped {
+                    RoundedRectangle(cornerRadius: 36, style: .continuous)
+                        .strokeBorder(ReviewView.color(r), lineWidth: 2)
+                        .opacity(reach)
+                        .animation(.easeOut(duration: 0.15), value: r)
+                        .allowsHitTesting(false)
+                }
+            }
+            .offset(drag)
+            .rotationEffect(.degrees(Double(drag.width) / 22), anchor: .bottom)
+            .gesture(DragGesture(minimumDistance: 12)
+                .onChanged { swipe.drag = $0.translation }
+                .onEnded { v in
+                    release(CGSize(width: v.translation.width + (v.predictedEndTranslation.width - v.translation.width) * 0.4,
+                                   height: v.translation.height + (v.predictedEndTranslation.height - v.translation.height) * 0.4))
+                },
+                including: flipped && rated ? .all : .subviews)
+            .sensoryFeedback(.selection, trigger: reach >= 1 ? r : nil)
+    }
+}
+
 /// The card turns over like a real one; each face shows only while it faces the viewer.
 private struct Flashcard: View {
     let word: Word
@@ -434,7 +444,6 @@ private struct Flashcard: View {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
                 Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
-                // Short, so it clears the Again and Good labels on the card's edges.
                 Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 6)
                 HStack(spacing: 8) {
                     Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
@@ -477,13 +486,12 @@ private struct CustomStudySheet: View {
     let cards: [Card]
     let start: (CustomDeck) -> Void
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
-    @State private var level: Int?
+    @State private var picked: String?
 
     var body: some View {
         let ids = Set(cards.map(\.wordId))
-        let books = Catalog.books(HSKVersion(rawValue: versionRaw) ?? .v3)
-        let shown = books.first { $0.level == (level ?? books.first { b in b.lessons.contains { l in l.words.contains { ids.contains($0.id) } } }?.level) } ?? books.first
+        let books = Catalog.books
+        let shown = books.first { $0.id == (picked ?? books.first { b in b.lessons.contains { l in l.words.contains { ids.contains($0.id) } } }?.id) } ?? books.first
         NavigationStack {
             List {
                 Section {
@@ -494,15 +502,15 @@ private struct CustomStudySheet: View {
 
                 if let shown {
                     Section {
-                        Picker("HSK level", selection: Binding(get: { shown.level }, set: { level = $0 })) {
-                            ForEach(books) { Text("\($0.level)").tag($0.level) }
+                        Picker("HSK book", selection: Binding(get: { shown.id }, set: { picked = $0 })) {
+                            ForEach(books) { Text("\($0.level)\($0.volume)").tag($0.id) }
                         }
                         .pickerStyle(.segmented)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                         let lessons = shown.lessons.filter { $0.words.contains { ids.contains($0.id) } }
                         if lessons.isEmpty {
-                            Text("No HSK \(shown.level) words learned yet.").foregroundStyle(Ink.secondary)
+                            Text("No \(shown.name) words learned yet.").foregroundStyle(Ink.secondary)
                         }
                         ForEach(lessons) { lesson in
                             let mine = lesson.words.filter { ids.contains($0.id) }
@@ -529,3 +537,4 @@ private struct CustomStudySheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+

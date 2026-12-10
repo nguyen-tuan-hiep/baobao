@@ -17,7 +17,7 @@ enum Worksheet {
 
     /// Every word of a level, each lesson under its own heading.
     static func pdf(_ book: Book) -> Data {
-        pdf(sections: book.lessons.map { ("Lesson \($0.number) · \($0.title)  \($0.titlePinyin)", $0.words) })
+        pdf(sections: book.lessons.map { ("Lesson \($0.number) · \($0.title)  \($0.translation)", $0.words) })
     }
 
     private static func pdf(sections: [(heading: String?, words: [Word])]) -> Data {
@@ -101,8 +101,8 @@ struct WorksheetPreview: View {
     /// The PDF's file name, without ".pdf".
     let name: String
     let make: @Sendable () -> Data
-    init(lesson: Lesson, level: Int) { name = "HSK \(level) Lesson \(lesson.number) writing"; make = { Worksheet.pdf(lesson, level: level) } }
-    init(book: Book) { name = "HSK \(book.level) all words writing"; make = { Worksheet.pdf(book) } }
+    init(lesson: Lesson, book: Book) { name = "\(book.name) Lesson \(lesson.number) writing"; make = { Worksheet.pdf(lesson, level: book.level) } }
+    init(book: Book) { name = "\(book.name) all words writing"; make = { Worksheet.pdf(book) } }
     @Environment(\.dismiss) private var dismiss
     @State private var file: URL?
 

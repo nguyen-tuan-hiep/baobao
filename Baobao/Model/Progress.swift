@@ -120,6 +120,16 @@ enum Progress {
     }
 
     /// Reviews from before each kept its card's prior state get it, once, by replaying each word's reviews in order.
+    /// The HSK 2.0 course is gone: its words' cards, answers, saves and take-backs ("hsk2-…") are deleted, here only
+    /// (sync has no deletions; pulls skip words the app doesn't have). Each launch, so a pull from an old device can't bring them back.
+    @MainActor static func dropOldCourse(in context: ModelContext) {
+        try? context.delete(model: Card.self, where: #Predicate { $0.wordId.starts(with: "hsk2-") })
+        try? context.delete(model: ReviewLog.self, where: #Predicate { $0.wordId.starts(with: "hsk2-") })
+        try? context.delete(model: Forgotten.self, where: #Predicate { $0.wordId.starts(with: "hsk2-") })
+        try? context.delete(model: SavedWord.self, where: #Predicate { $0.wordId.starts(with: "hsk2-") })
+        try? context.save()
+    }
+
     @MainActor static func fillReviewStates(in context: ModelContext) {
         let key = "reviewStatesFilled"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
@@ -184,7 +194,8 @@ enum Progress {
     /// first (oldest first), then learning steps, then words never answered, up to the day's limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
         let learning = { (c: Card) in c.state == .learning || c.state == .relearning }
-        let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
+        // Words no longer in the course (HSK 4B lessons until hsk4b.json is added) wait, rather than stalling the deck.
+        let mine = cards.filter { $0.wordId.hasPrefix(prefix) && Catalog.wordIndex[$0.wordId] != nil }
         let order = { (a: Card, b: Card) in learning(a) == learning(b) ? a.due < b.due : !learning(a) }
         let seen = mine.filter { $0.state != .new && $0.due <= now }.sorted(by: order)
         let today = now.dayKey

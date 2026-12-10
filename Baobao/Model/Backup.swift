@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The web app's backup file (`format: "learn-chinese"`, version 5), so progress moves between the two.
+/// The web app's backup file (`format: "learn-chinese"`, version 0), so progress moves between the two.
 enum Backup {
     enum Failure: LocalizedError {
         case format
@@ -46,7 +46,7 @@ enum Backup {
         let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0, first: firsts[log.wordId] == log.date) } }
         let d = UserDefaults.standard
         let root: [String: Any] = [
-            "format": "learn-chinese", "version": 5, "exportedAt": string(.now),
+            "format": "learn-chinese", "version": 0, "exportedAt": string(.now),
             "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
             "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved,
@@ -115,7 +115,7 @@ enum Backup {
     static func parse(_ data: Data) throws -> Contents {
         guard data.count <= 20 * 1024 * 1024,
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              root["format"] as? String == "learn-chinese", (root["version"] as? NSNumber)?.intValue == 5,
+              root["format"] as? String == "learn-chinese", (root["version"] as? NSNumber)?.intValue == 0,
               let cards = root["cards"] as? [[String: Any]], let reviews = root["reviews"] as? [[String: Any]],
               let days = root["days"] as? [[String: Any]] else { throw Failure.format }
         var ids = Set<String>()

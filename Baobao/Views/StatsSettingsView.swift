@@ -5,17 +5,15 @@ import Charts
 import UserNotifications
 
 struct StatsView: View {
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @Query private var days: [StudyDay]
     @Query private var cards: [Card]
     @State private var range = 30
 
     var body: some View {
-        let version = HSKVersion(rawValue: versionRaw) ?? .v3
-        let mine = cards.filter { $0.wordId.hasPrefix(version.prefix) }
+        let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
         let learned = Set(mine.map(\.wordId))
-        let books = Catalog.books(version)
+        let books = Catalog.books
         let cal = Calendar.current
         let byKey = Dictionary(days.map { ($0.key, $0.seconds) }, uniquingKeysWith: +)
         let noon = Date.now.studyNoon
@@ -144,7 +142,7 @@ private struct LevelChart: View {
     var body: some View {
         let rows = books.map { b in
             let words = b.lessons.flatMap(\.words)
-            return (level: "HSK \(b.level)", done: words.filter { learned.contains($0.id) }.count, total: max(1, words.count))
+            return (level: b.name, done: words.filter { learned.contains($0.id) }.count, total: max(1, words.count))
         }
         VStack(alignment: .leading, spacing: 10) {
             Text("Progress by level").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
@@ -360,7 +358,6 @@ private struct MemoryStrength: View {
 
 /// Native grouped settings, one section per topic, as in the system Settings app.
 struct SettingsView: View {
-    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @AppStorage(Settings.speechRate) private var rate = Settings.defaultRate
     @AppStorage(Settings.theme) private var theme = "system"
@@ -391,10 +388,7 @@ struct SettingsView: View {
         Form {
             Section {
                 dialRow("Daily goal", "target", "\(goal) min", .goal)
-                Picker(selection: $version) {
-                    ForEach(HSKVersion.allCases) { Text("\($0.label) · \($0.levels)").tag($0.rawValue) }
-                } label: { Label("Course", systemImage: "books.vertical") }
-            } footer: { Text("Progress is saved per version.") }
+            }
 
             Section {
                 Toggle(isOn: $reminders) { Label("Review reminders", systemImage: "bell.badge") }

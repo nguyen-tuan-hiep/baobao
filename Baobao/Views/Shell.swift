@@ -23,7 +23,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
-    @AppStorage(Settings.version) private var version = HSKVersion.v3.rawValue
     @AppStorage(Settings.reminders) private var reminders = true
     @Query private var cards: [Card]
     /// A word opened from the Today widget (baobao://word/…).
@@ -43,18 +42,9 @@ struct RootView: View {
             if old == menuTab { paths[old] = NavigationPath(); menuTab = nil }
         }
         .overlay { if splash { SplashView { splash = false } } }
-        .overlay {
-            if let lesson = celebrating {
-                LessonCelebration(lesson: lesson) { withAnimation(.easeOut(duration: 0.2)) { celebrating = nil } }
-            }
-        }
-        .floatingCard(isPresented: $goalCard) { GoalCard { goalCard = false } }
-        .overlay {
-            if streakCard {
-                StreakCelebration { withAnimation(.easeOut(duration: 0.2)) { streakCard = false } }.transition(.opacity)
-            }
-        }
-        .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        // In a window above the app's, so they cover an open sheet (the stroke sheet, a word) too.
+        .background { TopWindow(shown: celebrating != nil || goalCard || streakCard) { celebrations } }
+        .preferredColorScheme(scheme)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
             keyboardUp = false
@@ -63,7 +53,7 @@ struct RootView: View {
         .task(id: phase == .active) { await clock() }
         // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
         .onChange(of: phase, initial: true) { _, now in
-            let prefix = (HSKVersion(rawValue: version) ?? .v3).prefix
+            let prefix = Catalog.prefix
             if now == .active {
                 UNUserNotificationCenter.current().setBadgeCount(0)
                 // Asked once, after the first word is learned; the system remembers the answer.
@@ -79,11 +69,31 @@ struct RootView: View {
             }
         }
         .onOpenURL(perform: open)
-        .sheet(item: $openWord) { WordSheet(word: $0).presentationDetents([.large]) }
+        // Held back until the opening ends: a sheet would cover Baobao's leap.
+        .sheet(item: splash ? .constant(nil) : $openWord) { WordSheet(word: $0).presentationDetents([.large]) }
         .sensoryFeedback(.success, trigger: goalReached)
         #if DEBUG
         .onAppear(perform: debugHooks)
         #endif
+    }
+
+    private var scheme: ColorScheme? { theme == "light" ? .light : theme == "dark" ? .dark : nil }
+
+    private var celebrations: some View {
+        ZStack {
+            Color.clear
+            if let lesson = celebrating {
+                LessonCelebration(lesson: lesson) { celebrating = nil }.transition(.opacity)
+            }
+            if streakCard {
+                StreakCelebration { streakCard = false }.transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: celebrating?.id)
+        .animation(.easeOut(duration: 0.2), value: streakCard)
+        .floatingCard(isPresented: $goalCard) { GoalCard { goalCard = false } }
+        .modelContainer(context.container)
+        .preferredColorScheme(scheme)
     }
 
     private var pages: some View {
@@ -120,20 +130,19 @@ struct RootView: View {
     }
 
     private func dueCount() -> Int {
-        let prefix = (HSKVersion(rawValue: version) ?? .v3).prefix
+        let prefix = Catalog.prefix
         return Progress.queue(cards, prefix: prefix).count
     }
 
     /// What the widgets show, for the course in use: see WidgetSnapshot.
     private func widgetSnapshot(now: Date = .now) -> WidgetSnapshot {
-        let course = HSKVersion(rawValue: version) ?? .v3
         let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
-        let mine = cards.filter { $0.wordId.hasPrefix(course.prefix) }
+        let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
         // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
-        let allowed = Set(Progress.queue(mine, prefix: course.prefix, now: now).filter { $0.state == .new }.map(\.wordId))
+        let allowed = Set(Progress.queue(mine, prefix: Catalog.prefix, now: now).filter { $0.state == .new }.map(\.wordId))
         let due = mine.filter { $0.state != .new || allowed.contains($0.wordId) }.map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
         let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
-        let books = Catalog.books(course)
+        let books = Catalog.books
         let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
             let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
             return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning) }
@@ -149,8 +158,8 @@ struct RootView: View {
 
     /// baobao://review, baobao://home, baobao://lessons, baobao://word/好吃, from the widgets.
     private func open(_ url: URL) {
+        // A cold launch from a widget still plays the opening; the tab switches under it.
         guard url.scheme == "baobao", let host = url.host() else { return }
-        splash = false
         if host == "word" {
             let hanzi = url.lastPathComponent
             tab = .home
@@ -204,7 +213,7 @@ struct RootView: View {
             catch { print("restore: \(error)") }
         }
         if let w = d.string(forKey: "word") { openWord = Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == w } }
-        if d.bool(forKey: "demo"), cards.isEmpty, let lesson = Catalog.books(.v3).first?.lessons.first {
+        if d.bool(forKey: "demo"), cards.isEmpty, let lesson = Catalog.books.first?.lessons.first {
             Progress.learn(lesson.words, lessonId: lesson.id, existing: [], in: context)
             context.insert(StudyDay(key: Date.now.dayKey, seconds: 9 * 60))
         }
@@ -352,7 +361,7 @@ private struct MenuShell<Content: View>: View {
     }
 }
 
-/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, the course version, Saved, Stats and Settings.
+/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, Saved, Stats and Settings.
 private struct MenuPanel: View {
     let close: () -> Void
     let open: (MenuPage) -> Void
@@ -365,8 +374,6 @@ private struct MenuPanel: View {
                     Text("Hànyǔ").font(.display(28, .black))
                 }
                 .padding(.horizontal, 4)
-                Text("Course version").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.top, 24).padding(.bottom, 8).padding(.leading, 4)
-                VersionPicker()
                 TodayCard().padding(.top, 24)
                 LearnedCard().padding(.top, 12)
                 VStack(spacing: 0) {
@@ -412,11 +419,9 @@ private struct MenuPanel: View {
 /// Words learned in the chosen course, out of all its words.
 private struct LearnedCard: View {
     @Query private var cards: [Card]
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     var body: some View {
-        let version = HSKVersion(rawValue: versionRaw) ?? .v3
-        let learned = cards.filter { $0.wordId.hasPrefix(version.prefix) }.count
-        let total = Catalog.books(version).reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
+        let learned = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }.count
+        let total = Catalog.books.reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Glyph("words", size: 24)

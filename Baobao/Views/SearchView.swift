@@ -2,14 +2,13 @@ import SwiftUI
 
 /// Find any word in the current course by hanzi, pinyin (tone marks optional) or English.
 struct SearchView: View {
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var open: Word?
     @FocusState private var focused: Bool
 
     var body: some View {
-        let prefix = (HSKVersion(rawValue: versionRaw) ?? .v3).prefix
+        let prefix = Catalog.prefix
         let q = query.trimmingCharacters(in: .whitespaces)
         let hits = Self.search(q, prefix: prefix)
         ScrollView {
@@ -30,7 +29,7 @@ struct SearchView: View {
                         .padding(.leading, 6)
                     LazyVStack(spacing: 0) {
                         ForEach(hits, id: \.word.id) { hit in
-                            Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level) }
+                            Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name) }
                                 .buttonStyle(.plain)
                             if hit.word.id != hits.last?.word.id { Divider().padding(.leading, 86) }
                         }
@@ -99,6 +98,7 @@ struct SearchView: View {
 private struct HitRow: View {
     let word: Word
     let level: Int
+    let name: String
     var body: some View {
         HStack(spacing: 14) {
             // The tile carries the level's pastel, so the list reads by level at a glance.
@@ -111,7 +111,7 @@ private struct HitRow: View {
                 Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Text("HSK \(level)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.tertiary)
+            Text(name).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.tertiary)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(.rect)

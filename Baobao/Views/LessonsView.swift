@@ -3,21 +3,19 @@ import SwiftData
 
 struct LessonsView: View {
     @Binding var path: NavigationPath
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @Query private var cards: [Card]
     @Environment(\.modelContext) private var context
     @State private var open: Set<String> = []
     @State private var opened = false
 
     var body: some View {
-        let version = HSKVersion(rawValue: versionRaw) ?? .v3
-        let books = Catalog.books(version)
+        let books = Catalog.books
         let learned = Set(cards.map(\.wordId))
         let next = Course.next(books, learned)
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    PageHeader(eyebrow: "HSK Standard Course \(version.rawValue)", title: "Lessons")
+                    PageHeader(eyebrow: "New HSK 3.0", title: "Lessons")
                     CourseHero(books: books, learned: learned, next: next)
                     HStack {
                         SectionTitle(text: "Levels")
@@ -48,7 +46,6 @@ struct LessonsView: View {
             .rootChrome()
             .appDestinations()
             .onAppear { if !opened { opened = true; open = [next?.book.id ?? books[0].id] } }
-            .onChange(of: versionRaw) { open = [Course.next(Catalog.books(HSKVersion(rawValue: versionRaw) ?? .v3), learned)?.book.id ?? ""] }
         }
     }
 }
@@ -89,11 +86,11 @@ private struct CourseHero: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 7) {
                         Circle().fill(Glow.deep(tint)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("Up next · HSK \(next.book.level) · Lesson \(next.lesson.number)")
+                        Text("Up next · \(next.book.name) · Lesson \(next.lesson.number)")
                     }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                     Text(next.lesson.title).font(.han(30)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
-                    if !next.lesson.titleEn.isEmpty { Text(next.lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary) }
+                    if !next.lesson.translation.isEmpty { Text(next.lesson.translation).font(.subheadline).foregroundStyle(Ink.secondary) }
                 }
                 .padding(.top, 4)
                 // Keeps the title clear of the painting's subject on the right.
@@ -127,13 +124,13 @@ private struct LevelSection: View {
                 HStack(spacing: 14) {
                     // The level's landmark, from its painting.
                     Color.clear.frame(width: 48, height: 48)
-                        .overlay(alignment: .trailing) { Image("level-\(min(max(book.level, 1), 6))").resizable().scaledToFill() }
+                        .overlay(alignment: .trailing) { Image(book.art).resizable().scaledToFill() }
                         .clipShape(.rect(cornerRadius: 13, style: .continuous))
                         .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 1) }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
-                            Text("HSK \(book.level)").font(.display(17, .heavy, relativeTo: .headline))
+                            Text(book.name).font(.display(17, .heavy, relativeTo: .headline))
                             if isNext {
                                 Text("Up next").font(.caption2.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 3)
                                     .foregroundStyle(Ink.pillFG).background(Ink.pillBG, in: .capsule)
@@ -166,37 +163,27 @@ private struct LevelSection: View {
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
 
             if expanded {
-                let volumes = book.lessons.reduce(into: [String?]()) { if !$0.contains($1.volume) { $0.append($1.volume) } }
                 Group {
                     if layout == .path {
                         // The lesson to do next on this level: the first not yet complete.
                         let current = book.lessons.first { !$0.words.allSatisfy { learned.contains($0.id) } }?.id
-                        VStack(spacing: 14) {
-                            ForEach(volumes, id: \.self) { volume in
-                                if let volume { UnitBanner(title: volume, tint: tint) }
-                                let list = book.lessons.filter { $0.volume == volume }
-                                VStack(spacing: 6) {
-                                    ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
-                                        PathStop(lesson: lesson, level: book.level, learned: learned, current: lesson.id == current, slot: i,
-                                                 setDone: { setLesson(lesson, $0) })
-                                    }
-                                }
+                        VStack(spacing: 6) {
+                            ForEach(Array(book.lessons.enumerated()), id: \.element.id) { i, lesson in
+                                PathStop(lesson: lesson, level: book.level, learned: learned, current: lesson.id == current, slot: i,
+                                         setDone: { setLesson(lesson, $0) })
                             }
                         }
                         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 22)
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(volumes, id: \.self) { volume in
-                                if let volume { Text(volume).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).padding(.leading, 20).padding(.vertical, 8) }
-                                let list = book.lessons.filter { $0.volume == volume }
-                                ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
-                                    NavigationLink(value: lesson) {
-                                        LessonStop(lesson: lesson, level: book.level, learned: learned, first: i == 0, last: i == list.count - 1,
-                                                   setDone: { setLesson(lesson, $0) })
-                                    }
-                                    .buttonStyle(.plain)
-                                    .softScroll()
+                            let list = book.lessons
+                            ForEach(Array(list.enumerated()), id: \.element.id) { i, lesson in
+                                NavigationLink(value: lesson) {
+                                    LessonStop(lesson: lesson, level: book.level, learned: learned, first: i == 0, last: i == list.count - 1,
+                                               setDone: { setLesson(lesson, $0) })
                                 }
+                                .buttonStyle(.plain)
+                                .softScroll()
                             }
                         }
                         .padding(.bottom, 10)
@@ -208,21 +195,6 @@ private struct LevelSection: View {
         }
         // Closing, the level below slides up over lessons still fading out; the edge hides them like a drawer.
         .clipped()
-    }
-}
-
-/// A volume's heading on the path ("HSK 4上"): a full-width bar in the level's colour.
-private struct UnitBanner: View {
-    let title: String
-    let tint: UInt32
-    var body: some View {
-        Text(title).font(.display(17, .heavy)).foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(PathStop.face(tint), in: .rect(cornerRadius: 16, style: .continuous))
-            .background(PathStop.edge(tint), in: .rect(cornerRadius: 16, style: .continuous).offset(y: 4))
-            .padding(.bottom, 4)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -375,7 +347,7 @@ private struct LessonStop: View {
             .frame(width: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(lesson.title).font(.han(20)).lineLimit(1)
-                Text("\(lesson.titleEn.isEmpty ? lesson.titlePinyin : lesson.titleEn) · \(lesson.words.count) words").font(.footnote).foregroundStyle(Ink.secondary).lineLimit(1)
+                Text("\(lesson.translation.isEmpty ? "" : lesson.translation + " · ")\(lesson.words.count) words").font(.footnote).foregroundStyle(Ink.secondary).lineLimit(1)
             }
             .padding(.vertical, 10)
             Spacer(minLength: 0)
@@ -423,10 +395,10 @@ struct BookView: View {
         let learned = Set(cards.map(\.wordId))
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(eyebrow: book.textbook, title: "HSK \(book.level)")
+                PageHeader(eyebrow: book.textbook, title: book.name)
                 let n = min(max(book.level, 1), 6)
                 let next = book.lessons.first { !$0.words.allSatisfy { learned.contains($0.id) } }.map { (lesson: $0, book: book) }
-                CourseHero(books: [book], learned: learned, next: next, tint: Palette.levelHex(n), art: "level-\(n)")
+                CourseHero(books: [book], learned: learned, next: next, tint: Palette.levelHex(n), art: book.art)
                 LessonLayout.Switch().frame(maxWidth: .infinity, alignment: .trailing)
                 LevelSection(book: book, learned: learned, isNext: false, expanded: $expanded) { lesson, done in
                     withAnimation(.smooth) { Progress.setLesson(lesson, done: done, cards: cards, in: context) }
@@ -442,7 +414,7 @@ struct BookView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Writing practice sheet for all of HSK \(book.level)", systemImage: "printer") { printing = true }
+                Button("Writing practice sheet for all of \(book.name)", systemImage: "printer") { printing = true }
             }
         }
         .sheet(isPresented: $printing) { WorksheetPreview(book: book) }
@@ -467,7 +439,7 @@ struct LessonDetailView: View {
 
     /// The next lesson in the same course: later in this book, else the first of the next level.
     private var nextLesson: (lesson: Lesson, book: Book)? {
-        let books = Catalog.books.filter { $0.version == book.version }
+        let books = Catalog.books
         let all = books.flatMap { b in b.lessons.map { (lesson: $0, book: b) } }
         guard let i = all.firstIndex(where: { $0.lesson.id == lesson.id }), i + 1 < all.count else { return nil }
         return all[i + 1]
@@ -514,6 +486,22 @@ struct LessonDetailView: View {
                         }
                     }
                 }
+                if !lesson.properNouns.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Proper nouns").font(.title3.weight(.bold))
+                        Text("Names of people, places and things in this lesson. Not counted as new words or reviewed.")
+                            .font(.footnote).foregroundStyle(Ink.secondary)
+                    }
+                    .padding(.top, 8)
+                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: Self.columns, spacing: 10) {
+                        ForEach(lesson.properNouns) { word in
+                            WordCard(word: word, tint: tint, learned: false, showPinyin: showPinyin)
+                                .softScroll()
+                                .onTapGesture { open = word }
+                        }
+                    }
+                }
                 if let next = nextLesson { NextLesson(lesson: next.lesson, book: next.book).padding(.top, 6) }
             }
             .foregroundStyle(Ink.label)
@@ -544,17 +532,17 @@ struct LessonDetailView: View {
         .sensoryFeedback(.selection, trigger: filter)
         .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
         .sensoryFeedback(.selection, trigger: showPinyin)
-        .sheet(item: $open) { WordSheet(word: $0, markable: false) }
-        .sheet(isPresented: $printing) { WorksheetPreview(lesson: lesson, level: book.level) }
+        .sheet(item: $open) { WordSheet(word: $0) }
+        .sheet(isPresented: $printing) { WorksheetPreview(lesson: lesson, book: book) }
     }
 
     /// Title, one bead per word, and Baobao, who cheers once the lesson is learned.
     private func hero(learned: Set<String>, done: Int, all: Bool, tint: UInt32) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("HSK \(book.level) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+            Text("\(book.name) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
             Text(lesson.title).font(.han(44)).fontWeight(.bold).lineLimit(2).minimumScaleFactor(0.5).padding(.top, 6)
-            if !lesson.titlePinyin.isEmpty { Text(lesson.titlePinyin).font(.headline).padding(.top, 2) }
-            if !lesson.titleEn.isEmpty { Text(lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary).padding(.top, 2) }
+            if !lesson.titlePinyin.isEmpty { Text(lesson.titlePinyin).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.good).padding(.top, 2) }
+            if !lesson.translation.isEmpty { Text(lesson.translation).font(.subheadline).foregroundStyle(Ink.secondary).padding(.top, 2) }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     ForEach(lesson.words) { w in
@@ -649,7 +637,8 @@ private struct WordCard: View {
     let tint: UInt32
     let learned: Bool
     let showPinyin: Bool
-    let toggle: () -> Void
+    /// Marks the word learned; without it the card has no circle (a proper noun, shown but not studied).
+    var toggle: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
@@ -670,7 +659,7 @@ private struct WordCard: View {
                     Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
-                Button(action: toggle) {
+                if let toggle { Button(action: toggle) {
                     ZStack {
                         if learned {
                             // Stamped on: lands from large and faint, with one small bounce.
@@ -692,6 +681,7 @@ private struct WordCard: View {
                 .padding(.trailing, -3).padding(.bottom, -3)
                 .accessibilityLabel(learned ? "Learned" : "Not learned")
                 .accessibilityHint("Double tap to change")
+                }
             }
         }
         .padding(14)
@@ -715,9 +705,9 @@ private struct NextLesson: View {
         NavigationLink(value: lesson) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Next · HSK \(book.level) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text("Next · \(book.name) · Lesson \(lesson.number)").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                     Text(lesson.title).font(.han(24)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
-                    if !lesson.titleEn.isEmpty { Text(lesson.titleEn).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1) }
+                    if !lesson.translation.isEmpty { Text(lesson.translation).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.right").font(.headline).foregroundStyle(Ink.card)
@@ -756,18 +746,14 @@ private struct CelebrateWhenDone: ViewModifier {
 /// A word up close: sound, meaning and the stroke order of each character.
 struct WordSheet: View {
     let word: Word
-    /// Opened from a radical's page: its strokes show in colour, and there's no learned toggle (radicals aren't tracked).
+    /// Opened from a radical's page: its strokes show in colour.
     var radical: Radical? = nil
-    /// Off in a lesson, where the word's own card already has the learned toggle.
-    var markable = true
-    @Query private var cards: [Card]
     @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var pick = 0
 
     var body: some View {
-        let learned = cards.contains { $0.wordId == word.id }
         let chars = word.hanzi.filter { $0.unicodeScalars.first.map { $0.value >= 0x3400 } ?? false }.map(String.init)
         let char = chars.indices.contains(pick) ? chars[pick] : chars.first
         NavigationStack {
@@ -785,30 +771,8 @@ struct WordSheet: View {
                 }
                 .padding(.top, 8)
 
-                if radical == nil && markable {
-                Button {
-                    withAnimation(.smooth) {
-                        if learned { Progress.forget([word.id], cards: cards, in: context) }
-                        else if let lesson = Catalog.wordIndex[word.id]?.lesson { Progress.learn([word], lessonId: lesson.id, existing: [], in: context) }
-                    }
-                } label: {
-                    Label(learned ? "Learned" : "Mark as learned", systemImage: learned ? "checkmark.circle.fill" : "plus.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .buttonBorderShape(.capsule)
-                .tint(learned ? Palette.good : Ink.label)
-                }
-
                 if let char {
                     VStack(spacing: 14) {
-                        if chars.count > 1 {
-                            Picker("Character", selection: $pick) {
-                                ForEach(chars.indices, id: \.self) { Text(chars[$0]).tag($0) }
-                            }
-                            .pickerStyle(.segmented)
-                        }
                         StrokeOrderView(char: char, highlightRadical: radical != nil)
                             .id(char)
                             .frame(maxWidth: 260)
@@ -832,8 +796,8 @@ struct WordSheet: View {
         .navigationTitle("How to write")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Radicals aren't words in a course, so they can't be saved.
-            if radical == nil {
+            // Radicals and proper nouns aren't words in the course, so they can't be saved.
+            if radical == nil, Catalog.wordIndex[word.id] != nil {
                 let isSaved = saved.contains { $0.wordId == word.id }
                 ToolbarItem(placement: .topBarLeading) {
                     Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") {
@@ -844,12 +808,52 @@ struct WordSheet: View {
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } }
         }
+        // The word's characters along the bottom, in the system's segmented control (its Liquid Glass press and drag),
+        // without the track: only the chosen one sits on grey.
+        // A bar (not an inset), so the strokes scrolling under it fade out behind the characters.
+        .safeAreaBar(edge: .bottom) {
+            if chars.count > 1 {
+                CharacterPicker(chars: chars, pick: $pick)
+                    .frame(width: CGFloat(chars.count) * 76, height: 48)
+                    .padding(.bottom, -14)  // sits a little into the home-indicator margin
+            }
         }
-        .presentationDetents([.medium, .large])
+        }
+        // Full height at once: the strokes sit below the fold, so half a sheet always needed a drag up.
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        // Learned gets its knock from Progress.learn.
-        .sensoryFeedback(trigger: learned) { _, now in now ? nil : .selection }
     }
+}
+
+/// The system segmented control with a clear track, so only the chosen segment shows (on grey); a hanzi per segment.
+/// The system segmented control without its track: the track is drawn by its own image views, while the selected pill
+/// (the Liquid Glass lens, its press and drag) lives in a separate view and stays.
+/// shortcut: relies on UIKit's private layout (iOS 26), so a later iOS may show the track again; recheck after updates.
+final class Trackless: UISegmentedControl {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for v in subviews where v is UIImageView { v.isHidden = true }
+    }
+}
+
+private struct CharacterPicker: UIViewRepresentable {
+    let chars: [String]
+    @Binding var pick: Int
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let c = Trackless(items: chars)
+        c.setContentHuggingPriority(.defaultLow, for: .vertical)  // take the frame's height, not the default 32pt
+        c.selectedSegmentTintColor = .systemGray5
+        let font = UIFont(name: "LXGW WenKai GB", size: 24) ?? .systemFont(ofSize: 24)
+        c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.secondaryLabel], for: .normal)
+        c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.label], for: .selected)
+        c.addAction(UIAction { [binding = $pick] action in
+            if let c = action.sender as? UISegmentedControl { binding.wrappedValue = c.selectedSegmentIndex }
+        }, for: .valueChanged)
+        return c
+    }
+
+    func updateUIView(_ c: UISegmentedControl, context: Context) { c.selectedSegmentIndex = pick }
 }
 
 /// How a level shows its lessons: a winding path of stops, or the compact list. Remembered across launches.

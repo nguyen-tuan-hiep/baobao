@@ -3,16 +3,14 @@ import SwiftData
 
 struct HomeView: View {
     @Binding var path: NavigationPath
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @Query private var cards: [Card]
     /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
     @State private var day = Date.now.dayKey
 
-    private var version: HSKVersion { HSKVersion(rawValue: versionRaw) ?? .v3 }
 
     var body: some View {
         let learned = Set(cards.map(\.wordId))
-        let books = Catalog.books(version)
+        let books = Catalog.books
         let next = Course.next(books, learned)
         let lessonsDone = books.reduce(0) { $0 + $1.lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count }
         let lessonsAll = books.reduce(0) { $0 + $1.lessons.count }
@@ -22,7 +20,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                         Text(greeting).font(.display(30, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
-                        Text("\(learned.filter { $0.hasPrefix(version.prefix) }.count) words learned.").font(.subheadline).foregroundStyle(Ink.secondary)
+                        Text("\(learned.filter { $0.hasPrefix(Catalog.prefix) }.count) words learned.").font(.subheadline).foregroundStyle(Ink.secondary)
                     }
                     WordsOfDay(words: Course.wordsOfDay(books))
                     WeekStreak()
@@ -33,6 +31,7 @@ struct HomeView: View {
                             NavigationLink(value: book) { LevelTile(book: book, learned: learned, isNext: book.id == next?.book.id) }
                                 .buttonStyle(.press)
                         }
+                        ForEach(Catalog.comingSoon, id: \.self) { ComingSoonTile(book: $0) }
                     }
                     .padding(.top, 4)
                 }
@@ -87,11 +86,11 @@ struct LessonHero: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 7) {
                     Circle().fill(Glow.deep(tint)).frame(width: 8, height: 8)
-                    Text("HSK \(book.level) · Lesson \(lesson.number)")
+                    Text("\(book.name) · Lesson \(lesson.number)")
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
                 Text(lesson.title).font(.han(44)).fontWeight(.bold).lineLimit(2).minimumScaleFactor(0.5)
-                if !lesson.titleEn.isEmpty { Text(lesson.titleEn).font(.callout.weight(.medium)).foregroundStyle(Ink.secondary) }
+                if !lesson.translation.isEmpty { Text(lesson.translation).font(.callout.weight(.medium)).foregroundStyle(Ink.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Clear of Baobao, who reads on the right half of the painting.

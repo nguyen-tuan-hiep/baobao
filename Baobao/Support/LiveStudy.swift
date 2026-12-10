@@ -26,7 +26,7 @@ import UIKit
 
     // MARK: Review session (ideas 1–3)
 
-    private static var prefix: String { (HSKVersion(rawValue: UserDefaults.standard.string(forKey: Settings.version) ?? "") ?? .v3).prefix }
+    private static var prefix: String { Catalog.prefix }
 
     private static func queue(at now: Date = .now) -> [Card] {
         Progress.queue((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)

@@ -15,6 +15,7 @@ struct BaobaoApp: App {
         LiveActions.handle = LiveStudy.handle; AudioSession.ambient(); Sfx.prepare()
         Progress.restoreDueHours(in: Self.container.mainContext)
         Progress.fillReviewStates(in: Self.container.mainContext)
+        Progress.dropOldCourse(in: Self.container.mainContext)
         #if DEBUG
         FSRS.selfCheck()
         Reminders.selfCheck()

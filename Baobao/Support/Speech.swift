@@ -52,7 +52,6 @@ import UIKit
 }
 
 enum Settings {
-    static let version = "hskVersion"
     static let dailyGoal = "dailyMinutes" // the web app's name, so sync carries it
     static let speechRate = "speechRate"
     static let theme = "theme"

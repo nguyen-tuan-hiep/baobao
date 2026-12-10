@@ -354,6 +354,7 @@ import UIKit
             case "review":
                 guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]) else { continue }
                 let word = String(cardId.dropFirst(6))
+                guard !word.hasPrefix("hsk2-") else { continue } // the removed HSK 2.0 course
                 let logs = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []
                 let same = logs.filter { abs($0.date.timeIntervalSince(when)) < 0.001 }
                 // Taken back on the device that gave it.

@@ -5,12 +5,11 @@ import SwiftData
 struct SavedView: View {
     @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }, sort: \SavedWord.savedAt, order: .reverse) private var saved: [SavedWord]
     @Environment(\.modelContext) private var context
-    @AppStorage(Settings.version) private var versionRaw = HSKVersion.v3.rawValue
     @State private var open: Word?
 
     var body: some View {
-        // Only the course in use (HSK 2.0 or 3.0); words from a course the app no longer has are left out.
-        let prefix = (HSKVersion(rawValue: versionRaw) ?? .v3).prefix
+        // Only the HSK 3.0 course; words from a course the app no longer has are left out.
+        let prefix = Catalog.prefix
         let words = saved.filter { $0.wordId.hasPrefix(prefix) }.compactMap { Catalog.wordIndex[$0.wordId] }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -53,7 +52,7 @@ struct SavedView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(word.pinyin).font(.headline)
                         Text(word.meaning).font(.subheadline).lineLimit(1)
-                        Text("HSK \(book.level) · Lesson \(lesson.number)").font(.caption).foregroundStyle(Ink.secondary)
+                        Text("\(book.name) · Lesson \(lesson.number)").font(.caption).foregroundStyle(Ink.secondary)
                     }
                     Spacer(minLength: 0)
                 }
