@@ -39,6 +39,8 @@ struct ReviewView: View {
     @State private var back: (id: String, reviewed: Date?)?
     @AppStorage(Settings.cardFront) private var cardFront = "hanzi"
     @AppStorage(Settings.typePinyin) private var typePinyin = false
+    /// The keyboard is up for typing pinyin: the header steps aside so the card keeps its size above it.
+    @State private var keyboard = false
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -46,7 +48,7 @@ struct ReviewView: View {
         let due = queue(mine, prefix: prefix)
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .bottom) {
+                if !keyboard { HStack(alignment: .bottom) {
                     PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
                     // How the card looks only; the schedule and ratings stay the same.
                     Menu {
@@ -62,6 +64,7 @@ struct ReviewView: View {
                     }
                     .accessibilityLabel("Card options")
                 }
+                .transition(.move(edge: .top).combined(with: .opacity)) }
                 HStack(spacing: 8) {
                     if let custom {
                         Self.chip("\(min(custom.index + 1, custom.ids.count)) of \(custom.ids.count)", "rectangle.stack")
@@ -124,7 +127,12 @@ struct ReviewView: View {
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 16)
             .padding(.bottom, 96)
+            .padding(.top, keyboard ? 16 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // The card would shrink to fit above the keyboard; the header makes the room instead.
+            .ignoresSafeArea(.keyboard)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation(.smooth) { keyboard = true } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.smooth) { keyboard = false } }
             .background(Ink.paper)
             .rootChrome()
             .appDestinations()
