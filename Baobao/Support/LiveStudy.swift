@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 import SwiftData
 import UIKit
+import WidgetKit
 
 /// Starts, updates and ends Baobao's Live Activities (drawn by StudyLiveActivity in the widget extension).
 /// Everything is local: no push server, so an activity only changes while the app runs (or a button wakes it).
@@ -20,8 +21,25 @@ import UIKit
     /// The buttons on the activities (LiveAction).
     static func handle(_ action: String) async {
         let ratings = ["again", "hard", "good", "easy"]
-        if action == "flip" { flip() }
+        let parts = action.split(separator: ":", maxSplits: 2).map(String.init)
+        if parts.count == 3, parts[0] == "widget" { widget(parts[1], id: parts[2]) }
+        else if action == "flip" { flip() }
         else if let i = ratings.firstIndex(of: action), let r = Rating(rawValue: i + 1) { grade(r) }
+    }
+
+    /// A rating on the medium Review widget, as the Review tab would give it. (Turning the card over is WidgetFlip.)
+    private static func widget(_ verb: String, id: String) {
+        // Only the card the widget shows: a second tap before it redraws would otherwise rate the same word twice.
+        guard WidgetSnapshot.load()?.card(at: .now)?.id == id,
+              let i = ["again", "hard", "good", "easy"].firstIndex(of: verb), let r = Rating(rawValue: i + 1) else { return }
+        let all = (try? context.fetch(FetchDescriptor<Card>())) ?? []
+        if let card = all.first(where: { $0.wordId == id }), card.state == .new || Progress.isDue(card) {
+            Progress.grade(card, r, in: context)
+            try? context.save()
+            review(answered: false)
+        }
+        WidgetSnapshot.make(cards: all, context: context).save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Review session (ideas 1–3)
@@ -149,5 +167,34 @@ import UIKit
             let alert = AlertConfiguration(title: "Keep your \(streak)-day streak", body: "Study a minute before 4 a.m.", sound: .default)
             _ = try? Activity.request(attributes: attributes, content: content, style: .standard, alertConfiguration: alert, start: start)
         }
+    }
+}
+
+extension WidgetSnapshot {
+    /// What the widgets show, for the course in use.
+    @MainActor static func make(cards: [Card], context: ModelContext, now: Date = .now) -> WidgetSnapshot {
+        let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
+        let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
+        // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
+        let due = Progress.scheduled(mine, prefix: Catalog.prefix, now: now).map { c in
+            (card: c, at: c.state == .learning || c.state == .relearning ? c.due.addingTimeInterval(-ahead) : c.due)
+        }.sorted { $0.at < $1.at }
+        let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
+        let books = Catalog.books
+        let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
+            let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
+            return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning) }
+        }
+        // shortcut: the widget only knows the next 30 cards; past them it shows the count until the app runs again.
+        let next = due.prefix(30).compactMap { d in
+            Catalog.wordIndex[d.card.wordId].map { ReviewCard(id: d.card.wordId, due: d.at, hanzi: $0.word.hanzi, pinyin: $0.word.pinyin, meaning: $0.word.meaning) }
+        }
+        // Fetched here rather than through @Query: the clock writes today's StudyDay every 15 s, and a query on the
+        // root would redraw the whole app each time.
+        let studyDays = (try? context.fetch(FetchDescriptor<StudyDay>())) ?? []
+        return WidgetSnapshot(due: due.map(\.at), studied: studyDays.filter { $0.seconds >= 60 && $0.key >= since }.map(\.key).sorted(),
+                              minutesToday: Progress.minutes(studyDays, on: now), today: now.dayKey,
+                              goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
+                              learned: mine.count, words: words, cards: Array(next))
     }
 }

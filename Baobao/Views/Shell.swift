@@ -69,7 +69,7 @@ struct RootView: View {
                 Sync.inBackground()
                 let banner = LiveStudy.planDue(enabled: reminders)
                 Reminders.schedule(Progress.scheduled(cards, prefix: prefix).map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
-                if widgetSnapshot().save() { WidgetCenter.shared.reloadAllTimelines() }
+                if WidgetSnapshot.make(cards: cards, context: context).save() { WidgetCenter.shared.reloadAllTimelines() }
             }
         }
         .onOpenURL(perform: open)
@@ -137,27 +137,6 @@ struct RootView: View {
     private func dueCount() -> Int {
         let prefix = Catalog.prefix
         return Progress.queue(cards, prefix: prefix).count
-    }
-
-    /// What the widgets show, for the course in use: see WidgetSnapshot.
-    private func widgetSnapshot(now: Date = .now) -> WidgetSnapshot {
-        let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
-        let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
-        // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
-        let due = Progress.scheduled(mine, prefix: Catalog.prefix, now: now).map { $0.state == .learning || $0.state == .relearning ? $0.due.addingTimeInterval(-ahead) : $0.due }
-        let since = Calendar.current.date(byAdding: .day, value: -60, to: now)!.dayKey
-        let books = Catalog.books
-        let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
-            let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
-            return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning) }
-        }
-        // Fetched here rather than through @Query: the clock writes today's StudyDay every 15 s, and a query on the
-        // root would redraw the whole app each time.
-        let studyDays = (try? context.fetch(FetchDescriptor<StudyDay>())) ?? []
-        return WidgetSnapshot(due: due.sorted(), studied: studyDays.filter { $0.seconds >= 60 && $0.key >= since }.map(\.key).sorted(),
-                              minutesToday: Progress.minutes(studyDays, on: now), today: now.dayKey,
-                              goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
-                              learned: mine.count, words: words)
     }
 
     /// baobao://review, baobao://home, baobao://lessons, baobao://word/好吃, from the widgets.

@@ -36,6 +36,15 @@ struct Provider: TimelineProvider {
     }
 }
 
+/// When cards come due, with the day once it isn't today: "at 16:26", "tomorrow at 16:26", "Mon at 16:26".
+/// A bare time read as already gone once the next cards were due the following afternoon.
+func at(_ date: Date, from now: Date) -> String {
+    let cal = Calendar.current, time = date.formatted(.dateTime.hour().minute())
+    if cal.isDate(date, inSameDayAs: now) { return "at \(time)" }
+    if cal.isDate(date, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) { return "tomorrow at \(time)" }
+    return "\(date.formatted(.dateTime.weekday())) at \(time)"
+}
+
 /// Every home screen widget sits on plain white, or black in dark mode.
 private let widgetBackground = Ink.dyn(0xffffff, 0x000000)
 
@@ -45,8 +54,8 @@ struct ReviewWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Review", provider: Provider()) { ReviewView(entry: $0) }
             .configurationDisplayName("Review")
-            .description("Words due for review, and when more arrive.")
-            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .description("Words due for review, and when more arrive. The medium size reviews them right here.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -57,7 +66,7 @@ struct ReviewView: View {
     var body: some View {
         content
             .widgetURL(DeepLink.tab(entry.snap.map { $0.learned == 0 } ?? true ? "lessons" : "review"))
-            .containerBackground(for: .widget) { family == .systemSmall ? widgetBackground : Color.clear }
+            .containerBackground(for: .widget) { family == .systemSmall || family == .systemMedium ? widgetBackground : Color.clear }
     }
 
     @ViewBuilder private var content: some View {
@@ -77,14 +86,85 @@ struct ReviewView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Text(due == 0 ? "All reviewed" : "\(due) \(due == 1 ? "word" : "words") to review").font(.headline).widgetAccentable()
-                if let next { Text("Next \(next.count) at \(next.at, format: .dateTime.hour().minute())").font(.caption) }
+                if let next { Text("Next \(next.count) \(at(next.at, from: entry.date))").font(.caption) }
                 if let snap { Text("Streak \(snap.streak(at: entry.date)) · \(snap.minutes(at: entry.date))/\(snap.goal) min").font(.caption) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .accessoryInline:
             Label(due == 0 ? "All reviewed" : "\(due) to review", systemImage: "rectangle.on.rectangle")
+        case .systemMedium:
+            if let snap, snap.learned > 0 {
+                if let card = snap.card(at: entry.date) { flashcard(card, flipped: snap.flipped == card.id, due: due) }
+                else if due == 0 { caughtUp(snap, next: next) }
+                else { small(due: due, next: next) }
+            } else { EmptyState() }
         default:
             if let snap, snap.learned > 0 { small(due: due, next: next) } else { EmptyState() }
+        }
+    }
+
+    /// Nothing due on the medium widget: Baobao asleep, when the next words arrive, and today's study against the goal.
+    private func caughtUp(_ snap: WidgetSnapshot, next: (at: Date, count: Int)?) -> some View {
+        let minutes = snap.minutes(at: entry.date), streak = snap.streak(at: entry.date)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Image("baobao-sleep").resizable().widgetAccentedRenderingMode(.desaturated).scaledToFit()
+                    .frame(width: 92).padding(.vertical, -10).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("All caught up").font(.display(20, .heavy)).foregroundStyle(Ink.label).lineLimit(1).minimumScaleFactor(0.7)
+                    if let next {
+                        Text("\(next.count) \(next.count == 1 ? "word" : "words") \(at(next.at, from: entry.date))")
+                            .font(.footnote.weight(.bold)).foregroundStyle(Palette.streak).widgetAccentable()
+                    } else {
+                        Text("Nothing more today").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    }
+                    Text("\(minutes)/\(snap.goal) min today").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 6)
+            HStack(spacing: 10) {
+                Label("\(streak)", systemImage: "flame.fill").font(.display(17, .heavy)).foregroundStyle(Palette.streak)
+                    .labelStyle(.titleAndIcon).fixedSize().accessibilityLabel("\(streak)-day streak")
+                StreakStrip(snap: snap, at: entry.date)
+            }
+        }
+    }
+
+    /// The card on the medium widget: the word, then once turned over its answer and the four ratings, each run in the app.
+    private func flashcard(_ card: WidgetSnapshot.ReviewCard, flipped: Bool, due: Int) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Review").font(.caption.weight(.semibold)).foregroundStyle(Ink.secondary)
+                Spacer()
+                Text("\(due) due").font(.caption.weight(.bold)).monospacedDigit().foregroundStyle(Palette.streak).widgetAccentable()
+            }
+            HStack(spacing: 12) {
+                Text(card.hanzi).font(.han(flipped ? 38 : 48)).foregroundStyle(Ink.label).minimumScaleFactor(0.4).lineLimit(1)
+                if flipped {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(card.pinyin).font(.headline).foregroundStyle(Palette.good).lineLimit(1)
+                        Text(card.meaning).font(.footnote).foregroundStyle(Ink.secondary).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if flipped {
+                HStack(spacing: 6) {
+                    ForEach(Array(["Again", "Hard", "Good", "Easy"].enumerated()), id: \.offset) { i, label in
+                        Button(intent: LiveAction("widget:\(label.lowercased()):\(card.id)")) {
+                            Text(label).font(.footnote.weight(.bold)).foregroundStyle(Palette.tone(i + 1)).frame(maxWidth: .infinity, minHeight: 30)
+                        }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Palette.tone(i + 1))
+                    }
+                }
+            } else {
+                Button(intent: WidgetFlip(card.id)) {
+                    Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").font(.footnote.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Palette.streak)
+            }
         }
     }
 
@@ -96,7 +176,7 @@ struct ReviewView: View {
             Text(due == 1 ? "word due" : due == 0 ? "all done" : "words due").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
             Spacer(minLength: 0)
             if let next {
-                Text(due == 0 ? "Next at \(next.at, format: .dateTime.hour().minute())" : "+\(next.count) by \(next.at, format: .dateTime.hour().minute())")
+                Text(due == 0 ? "Next \(at(next.at, from: entry.date))" : "+\(next.count) \(at(next.at, from: entry.date))")
                     .font(.caption.weight(.bold)).foregroundStyle(Palette.streak).widgetAccentable()
             }
         }
@@ -219,6 +299,39 @@ private struct DayBackdrop: View {
 
 /// Monday to Sunday of this study week: ticks on the days studied (each run on one bar), today ringed while still
 /// open, missed days dark and days to come faint.
+/// This week's study days on a light background, as Home shows them: done days filled, today ringed.
+private struct StreakStrip: View {
+    let snap: WidgetSnapshot
+    let at: Date
+
+    var body: some View {
+        let cal = Calendar.current, noon = at.studyNoon
+        let today = (cal.component(.weekday, from: noon) + 5) % 7
+        let lit = (0..<7).map { snap.studied.contains(cal.date(byAdding: .day, value: $0 - today, to: noon)!.dayKey) }
+        HStack(spacing: 0) {
+            ForEach(Array("MTWTFSS".enumerated()), id: \.offset) { i, c in
+                VStack(spacing: 2) {
+                    ZStack {
+                        if lit[i] {
+                            Circle().fill(Palette.streak)
+                            Image(systemName: i == today ? "flame.fill" : "checkmark").font(.system(size: 10, weight: .black)).foregroundStyle(.white)
+                        } else if i == today {
+                            Circle().strokeBorder(Palette.streak, lineWidth: 2)
+                        } else {
+                            Circle().fill(i < today ? Ink.fill : Color.clear).overlay(Circle().strokeBorder(Ink.separator, lineWidth: i < today ? 0 : 1.5))
+                        }
+                    }
+                    .frame(width: 22, height: 22)
+                    Text(String(c)).font(.system(size: 9, weight: i == today ? .heavy : .semibold)).foregroundStyle(i == today ? Ink.label : Ink.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .widgetAccentable()
+        .accessibilityHidden(true)
+    }
+}
+
 private struct WeekRow: View {
     let snap: WidgetSnapshot
     let at: Date
@@ -347,7 +460,7 @@ struct TodayView: View {
             HStack(alignment: .top, spacing: 12) {
                 Link(destination: DeepLink.tab("review")) {
                     stat(value: "\(due)", unit: "to review") {
-                        Text(next.map { "+\($0.count) by \($0.at.formatted(.dateTime.hour().minute()))" } ?? "All caught up")
+                        Text(next.map { "+\($0.count) \(at($0.at, from: entry.date))" } ?? "All caught up")
                             .foregroundStyle(Palette.streak)
                     }
                 }

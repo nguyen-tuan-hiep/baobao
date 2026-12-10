@@ -17,6 +17,16 @@ struct WidgetSnapshot: Codable, Equatable {
     var learned: Int
     /// The word of the day for today and the next few days.
     var words: [DayWord]
+    /// A card to review on the medium Review widget, with when it counts as due.
+    struct ReviewCard: Codable, Equatable {
+        let id: String
+        let due: Date
+        let hanzi, pinyin, meaning: String
+    }
+    /// The next cards coming due, soonest first. Optional so a snapshot saved before they existed still loads.
+    var cards: [ReviewCard]? = nil
+    /// The card turned over on the widget, answer up.
+    var flipped: String? = nil
 
     static let group = "group.app.baobao.hanyu"
     private static let key = "widgetSnapshot"
@@ -38,6 +48,7 @@ struct WidgetSnapshot: Codable, Equatable {
     func minutes(at t: Date) -> Int { t.dayKey == today ? minutesToday : 0 }
     func streak(at t: Date) -> Int { Streak.count(Set(studied), today: t) }
     func word(at t: Date) -> DayWord? { words.first { $0.day == t.dayKey } }
+    func card(at t: Date) -> ReviewCard? { cards?.first { $0.due <= t } }
 
     /// The next time the due count goes up after `t`, with how many more by then.
     func nextDue(after t: Date) -> (at: Date, count: Int)? {
@@ -57,7 +68,8 @@ struct WidgetSnapshot: Codable, Equatable {
 
     static let preview = WidgetSnapshot(due: Array(repeating: .distantPast, count: 12) + [Date.now.addingTimeInterval(3600)],
                                         studied: [Date.now.dayKey], minutesToday: 27, today: Date.now.dayKey, goal: 45, learned: 27,
-                                        words: [DayWord(day: Date.now.dayKey, hanzi: "好吃", pinyin: "hǎochī", meaning: "delicious")])
+                                        words: [DayWord(day: Date.now.dayKey, hanzi: "好吃", pinyin: "hǎochī", meaning: "delicious")],
+                                        cards: [ReviewCard(id: "preview", due: .distantPast, hanzi: "好吃", pinyin: "hǎochī", meaning: "delicious")])
 
     #if DEBUG
     static func selfCheck() {

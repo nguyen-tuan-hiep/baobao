@@ -32,7 +32,7 @@ struct LiveAction: LiveActivityIntent {
     static let title: LocalizedStringResource = "Study action"
     static let isDiscoverable = false
 
-    /// flip, again, hard, good, easy.
+    /// flip, again, hard, good, easy; from the Review widget "widget:<verb>:<word id>".
     @Parameter(title: "Action") var action: String
 
     init() {}
@@ -40,6 +40,23 @@ struct LiveAction: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         if let handle = await LiveActions.handle { await handle(action) }
+        return .result()
+    }
+}
+
+/// Turns the medium Review widget's card over. A plain AppIntent runs in the widget extension itself, so the answer
+/// shows at once instead of after waking the app (as LiveAction does).
+struct WidgetFlip: AppIntent {
+    static let title: LocalizedStringResource = "Show answer"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Card") var id: String
+
+    init() {}
+    init(_ id: String) { self.id = id }
+
+    func perform() async throws -> some IntentResult {
+        if var snap = WidgetSnapshot.load(), snap.card(at: .now)?.id == id { snap.flipped = id; snap.save() }
         return .result()
     }
 }

@@ -37,6 +37,8 @@ struct ReviewView: View {
     /// The card held at the front until it's rated: one whose answer has been shown, or one just taken back.
     /// Without it, a card coming due could take its place, answer up and unseen.
     @State private var back: (id: String, reviewed: Date?)?
+    @AppStorage(Settings.cardFront) private var cardFront = "hanzi"
+    @AppStorage(Settings.typePinyin) private var typePinyin = false
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -44,7 +46,22 @@ struct ReviewView: View {
         let due = queue(mine, prefix: prefix)
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
-                PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
+                HStack(alignment: .bottom) {
+                    PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
+                    // How the card looks only; the schedule and ratings stay the same.
+                    Menu {
+                        Picker("Card front", selection: $cardFront) {
+                            Label("Chinese", systemImage: "character.zh").tag("hanzi")
+                            Label("Meaning", systemImage: "text.quote").tag("meaning")
+                        }
+                        .pickerStyle(.inline)
+                        Toggle(isOn: $typePinyin) { Label("Type the pinyin", systemImage: "keyboard") }
+                    } label: {
+                        Image(systemName: "slider.horizontal.3").font(.body.weight(.semibold)).foregroundStyle(Ink.label)
+                            .frame(width: 44, height: 44).glassCard(radius: 22)
+                    }
+                    .accessibilityLabel("Card options")
+                }
                 HStack(spacing: 8) {
                     if let custom {
                         Self.chip("\(min(custom.index + 1, custom.ids.count)) of \(custom.ids.count)", "rectangle.stack")
@@ -439,17 +456,47 @@ private struct SwipeCard: View {
 private struct Flashcard: View {
     let word: Word
     @Binding var flipped: Bool
+    @AppStorage(Settings.cardFront) private var front = "hanzi"
+    @AppStorage(Settings.typePinyin) private var typing = false
+    /// Kept per card: the card view is rebuilt for each word.
+    @State private var typed = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         ZStack {
             face {
-                Text(word.hanzi).font(.han(96)).minimumScaleFactor(0.4).lineLimit(1)
+                Spacer(minLength: 0)
+                if front == "meaning" {
+                    HStack(spacing: 8) {
+                        Text(word.meaning).font(.display(30, .heavy)).multilineTextAlignment(.center).minimumScaleFactor(0.5)
+                        if let e = word.emoji { Text(e).font(.largeTitle) }
+                    }
+                } else {
+                    Text(word.hanzi).font(.han(96)).minimumScaleFactor(0.4).lineLimit(1)
+                }
+                // Mid-card rather than at the foot, so the keyboard doesn't cover it.
+                if typing {
+                    TextField("Type the pinyin", text: $typed)
+                        .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
+                        // ASCII keyboards only, so a Vietnamese Telex keyboard doesn't turn "xue" into "xuê".
+                        .keyboardType(.asciiCapable)
+                        .focused($focused)
+                        .onSubmit { withAnimation(.smooth(duration: 0.35)) { flipped = true } }
+                        .padding(.horizontal, 16).frame(minHeight: 48)
+                        .background(Ink.fill, in: .capsule)
+                        .padding(.top, 8)
+                }
+                Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
             face {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
                 Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
+                if !typed.isEmpty {
+                    Text("You typed: \(typed)").font(.callout).foregroundStyle(Ink.tertiary).lineLimit(1)
+                }
                 Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 6)
                 HStack(spacing: 8) {
                     Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary)
@@ -465,7 +512,8 @@ private struct Flashcard: View {
         .animation(.spring(response: 0.55, dampingFraction: 0.82), value: flipped)
         .onTapGesture { withAnimation(.smooth(duration: 0.35)) { flipped.toggle() } }
         .sensoryFeedback(.impact(weight: .light), trigger: flipped)
-        .accessibilityElement(children: .combine)
+        .onChange(of: flipped) { _, up in if up { focused = false } }
+        .accessibilityElement(children: typing && !flipped ? .contain : .combine)
         .accessibilityHint(flipped ? "" : "Double tap to show the answer")
         .accessibilityAddTraits(.isButton)
     }
