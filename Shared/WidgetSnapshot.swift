@@ -5,6 +5,8 @@ import Foundation
 struct WidgetSnapshot: Codable, Equatable {
     struct DayWord: Codable, Equatable {
         let day, hanzi, pinyin, meaning: String
+        /// Which entry: the same hanzi can be two words (对 "right" and 对 "towards"). Nil in snapshots saved before it.
+        var id: String? = nil
     }
 
     /// When each card of the current course comes due (new words: today's allowance only).
@@ -141,7 +143,7 @@ extension Date {
     }
 }
 
-/// Links the widgets open: baobao://review, baobao://home, baobao://lessons, baobao://word/好吃.
+/// Links the widgets open: baobao://review, baobao://home, baobao://lessons, baobao://word/<word id>.
 enum DeepLink {
     static func tab(_ name: String) -> URL { URL(string: "baobao://\(name)")! }
     static func word(_ hanzi: String) -> URL {

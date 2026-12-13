@@ -17,6 +17,9 @@ enum Backup {
         var settings: [String: Any]
         /// Saved words and when they were saved (`saved`, added later in v5; older backups have none).
         var saved: [String: Date] = [:]
+        /// The collections each saved word is in, and the collections' names (this app's addition; the web ignores both).
+        var savedLists: [String: [String]] = [:]
+        var collections: [(id: String, name: String)] = []
         /// Words the web marks learned (`lessons` rows keyed by word id with `done.vocab`, in ms), which may have no review card yet.
         var learned: [String: Date]
         var wordCount: Int { Set(cards.compactMap { $0["ref"] as? String }).union(learned.keys).count }
@@ -38,7 +41,11 @@ enum Backup {
         let cards = try context.fetch(FetchDescriptor<Card>())
         let logs = try context.fetch(FetchDescriptor<ReviewLog>(sortBy: [SortDescriptor(\.date)]))
         let days = try context.fetch(FetchDescriptor<StudyDay>())
-        let saved = try context.fetch(FetchDescriptor<SavedWord>()).compactMap { s in s.savedAt.map { ["wordId": s.wordId, "savedAt": Int($0.timeIntervalSince1970 * 1000)] } }
+        let saved = try context.fetch(FetchDescriptor<SavedWord>()).compactMap { s in
+            s.savedAt.map { ["wordId": s.wordId, "savedAt": Int($0.timeIntervalSince1970 * 1000), "lists": s.inLists] as [String: Any] }
+        }
+        let collections = try context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { !$0.removed }, sortBy: [SortDescriptor(\.created)]))
+            .map { ["id": $0.id, "name": $0.name] }
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
@@ -49,7 +56,7 @@ enum Backup {
             "format": "learn-chinese", "version": 0, "exportedAt": string(.now),
             "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
-            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved,
+            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved, "collections": collections,
             "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
                             "maximumInterval": Int(FSRS.maxDays), "learnAheadMinutes": d.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead],
         ]
@@ -138,12 +145,18 @@ enum Backup {
                   let ms = ((l["done"] as? [String: Any])?["vocab"] as? NSNumber)?.doubleValue else { continue }
             learned[id] = Date(timeIntervalSince1970: ms / 1000)
         }
-        var saved: [String: Date] = [:]
+        var saved: [String: Date] = [:], savedLists: [String: [String]] = [:]
         for s in root["saved"] as? [[String: Any]] ?? [] {
             guard let id = s["wordId"] as? String, Catalog.wordIndex[id] != nil, let ms = (s["savedAt"] as? NSNumber)?.doubleValue else { continue }
             saved[id] = Date(timeIntervalSince1970: ms / 1000)
+            if let lists = s["lists"] as? [String] { savedLists[id] = lists }
         }
-        return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved, learned: learned)
+        let collections = (root["collections"] as? [[String: Any]] ?? []).compactMap { c -> (id: String, name: String)? in
+            guard let id = c["id"] as? String, !id.isEmpty, let name = c["name"] as? String, !name.isEmpty else { return nil }
+            return (id, name)
+        }
+        return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved,
+                        savedLists: savedLists, collections: collections, learned: learned)
     }
 
     /// Replaces all progress with the backup's.
@@ -157,7 +170,8 @@ enum Backup {
             card.updatedAt = .now
             context.insert(card)
         }
-        for (id, when) in b.saved { context.insert(SavedWord(wordId: id, savedAt: when, updatedAt: .now)) }
+        for (id, when) in b.saved { context.insert(SavedWord(wordId: id, savedAt: when, updatedAt: .now, lists: b.savedLists[id])) }
+        for (i, c) in b.collections.enumerated() { context.insert(WordList(id: c.id, name: c.name, created: .now.addingTimeInterval(Double(i)))) }
         let carded = Set(b.cards.compactMap { $0["ref"] as? String })
         for (id, when) in b.learned where !carded.contains(id) {
             if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }
@@ -184,6 +198,7 @@ enum Backup {
         for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
         for s in try context.fetch(FetchDescriptor<SavedWord>()) { context.delete(s) }
+        for l in try context.fetch(FetchDescriptor<WordList>()) { context.delete(l) }
         if save {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.

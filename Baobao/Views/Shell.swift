@@ -33,7 +33,8 @@ struct RootView: View {
     /// redraw Home and Lessons too; back on screen it gets the current ones.
     @State private var held: [AppTab: [Card]] = [:]
     var body: some View {
-        MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0) { page in
+        // Review swipes its card right to grade it, so there only the left edge opens the menu.
+        MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0, anywhere: tab != .review) { page in
             paths[tab, default: NavigationPath()].append(page)
             menuTab = tab
         } content: {
@@ -74,7 +75,7 @@ struct RootView: View {
         }
         .onOpenURL(perform: open)
         // Held back until the opening ends: a sheet would cover Baobao's leap.
-        .sheet(item: splash ? .constant(nil) : $openWord) { WordSheet(word: $0).presentationDetents([.large]) }
+        .sheet(item: splash ? .constant(nil) : $openWord) { WordSheet(word: $0) }
         .sensoryFeedback(.success, trigger: goalReached)
         #if DEBUG
         .onAppear(perform: debugHooks)
@@ -106,8 +107,16 @@ struct RootView: View {
         // The system tab bar: Liquid Glass, the lens under the finger, and it shrinks while scrolling down.
         return TabView(selection: $tab) {
             ForEach(AppTab.allCases, id: \.self) { t in
-                Tab(value: t) { tabView(t) } label: {
-                    Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: false)) }
+                // No soft scroll-edge blur under the tab bar (it frosted too much); a light paper wash instead, so the
+                // glass shows what's behind it without being see-through. Raise the opacity to frost more.
+                Tab(value: t) {
+                    tabView(t)
+                        .scrollEdgeEffectHidden(true, for: .bottom)
+                        // The page stops at the tab bar's top: the wash hangs below it, behind the bar, past the screen's edge.
+                        .overlay(alignment: .bottom) { wash([0, 0.5, 0.5], height: 110).offset(y: 110) }
+                } label: {
+                    // Icon only; VoiceOver still reads the tab's name.
+                    Image(uiImage: DockIcon.image(t, active: false)).accessibilityLabel(t.title)
                 }
                     .badge(t == .review ? due : 0)
             }
@@ -115,6 +124,12 @@ struct RootView: View {
         .task(id: tab) { await TabBarIcons.apply() }
         .tint(Ink.label)
         .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    /// Paper at these opacities, top to bottom.
+    private func wash(_ opacities: [Double], height: CGFloat) -> some View {
+        LinearGradient(colors: opacities.map { Ink.paper.opacity($0) }, startPoint: .top, endPoint: .bottom)
+            .frame(height: height).allowsHitTesting(false)
     }
 
     @ViewBuilder private func tabView(_ t: AppTab) -> some View {
@@ -144,9 +159,10 @@ struct RootView: View {
         // A cold launch from a widget still plays the opening; the tab switches under it.
         guard url.scheme == "baobao", let host = url.host() else { return }
         if host == "word" {
-            let hanzi = url.lastPathComponent
+            // A word id; older widgets sent the hanzi, which can match two words.
+            let key = url.lastPathComponent
             tab = .home
-            openWord = Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == hanzi }
+            openWord = Catalog.wordIndex[key]?.word ?? Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == key }
         } else if let t = AppTab(rawValue: host) {
             openWord = nil
             tab = t
@@ -245,6 +261,8 @@ private struct PageShadow: View {
 private struct MenuShell<Content: View>: View {
     /// Whether the left edge opens the menu (a tab's front page; deeper pages keep the system swipe-back).
     let edge: Bool
+    /// Whether a rightward swipe anywhere on the page opens it, as in X and Threads, not just from the edge.
+    let anywhere: Bool
     let openPage: (MenuPage) -> Void
     @ViewBuilder let content: Content
     @State private var shift: CGFloat = 0
@@ -269,7 +287,8 @@ private struct MenuShell<Content: View>: View {
                     // Parallax: the menu drifts in a little behind the page, and fades in with it.
                     .offset(x: (shift - width) * 0.3)
                     .opacity(progress)
-                    .gesture(drag)
+                    // A UIKit pan, as on the page: the menu scrolls, and its scroll view swallowed a SwiftUI drag.
+                    .gesture(MenuPan(enabled: shift > 0.5, opens: false, changed: follow, ended: { release($0, fling: $1 * 0.2, velocity: $1) }))
             }
             content
                 .environment(\.menu, control)
@@ -296,10 +315,11 @@ private struct MenuShell<Content: View>: View {
                 .overlay(alignment: .leading) {
                     // A thin strip on the left edge opens the menu with a swipe. It starts below the header,
                     // clear of the menu button, and stays while dragging: removing it mid-drag would cancel the gesture.
-                    if (shift < 0.5 || dragStart != nil) && edge {
+                    if (shift < 0.5 || dragStart != nil) && edge && !anywhere {
                         Color.clear.frame(width: 20).padding(.top, 110).contentShape(.rect).gesture(drag)
                     }
                 }
+                .gesture(MenuPan(enabled: edge && anywhere && shift < 0.5, opens: true, changed: follow, ended: { release($0, fling: $1 * 0.2, velocity: $1) }))
                 // The page's soft edge shadow follows its rounded corners, like Threads: a few concentric outlines that fade
                 // outward. (A blurred shadow of the whole page costs a frame now and then; this is a handful of strokes.)
                 .background { PageShadow(corner: corner, strength: progress) }
@@ -318,17 +338,20 @@ private struct MenuShell<Content: View>: View {
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { v in
-                if dragStart == nil { dragStart = shift }
-                // Follows the finger 1:1, with a little resistance past fully open.
-                let raw = (dragStart ?? 0) + v.translation.width
-                shift = raw > width ? width + (raw - width) * 0.15 : max(0, raw)
-            }
-            .onEnded { v in
-                let fling = v.predictedEndTranslation.width - v.translation.width
-                dragStart = nil
-                settle(fling > 120 ? true : fling < -120 ? false : shift > width / 2, velocity: v.velocity.width)
-            }
+            .onChanged { follow($0.translation.width) }
+            .onEnded { release($0.translation.width, fling: $0.predictedEndTranslation.width - $0.translation.width, velocity: $0.velocity.width) }
+    }
+
+    private func follow(_ dx: CGFloat) {
+        if dragStart == nil { dragStart = shift }
+        // Follows the finger 1:1, with a little resistance past fully open.
+        let raw = (dragStart ?? 0) + dx
+        shift = raw > width ? width + (raw - width) * 0.15 : max(0, raw)
+    }
+
+    private func release(_ dx: CGFloat, fling: CGFloat, velocity: CGFloat) {
+        dragStart = nil
+        settle(fling > 120 ? true : fling < -120 ? false : shift > width / 2, velocity: velocity)
     }
 
     private func settle(_ open: Bool, velocity: CGFloat = 0) {
@@ -340,6 +363,54 @@ private struct MenuShell<Content: View>: View {
         let v = abs(distance) > 1 ? Double(velocity / distance) : 0
         withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 30, initialVelocity: v)) { shift = target } completion: {
             if !isOpen { mounted = false }
+        }
+    }
+}
+
+/// A swipe anywhere on a page (rightward, to open the menu) or on the menu (leftward, to close it). UIKit, not a SwiftUI
+/// drag: a UIKit pan can refuse to start unless the finger moves that way, so vertical scrolling, taps and horizontal
+/// lists keep working as before.
+private struct MenuPan: UIGestureRecognizerRepresentable {
+    let enabled: Bool
+    let opens: Bool
+    let changed: (CGFloat) -> Void
+    let ended: (_ dx: CGFloat, _ velocity: CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.enabled = enabled
+        context.coordinator.opens = opens
+    }
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let dx = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .changed: changed(dx)
+        case .ended, .cancelled, .failed: ended(dx, pan.velocity(in: pan.view).x)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var enabled = true, opens = true
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard enabled, let pan = g as? UIPanGestureRecognizer, let view = pan.view else { return false }
+            let v = pan.velocity(in: view)
+            // On the menu either way counts: a rightward drag only stretches it, but left unclaimed it tapped the row under it.
+            guard (opens ? v.x : abs(v.x)) > abs(v.y) else { return false }
+            guard opens else { return true }
+            // A horizontal list scrolled away from its start scrolls back first, as in X.
+            var hit = view.hitTest(pan.location(in: view), with: nil)
+            while let h = hit, h !== view {
+                if let s = h as? UIScrollView, s.contentSize.width > s.bounds.width + 1,
+                   s.contentOffset.x > -s.adjustedContentInset.left + 1 { return false }
+                hit = h.superview
+            }
+            return true
         }
     }
 }

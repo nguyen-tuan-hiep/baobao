@@ -83,7 +83,8 @@ struct ReviewView: View {
                 }
                 if let deck = custom {
                     if deck.index < deck.ids.count, let entry = Catalog.wordIndex[deck.ids[deck.index]] {
-                        card(entry.word, id: "custom-\(deck.index)", rated: false) { _ in }
+                        // In a ZStack, as the review card: the old card leaves on top of the new one, not below it in the column.
+                        ZStack { card(entry.word, id: "custom-\(deck.index)", rated: false) { _ in } }
                         if flipped {
                             Button { nextCustom() } label: { Text("Next").frame(minHeight: 62) }
                                 .buttonStyle(.inkPillFull)
@@ -242,6 +243,8 @@ struct ReviewView: View {
     }
 
     private func nextCustom() {
+        // The old card leaves at once (its removal is .identity); else it turns back over under the new one.
+        gone = "custom-\(custom?.index ?? 0)"
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { custom?.index += 1; flipped = false; graded += 1 }
     }
 

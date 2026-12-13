@@ -748,8 +748,6 @@ struct WordSheet: View {
     let word: Word
     /// Opened from a radical's page: its strokes show in colour.
     var radical: Radical? = nil
-    @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
-    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var pick = 0
 
@@ -776,8 +774,10 @@ struct WordSheet: View {
                         StrokeOrderView(char: char, highlightRadical: radical != nil)
                             .id(char)
                             .frame(maxWidth: 260)
-                            .padding(14)
-                            .glassCard(radius: 28)
+                            // Styled as the stroke tiles below: white, a hairline border, rounded corners.
+                            .background(Ink.card)
+                            .clipShape(.rect(cornerRadius: 20, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.separator, lineWidth: 1))
                         Group {
                             if let radical { Text("\(radical.form) (\(radical.meaning)) in colour. Tap to replay.") }
                             else { Text("Tap to replay.") }
@@ -792,19 +792,14 @@ struct WordSheet: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
-        // No opaque background: the sheet keeps the system's Liquid Glass, as Custom study does.
+        // The system's Liquid Glass, with paper over most of it: the sheet is for reading, so the page behind only shows faintly.
+        .background(Ink.paper.opacity(0.7))
         .navigationTitle("How to write")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Radicals and proper nouns aren't words in the course, so they can't be saved.
             if radical == nil, Catalog.wordIndex[word.id] != nil {
-                let isSaved = saved.contains { $0.wordId == word.id }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") {
-                        Progress.setSaved(word.id, !isSaved, in: context)
-                    }
-                    .sensoryFeedback(.selection, trigger: isSaved)
-                }
+                ToolbarItem(placement: .topBarLeading) { SaveMenu(wordId: word.id) }
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } }
         }
@@ -819,8 +814,9 @@ struct WordSheet: View {
             }
         }
         }
-        // Full height at once: the strokes sit below the fold, so half a sheet always needed a drag up.
-        .presentationDetents([.large])
+        // Nearly full height at once: the strokes sit below the fold, so half a sheet always needed a drag up.
+        // Not .large: iOS 26 makes a full-height sheet opaque, and a hair under it keeps the Liquid Glass.
+        .presentationDetents([.fraction(0.97)])
         .presentationDragIndicator(.visible)
     }
 }
@@ -843,7 +839,7 @@ private struct CharacterPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> UISegmentedControl {
         let c = Trackless(items: chars)
         c.setContentHuggingPriority(.defaultLow, for: .vertical)  // take the frame's height, not the default 32pt
-        c.selectedSegmentTintColor = .systemGray5
+        c.selectedSegmentTintColor = .systemBackground  // white on the blurred glass sheet; grey blended into it
         let font = UIFont(name: "LXGW WenKai GB", size: 24) ?? .systemFont(ofSize: 24)
         c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.secondaryLabel], for: .normal)
         c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.label], for: .selected)

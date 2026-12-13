@@ -418,7 +418,7 @@ struct TodayView: View {
                 medium(snap, word)
             }
         }
-        .widgetURL(word.map { DeepLink.word($0.hanzi) } ?? DeepLink.tab("home"))
+        .widgetURL(word.map { DeepLink.word($0.id ?? $0.hanzi) } ?? DeepLink.tab("home"))
         .containerBackground(for: .widget) { family == .systemMedium ? widgetBackground : Color.clear }
     }
 

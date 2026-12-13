@@ -13,7 +13,8 @@ import UIKit
 ///   review  "flash:<wordId>@<ISO>"     append-only
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
-///   saved   wordId                     `{wordId, savedAt}` (ms or null); newer wins
+///   saved   wordId                     `{wordId, savedAt, lists}` (ms or null; collection ids); newer wins
+///   saved   "list:<id>"                a collection: `{wordId: id, savedAt: null, list: {name, removed}}`; newer wins
 /// End-to-end encrypted, the same way as the web's syncCrypto.ts: the server sees only kind, a hidden id, the time
 /// and ciphertext, and authenticates with a token derived from the key, never the key itself.
 @MainActor enum Sync {
@@ -303,7 +304,13 @@ import UIKit
             if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
         }
         for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after {
-            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map { ms($0) as Any } ?? NSNull()], s.updatedAt)
+            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map { ms($0) as Any } ?? NSNull(), "lists": s.inLists], s.updatedAt)
+        }
+        // shortcut: collections ride on the "saved" kind, as the Worker accepts no new kinds and the web reads a word-less,
+        // unsaved row as nothing; give them a kind of their own if the Worker and the web learn about collections.
+        for l in try context.fetch(FetchDescriptor<WordList>()) where first || l.updatedAt > after {
+            let id = "list:\(l.id)"
+            add("saved", id, ["wordId": id, "savedAt": NSNull(), "list": ["name": l.name, "created": ms(l.created), "removed": l.removed]], l.updatedAt)
         }
         // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
         var seen = settingsSeen
@@ -400,12 +407,26 @@ import UIKit
                     if row.updatedAt < at { row.seconds = seconds; row.updatedAt = at }
                 } else { context.insert(RemoteDay(id: id, key: key, seconds: seconds, updatedAt: at)) }
                 touchedDays.insert(key)
+            case "saved" where id.hasPrefix("list:"):
+                let listId = String(id.dropFirst(5))
+                guard data["wordId"] as? String == id, !listId.isEmpty, let list = data["list"] as? [String: Any],
+                      let name = list["name"] as? String, !name.isEmpty else { continue }
+                let removed = list["removed"] as? Bool ?? false
+                let created = (list["created"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? at
+                if let row = (try? context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { $0.id == listId })))?.first {
+                    if row.updatedAt < at { row.name = name; row.removed = removed; row.updatedAt = at }
+                } else {
+                    let row = WordList(id: listId, name: name, created: created, updatedAt: at); row.removed = removed
+                    context.insert(row)
+                }
             case "saved":
                 guard data["wordId"] as? String == id, Catalog.wordIndex[id] != nil else { continue }
                 let savedAt = (data["savedAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+                // The web sends no collections: a word it saves keeps the ones it had here (or is in All only).
+                let lists = data["lists"] as? [String]
                 if let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == id })))?.first {
-                    if row.updatedAt < at { row.savedAt = savedAt; row.updatedAt = at }
-                } else { context.insert(SavedWord(wordId: id, savedAt: savedAt, updatedAt: at)) }
+                    if row.updatedAt < at { row.savedAt = savedAt; if let lists { row.lists = lists }; row.updatedAt = at }
+                } else { context.insert(SavedWord(wordId: id, savedAt: savedAt, updatedAt: at, lists: lists)) }
             case "setting":
                 guard let range = Settings.synced.first(where: { $0.key == id })?.range,
                       let v = (data["value"] as? NSNumber)?.doubleValue, range.contains(v), (settingsSeen[id]?[1] ?? 0) < ts else { continue }

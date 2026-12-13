@@ -117,7 +117,7 @@ struct StrokeOrderView: View {
             p.move(to: CGPoint(x: 0, y: size.height / 2)); p.addLine(to: CGPoint(x: size.width, y: size.height / 2))
             p.move(to: .zero); p.addLine(to: CGPoint(x: size.width, y: size.height))
             p.move(to: CGPoint(x: size.width, y: 0)); p.addLine(to: CGPoint(x: 0, y: size.height))
-            ctx.stroke(p, with: .color(.secondary.opacity(0.25)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            ctx.stroke(p, with: .color(.secondary.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
     }
 

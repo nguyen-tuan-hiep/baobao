@@ -188,7 +188,7 @@ extension WidgetSnapshot {
         let books = Catalog.books
         let words = (0..<7).compactMap { n -> WidgetSnapshot.DayWord? in
             let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
-            return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning) }
+            return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning, id: $0.id) }
         }
         // shortcut: the widget only knows the next 30 cards; past them it shows the count until the app runs again.
         let next = due.prefix(30).compactMap { d in

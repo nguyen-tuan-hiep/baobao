@@ -93,7 +93,26 @@ import SwiftData
     @Attribute(.unique) var wordId: String
     var savedAt: Date?
     var updatedAt: Date
-    init(wordId: String, savedAt: Date?, updatedAt: Date) { self.wordId = wordId; self.savedAt = savedAt; self.updatedAt = updatedAt }
+    /// The collections it's in (WordList ids), besides All. Nil on rows from before collections, and from the web, which has none.
+    var lists: [String]? = nil
+    init(wordId: String, savedAt: Date?, updatedAt: Date, lists: [String]? = nil) {
+        self.wordId = wordId; self.savedAt = savedAt; self.updatedAt = updatedAt; self.lists = lists
+    }
+    /// The collections it shows in: none when unsaved. ("default" came from a build that had a Default collection.)
+    var inLists: [String] { savedAt == nil ? [] : (lists ?? []).filter { $0 != "default" } }
+}
+
+/// A collection of saved words the learner named. All (every saved word) is not one: it has no row.
+/// Deleting keeps the row with `removed` set, so sync passes it on.
+@Model final class WordList {
+    @Attribute(.unique) var id: String
+    var name: String
+    var created: Date
+    var updatedAt: Date
+    var removed = false
+    init(id: String = UUID().uuidString, name: String, created: Date = .now, updatedAt: Date = .now) {
+        self.id = id; self.name = name; self.created = created; self.updatedAt = updatedAt
+    }
 }
 
 enum Progress {
@@ -168,11 +187,36 @@ enum Progress {
         Sync.soon()
     }
 
-    @MainActor static func setSaved(_ wordId: String, _ saved: Bool, in context: ModelContext) {
-        let now = Date.now
-        if let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == wordId })))?.first {
-            row.savedAt = saved ? now : nil; row.updatedAt = now
-        } else { context.insert(SavedWord(wordId: wordId, savedAt: saved ? now : nil, updatedAt: now)) }
+    /// Saves a word in exactly these collections (none: in All only), or unsaves it from everywhere.
+    /// It keeps its first save time while it stays saved.
+    @MainActor static func setSaved(_ wordId: String, _ saved: Bool, in lists: [String] = [], context: ModelContext) {
+        let now = Date.now, lists = saved ? lists : []
+        let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == wordId })))?.first
+        let savedAt = saved ? row?.savedAt ?? now : nil
+        if let row { row.savedAt = savedAt; row.lists = lists; row.updatedAt = now }
+        else { context.insert(SavedWord(wordId: wordId, savedAt: savedAt, updatedAt: now, lists: lists)) }
+        Sync.soon()
+    }
+
+    @MainActor @discardableResult static func addList(_ name: String, in context: ModelContext) -> WordList {
+        let list = WordList(name: name)
+        context.insert(list)
+        Sync.soon()
+        return list
+    }
+
+    @MainActor static func rename(_ list: WordList, to name: String) {
+        list.name = name; list.updatedAt = .now
+        Sync.soon()
+    }
+
+    /// Deletes a collection. Its words stay saved, in All and any other collection.
+    @MainActor static func remove(_ list: WordList, in context: ModelContext) {
+        let id = list.id, now = Date.now
+        for s in (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.savedAt != nil }))) ?? [] where s.inLists.contains(id) {
+            s.lists = s.inLists.filter { $0 != id }; s.updatedAt = now
+        }
+        list.removed = true; list.updatedAt = now
         Sync.soon()
     }
 

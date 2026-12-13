@@ -35,7 +35,7 @@ struct RootChrome: ViewModifier {
                     Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
                 }
                 ToolbarItem(placement: .principal) {
-                    BaobaoMark(live: true).frame(width: 44, height: 44)
+                    BaobaoMark(live: true).frame(width: 56, height: 56)
                 }
                 .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
@@ -111,14 +111,9 @@ struct StreakFlame: View {
     @ScaledMetric private var side: CGFloat
     init(lit: Bool, size: CGFloat = 20) { self.lit = lit; _side = ScaledMetric(wrappedValue: size) }
     var body: some View {
-        Group {
-            if lit { Image("streak-flame").resizable() }
-            else { Image("streak-flame").resizable().renderingMode(.template).foregroundStyle(Ink.dayOff) }
-        }
-        .scaledToFit()
-        .frame(width: side, height: side)
-        .modifier(IdleMotion(tilt: 12))
-        .accessibilityHidden(true)
+        LoopingImage(name: "streak-flame", tint: lit ? nil : Ink.dayOff, tilt: 12)
+            .frame(width: side, height: side)
+            .accessibilityHidden(true)
     }
 }
 
@@ -129,39 +124,74 @@ struct Glyph: View {
     @ScaledMetric private var side: CGFloat
     init(_ name: String, size: CGFloat = 20) { self.name = name; _side = ScaledMetric(wrappedValue: size) }
     var body: some View {
-        Image("glyph-\(name)").resizable().scaledToFit()
-            .overlay { if name == "today" { Image("glyph-today-hands").resizable().scaledToFit().modifier(IdleMotion(spin: true)) } }
+        LoopingImage(name: "glyph-\(name)", tilt: name == "words" ? 8 : 0, bob: name == "lessons" ? side * 0.07 : 0)
+            .overlay { if name == "today" { LoopingImage(name: "glyph-today-hands", spin: true) } }
             .frame(width: side, height: side)
-            .modifier(IdleMotion(tilt: name == "words" ? 8 : 0, bob: name == "lessons" ? side * 0.07 : 0))
             .accessibilityHidden(true)
     }
 }
 
 /// The icons' gentle loop on the web's 2.4 s beat (index.css .flame / .glyph-*); still under Reduce Motion.
-private struct IdleMotion: ViewModifier {
-    var tilt: Double = 0
+/// Core Animation plays it in the render server: as a SwiftUI keyframe animation it redrew the page 120 times a
+/// second for as long as an icon was on screen, so Home kept the CPU busy while it sat still.
+private struct LoopingImage: UIViewRepresentable {
+    let name: String
+    var tint: Color? = nil
+    var tilt = 0.0
     var bob: CGFloat = 0
     var spin = false
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    private struct Pose { var angle = 0.0; var lift = 0.0; var turn = 0.0 }
-
-    func body(content: Content) -> some View {
-        if reduce { content } else {
-            content.keyframeAnimator(initialValue: Pose(), repeating: true) { view, p in
-                view
-                    .rotationEffect(.degrees(p.turn))
-                    .rotationEffect(.degrees(p.angle * tilt), anchor: UnitPoint(x: 0.5, y: 0.9))
-                    .offset(y: -p.lift * bob)
-            } keyframes: { _ in
-                // Like the CSS keyframes: tilt left at 25 %, right at 75 %; lift at 50 %; the hands one full turn.
-                KeyframeTrack(\.angle) {
-                    CubicKeyframe(-1, duration: 0.6); CubicKeyframe(1, duration: 1.2); CubicKeyframe(0, duration: 0.6)
-                }
-                KeyframeTrack(\.lift) { CubicKeyframe(1, duration: 1.2); CubicKeyframe(0, duration: 1.2) }
-                KeyframeTrack(\.turn) { if spin { CubicKeyframe(360, duration: 2.4) } else { LinearKeyframe(0, duration: 2.4) } }
-            }
+    final class Box: UIView {
+        let image = UIImageView()
+        /// Where it turns: near the base for a sway, as on the web; the middle for the clock's hands.
+        var pivot = 0.9 { didSet { image.layer.anchorPoint = CGPoint(x: 0.5, y: pivot); setNeedsLayout() } }
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            image.contentMode = .scaleAspectFit
+            image.layer.anchorPoint = CGPoint(x: 0.5, y: pivot)
+            addSubview(image)
         }
+        required init?(coder: NSCoder) { fatalError() }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            image.bounds = bounds
+            image.center = CGPoint(x: bounds.midX, y: bounds.minY + bounds.height * pivot)
+        }
+    }
+
+    func makeUIView(context: Context) -> Box {
+        let box = Box()
+        // Take the frame SwiftUI gives, not the image's own size.
+        for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
+            box.setContentHuggingPriority(.defaultLow, for: axis)
+            box.setContentCompressionResistancePriority(.defaultLow, for: axis)
+        }
+        return box
+    }
+
+    func updateUIView(_ box: Box, context: Context) {
+        let image = UIImage(named: name)
+        box.image.image = tint == nil ? image : image?.withRenderingMode(.alwaysTemplate)
+        box.image.tintColor = tint.map(UIColor.init)
+        if box.pivot != (spin ? 0.5 : 0.9) { box.pivot = spin ? 0.5 : 0.9 }
+        let layer = box.image.layer
+        if reduce { layer.removeAllAnimations(); return }
+        // Added once: re-adding on every SwiftUI update would restart the loop.
+        func loop(_ key: String, _ values: [Double], _ times: [NSNumber]) {
+            guard layer.animation(forKey: key) == nil else { return }
+            let a = CAKeyframeAnimation(keyPath: key)
+            a.values = values; a.keyTimes = times
+            a.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: values.count - 1)
+            a.duration = 2.4; a.repeatCount = .infinity
+            a.isRemovedOnCompletion = false  // keeps looping after the app comes back from the background
+            layer.add(a, forKey: key)
+        }
+        // Like the CSS keyframes: tilt left at 25 %, right at 75 %; lift at 50 %; the hands one full turn.
+        let r = tilt * .pi / 180
+        if spin { loop("transform.rotation.z", [0, 2 * .pi], [0, 1]) }
+        else if tilt != 0 { loop("transform.rotation.z", [0, -r, r, 0], [0, 0.25, 0.75, 1]) }
+        if bob != 0 { loop("transform.translation.y", [0, -Double(bob), 0], [0, 0.5, 1]) }
     }
 }
 

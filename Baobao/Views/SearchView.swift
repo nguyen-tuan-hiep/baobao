@@ -29,7 +29,7 @@ struct SearchView: View {
                         .padding(.leading, 6)
                     LazyVStack(spacing: 0) {
                         ForEach(hits, id: \.word.id) { hit in
-                            Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name) }
+                            Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name, lesson: hit.lesson.number) }
                                 .buttonStyle(.plain)
                             if hit.word.id != hits.last?.word.id { Divider().padding(.leading, 86) }
                         }
@@ -99,6 +99,7 @@ private struct HitRow: View {
     let word: Word
     let level: Int
     let name: String
+    let lesson: Int
     var body: some View {
         HStack(spacing: 14) {
             // The tile carries the level's pastel, so the list reads by level at a glance.
@@ -111,7 +112,11 @@ private struct HitRow: View {
                 Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Text(name).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.tertiary)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(name).font(.caption.weight(.semibold))
+                Text("Lesson \(lesson)").font(.caption)
+            }
+            .monospacedDigit().foregroundStyle(Ink.tertiary)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(.rect)
