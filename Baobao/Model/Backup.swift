@@ -19,7 +19,7 @@ enum Backup {
         var saved: [String: Date] = [:]
         /// The collections each saved word is in, and the collections' names (this app's addition; the web ignores both).
         var savedLists: [String: [String]] = [:]
-        var collections: [(id: String, name: String)] = []
+        var collections: [(id: String, name: String, icon: String?, color: String?)] = []
         /// Words the web marks learned (`lessons` rows keyed by word id with `done.vocab`, in ms), which may have no review card yet.
         var learned: [String: Date]
         var wordCount: Int { Set(cards.compactMap { $0["ref"] as? String }).union(learned.keys).count }
@@ -45,7 +45,7 @@ enum Backup {
             s.savedAt.map { ["wordId": s.wordId, "savedAt": Int($0.timeIntervalSince1970 * 1000), "lists": s.inLists] as [String: Any] }
         }
         let collections = try context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { !$0.removed }, sortBy: [SortDescriptor(\.created)]))
-            .map { ["id": $0.id, "name": $0.name] }
+            .map { ["id": $0.id, "name": $0.name, "icon": $0.icon.map { $0 as Any } ?? NSNull(), "color": $0.color.map { $0 as Any } ?? NSNull()] as [String: Any] }
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
@@ -151,9 +151,9 @@ enum Backup {
             saved[id] = Date(timeIntervalSince1970: ms / 1000)
             if let lists = s["lists"] as? [String] { savedLists[id] = lists }
         }
-        let collections = (root["collections"] as? [[String: Any]] ?? []).compactMap { c -> (id: String, name: String)? in
-            guard let id = c["id"] as? String, !id.isEmpty, let name = c["name"] as? String, !name.isEmpty else { return nil }
-            return (id, name)
+        let collections = (root["collections"] as? [[String: Any]] ?? []).compactMap { c -> (id: String, name: String, icon: String?, color: String?)? in
+            guard let id = c["id"] as? String, !id.isEmpty, id != WordList.defaultID, let name = c["name"] as? String, !name.isEmpty else { return nil }
+            return (id, name, c["icon"] as? String, c["color"] as? String)
         }
         return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved,
                         savedLists: savedLists, collections: collections, learned: learned)
@@ -171,7 +171,10 @@ enum Backup {
             context.insert(card)
         }
         for (id, when) in b.saved { context.insert(SavedWord(wordId: id, savedAt: when, updatedAt: .now, lists: b.savedLists[id])) }
-        for (i, c) in b.collections.enumerated() { context.insert(WordList(id: c.id, name: c.name, created: .now.addingTimeInterval(Double(i)))) }
+        for (i, c) in b.collections.enumerated() {
+            let list = WordList(id: c.id, name: c.name, created: .now.addingTimeInterval(Double(i))); list.icon = c.icon; list.color = c.color
+            context.insert(list)
+        }
         let carded = Set(b.cards.compactMap { $0["ref"] as? String })
         for (id, when) in b.learned where !carded.contains(id) {
             if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }

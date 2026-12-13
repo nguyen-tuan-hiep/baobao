@@ -13,8 +13,10 @@ import UIKit
 ///   review  "flash:<wordId>@<ISO>"     append-only
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
-///   saved   wordId                     `{wordId, savedAt, lists}` (ms or null; collection ids); newer wins
-///   saved   "list:<id>"                a collection: `{wordId: id, savedAt: null, list: {name, removed}}`; newer wins
+///   saved   wordId                     `{wordId, savedAt, lists}` (ms; collection ids); newer wins; unsaved: deleted
+///   saved   "list:<id>"                a collection: `{wordId: id, savedAt: null, list: {name, icon, color, created}}`; newer wins; deleted: deleted
+/// A deleted record has no data on the server, only its hidden id: the row here stays until its delete is pushed, then goes.
+/// (Older builds sent `savedAt: null` and `removed: true` instead; both are still read as deletes.)
 /// End-to-end encrypted, the same way as the web's syncCrypto.ts: the server sees only kind, a hidden id, the time
 /// and ciphertext, and authenticates with a token derived from the key, never the key itself.
 @MainActor enum Sync {
@@ -41,6 +43,10 @@ import UIKit
     private static var cursor: Int { get { d.integer(forKey: "syncCursor") } set { d.set(newValue, forKey: "syncCursor") } }
     /// When the last push started (seconds since 1970); 0 pushes everything.
     private static var lastPush: Double { get { d.double(forKey: "syncLastPush") } set { d.set(newValue, forKey: "syncLastPush") } }
+    /// Set once the unsaved words and deleted collections kept from older builds have been pushed as deletes.
+    private static var deletesPushed: Bool { get { d.bool(forKey: "syncDeletesPushed") } set { d.set(newValue, forKey: "syncDeletesPushed") } }
+    /// Whether a delete must wait to be pushed: with sync off, there is nobody to tell.
+    static var on: Bool { status.key != nil }
 
     // MARK: Key
 
@@ -95,6 +101,7 @@ import UIKit
     /// What the server stores: the id hidden, `{id, data}` sealed with `kind\nhiddenId` as associated data.
     static func lock(_ k: Keys, _ c: [String: Any]) throws -> [String: Any] {
         let kind = c["kind"] as? String ?? "", id = c["id"] as? String ?? "", hid = hide(k, kind, id)
+        if c["deleted"] as? Bool == true { return ["kind": kind, "id": hid, "data": NSNull(), "updatedAt": c["updatedAt"] ?? 0, "deleted": true] }
         let plain = try JSONSerialization.data(withJSONObject: ["id": id, "data": c["data"] ?? NSNull()])
         let box = try AES.GCM.seal(plain, using: k.enc, authenticating: Data("\(kind)\n\(hid)".utf8))
         return ["kind": kind, "id": hid, "data": box.combined!.base64EncodedString(), "updatedAt": c["updatedAt"] ?? 0]
@@ -238,11 +245,17 @@ import UIKit
                 // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
                 if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
                 pulledAny = pulledAny || !pulled.isEmpty
+                try forget(pulled.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }, keys: keys, in: context)
                 try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
                 try context.save()
                 cursor = next; more = body["more"] as? Bool ?? false; at += 500
             }
             lastPush = started.timeIntervalSince1970
+            // Their deletes are on the server now: the rows go here too.
+            for l in try context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { $0.removed && $0.updatedAt < started })) { context.delete(l) }
+            for s in try context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.savedAt == nil && $0.updatedAt < started })) { context.delete(s) }
+            try context.save()
+            deletesPushed = true
             // Pushed: drop the undone reviews this run carried, keeping any taken back while it ran.
             undoneQueue.removeAll { (Double($0[2]) ?? 0) < ms(started) }
             status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
@@ -275,6 +288,9 @@ import UIKit
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         var out: [[String: Any]] = []
         func add(_ kind: String, _ id: String, _ data: Any, _ at: Date) { out.append(["kind": kind, "id": id, "data": data, "updatedAt": ms(at)]) }
+        func gone(_ kind: String, _ id: String, _ at: Date) { out.append(["kind": kind, "id": id, "updatedAt": ms(at), "deleted": true]) }
+        // Deletes kept from older builds go once, whenever they were made.
+        let old = !deletesPushed
 
         for c in cards {
             let at = stamp(c)
@@ -303,14 +319,16 @@ import UIKit
             let own = day.seconds - day.remote
             if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
         }
-        for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after {
-            add("saved", s.wordId, ["wordId": s.wordId, "savedAt": s.savedAt.map { ms($0) as Any } ?? NSNull(), "lists": s.inLists], s.updatedAt)
+        for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after || (old && s.savedAt == nil) {
+            if let at = s.savedAt { add("saved", s.wordId, ["wordId": s.wordId, "savedAt": ms(at), "lists": s.inLists], s.updatedAt) }
+            else { gone("saved", s.wordId, s.updatedAt) }
         }
-        // shortcut: collections ride on the "saved" kind, as the Worker accepts no new kinds and the web reads a word-less,
-        // unsaved row as nothing; give them a kind of their own if the Worker and the web learn about collections.
-        for l in try context.fetch(FetchDescriptor<WordList>()) where first || l.updatedAt > after {
+        // shortcut: collections ride on the "saved" kind, as older Workers accept no new kinds; give them a kind of their
+        // own once no device runs a build from before collections.
+        for l in try context.fetch(FetchDescriptor<WordList>()) where first || l.updatedAt > after || (old && l.removed) {
             let id = "list:\(l.id)"
-            add("saved", id, ["wordId": id, "savedAt": NSNull(), "list": ["name": l.name, "created": ms(l.created), "removed": l.removed]], l.updatedAt)
+            if l.removed { gone("saved", id, l.updatedAt); continue }
+            add("saved", id, ["wordId": id, "savedAt": NSNull(), "list": ["name": l.name, "icon": l.icon.map { $0 as Any } ?? NSNull(), "color": l.color.map { $0 as Any } ?? NSNull(), "created": ms(l.created)] as [String: Any]], l.updatedAt)
         }
         // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
         var seen = settingsSeen
@@ -331,6 +349,20 @@ import UIKit
     }
 
     /// Applies what other devices pushed. Malformed records are skipped.
+    /// Saved words and collections deleted on another device. Their ids are hidden and their data is gone, so each is matched
+    /// against the hidden ids of the rows here. A word's own record says which collections it is still in.
+    private static func forget(_ gone: [[String: Any]], keys: Keys, in context: ModelContext) throws {
+        guard !gone.isEmpty else { return }
+        let lists = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<WordList>()).map { (hide(keys, "saved", "list:\($0.id)"), $0) })
+        let words = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<SavedWord>()).map { (hide(keys, "saved", $0.wordId), $0) })
+        for c in gone {
+            guard let hid = c["id"] as? String, let ts = (c["updatedAt"] as? NSNumber)?.doubleValue else { continue }
+            let at = Date(timeIntervalSince1970: ts / 1000)
+            if let l = lists[hid], l.updatedAt < at { context.delete(l) }
+            if let w = words[hid], w.updatedAt < at { context.delete(w) }
+        }
+    }
+
     private static func apply(_ changes: [[String: Any]], in context: ModelContext) throws {
         // Cards before lessons: a lesson row decides in the end whether the word is learned.
         let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4, "saved": 5]
@@ -409,22 +441,27 @@ import UIKit
                 touchedDays.insert(key)
             case "saved" where id.hasPrefix("list:"):
                 let listId = String(id.dropFirst(5))
-                guard data["wordId"] as? String == id, !listId.isEmpty, let list = data["list"] as? [String: Any],
-                      let name = list["name"] as? String, !name.isEmpty else { continue }
-                let removed = list["removed"] as? Bool ?? false
+                // Default has no record of its own; one came from a build that had a Default row.
+                guard data["wordId"] as? String == id, !listId.isEmpty, listId != WordList.defaultID, let list = data["list"] as? [String: Any] else { continue }
+                let row = (try? context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { $0.id == listId })))?.first
+                if list["removed"] as? Bool == true { if let row, row.updatedAt < at { context.delete(row) }; continue }
+                guard let name = list["name"] as? String, !name.isEmpty else { continue }
+                let icon = list["icon"] as? String, color = list["color"] as? String
                 let created = (list["created"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? at
-                if let row = (try? context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { $0.id == listId })))?.first {
-                    if row.updatedAt < at { row.name = name; row.removed = removed; row.updatedAt = at }
+                if let row {
+                    if row.updatedAt < at { row.name = name; row.icon = icon; row.color = color; row.removed = false; row.updatedAt = at }
                 } else {
-                    let row = WordList(id: listId, name: name, created: created, updatedAt: at); row.removed = removed
+                    let row = WordList(id: listId, name: name, created: created, updatedAt: at); row.icon = icon; row.color = color
                     context.insert(row)
                 }
             case "saved":
                 guard data["wordId"] as? String == id, Catalog.wordIndex[id] != nil else { continue }
                 let savedAt = (data["savedAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
-                // The web sends no collections: a word it saves keeps the ones it had here (or is in All only).
+                // An older web sends no collections: a word it saves keeps the ones it had here (or goes in Default).
                 let lists = data["lists"] as? [String]
-                if let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == id })))?.first {
+                let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == id })))?.first
+                guard let savedAt else { if let row, row.updatedAt < at { context.delete(row) }; continue }
+                if let row {
                     if row.updatedAt < at { row.savedAt = savedAt; if let lists { row.lists = lists }; row.updatedAt = at }
                 } else { context.insert(SavedWord(wordId: id, savedAt: savedAt, updatedAt: at, lists: lists)) }
             case "setting":

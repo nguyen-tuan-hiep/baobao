@@ -88,28 +88,49 @@ import SwiftData
     init(wordId: String, at: Date) { self.wordId = wordId; self.at = at }
 }
 
-/// A word the learner saved to come back to. Unsaving keeps the row with `savedAt` nil, so sync passes it on.
+/// A word the learner saved to come back to. Unsaving keeps the row with `savedAt` nil until sync has pushed the delete.
 @Model final class SavedWord {
     @Attribute(.unique) var wordId: String
     var savedAt: Date?
     var updatedAt: Date
-    /// The collections it's in (WordList ids), besides All. Nil on rows from before collections, and from the web, which has none.
+    /// The collections it's in (WordList ids, or Default's). Nil on rows from before collections, and from the web, which has none.
     var lists: [String]? = nil
     init(wordId: String, savedAt: Date?, updatedAt: Date, lists: [String]? = nil) {
         self.wordId = wordId; self.savedAt = savedAt; self.updatedAt = updatedAt; self.lists = lists
     }
-    /// The collections it shows in: none when unsaved. ("default" came from a build that had a Default collection.)
-    var inLists: [String] { savedAt == nil ? [] : (lists ?? []).filter { $0 != "default" } }
+    /// The collections it shows in: none when unsaved; Default when saved with none (older rows, the web's).
+    var inLists: [String] {
+        guard savedAt != nil else { return [] }
+        let lists = lists ?? []
+        return lists.isEmpty ? [WordList.defaultID] : lists
+    }
 }
 
-/// A collection of saved words the learner named. All (every saved word) is not one: it has no row.
-/// Deleting keeps the row with `removed` set, so sync passes it on.
+/// A collection of saved words the learner named. Default has no row: it can't be renamed or deleted.
+/// All is every word in some collection, not one itself.
+/// Deleting keeps the row with `removed` set until sync has pushed the delete (see Sync), then it goes.
 @Model final class WordList {
     @Attribute(.unique) var id: String
     var name: String
     var created: Date
     var updatedAt: Date
     var removed = false
+    /// An SF Symbol the learner picked; nil shows a folder.
+    var icon: String? = nil
+    /// A colour key from CollectionTint; nil is plain ink.
+    var color: String? = nil
+    static let defaultID = "default"
+    /// The icon to show: a folder when none was picked, or one this build doesn't know came by sync.
+    var symbol: String { icon.flatMap { WordList.icons.contains($0) ? $0 : nil } ?? "folder" }
+    /// The icons a collection can take.
+    static let icons = ["folder", "star", "heart", "bookmark", "flag", "bolt", "flame", "sparkles", "lightbulb", "brain.head.profile",
+                        "book", "books.vertical", "character.book.closed", "graduationcap", "pencil", "text.bubble",
+                        "person", "person.2", "face.smiling", "hand.thumbsup", "house", "building.2", "briefcase", "clock",
+                        "calendar", "phone", "envelope", "map", "globe.asia.australia", "airplane", "car", "tram",
+                        "bicycle", "figure.run", "dumbbell", "sportscourt", "fork.knife", "cup.and.saucer", "birthday.cake",
+                        "carrot", "fish", "leaf", "tree", "mountain.2", "sun.max", "moon", "cloud.sun", "snowflake", "drop",
+                        "pawprint", "cart", "bag", "gift", "creditcard", "dollarsign.circle", "tshirt", "stethoscope", "pills",
+                        "music.note", "headphones", "film", "tv", "camera", "paintpalette", "gamecontroller", "puzzlepiece"]
     init(id: String = UUID().uuidString, name: String, created: Date = .now, updatedAt: Date = .now) {
         self.id = id; self.name = name; self.created = created; self.updatedAt = updatedAt
     }
@@ -187,36 +208,40 @@ enum Progress {
         Sync.soon()
     }
 
-    /// Saves a word in exactly these collections (none: in All only), or unsaves it from everywhere.
-    /// It keeps its first save time while it stays saved.
-    @MainActor static func setSaved(_ wordId: String, _ saved: Bool, in lists: [String] = [], context: ModelContext) {
-        let now = Date.now, lists = saved ? lists : []
+    /// Puts a word in exactly these collections; none unsaves it. It keeps its first save time while it stays saved.
+    @MainActor static func save(_ wordId: String, in lists: [String], context: ModelContext) {
+        let now = Date.now
         let row = (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.wordId == wordId })))?.first
-        let savedAt = saved ? row?.savedAt ?? now : nil
-        if let row { row.savedAt = savedAt; row.lists = lists; row.updatedAt = now }
-        else { context.insert(SavedWord(wordId: wordId, savedAt: savedAt, updatedAt: now, lists: lists)) }
+        let savedAt = lists.isEmpty ? nil : row?.savedAt ?? now
+        // Unsaved, the row goes: at once with sync off, else once Sync has pushed its delete.
+        if let row, savedAt == nil, !Sync.on { context.delete(row) }
+        else if let row { row.savedAt = savedAt; row.lists = lists; row.updatedAt = now }
+        else if savedAt != nil { context.insert(SavedWord(wordId: wordId, savedAt: savedAt, updatedAt: now, lists: lists)) }
         Sync.soon()
     }
 
-    @MainActor @discardableResult static func addList(_ name: String, in context: ModelContext) -> WordList {
+    @MainActor @discardableResult static func addList(_ name: String, icon: String? = nil, color: String? = nil, in context: ModelContext) -> WordList {
         let list = WordList(name: name)
+        list.icon = icon; list.color = color
         context.insert(list)
         Sync.soon()
         return list
     }
 
-    @MainActor static func rename(_ list: WordList, to name: String) {
-        list.name = name; list.updatedAt = .now
+    @MainActor static func edit(_ list: WordList, name: String, icon: String?, color: String?) {
+        list.name = name; list.icon = icon; list.color = color; list.updatedAt = .now
         Sync.soon()
     }
 
-    /// Deletes a collection. Its words stay saved, in All and any other collection.
+    /// Deletes a collection. Its words stay saved in their other collections; those in no other are unsaved.
     @MainActor static func remove(_ list: WordList, in context: ModelContext) {
         let id = list.id, now = Date.now
         for s in (try? context.fetch(FetchDescriptor<SavedWord>(predicate: #Predicate { $0.savedAt != nil }))) ?? [] where s.inLists.contains(id) {
             s.lists = s.inLists.filter { $0 != id }; s.updatedAt = now
+            if s.lists?.isEmpty == true { s.savedAt = nil; if !Sync.on { context.delete(s) } }
         }
-        list.removed = true; list.updatedAt = now
+        // As with words: gone at once with sync off, else once its delete is pushed.
+        if Sync.on { list.removed = true; list.updatedAt = now } else { context.delete(list) }
         Sync.soon()
     }
 
