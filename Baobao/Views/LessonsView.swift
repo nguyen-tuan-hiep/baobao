@@ -763,15 +763,17 @@ struct WordSheet: View {
         NavigationStack {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // The word beside its reading, as on the web "How to write" header.
-                HStack(alignment: .center, spacing: 16) {
-                    Text(word.hanzi).font(.han(chars.count > 2 ? 48 : 64)).lineLimit(1).minimumScaleFactor(0.5)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(word.pinyin).font(.title2.weight(.semibold))
-                        Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    SpeakButton(text: word.hanzi, size: 48)
+                // The word beside its reading, as on the web "How to write" header; a long word (笔记本（电脑）) goes above it,
+                // so the pinyin keeps one line.
+                let reading = VStack(alignment: .leading, spacing: 3) {
+                    Text(word.pinyin).font(.title2.weight(.semibold))
+                    Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                let hanzi = Text(word.hanzi).font(.han(chars.count > 2 ? 48 : 64))
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 16) { hanzi.lineLimit(1); reading; Spacer(minLength: 0) }
+                    VStack(alignment: .leading, spacing: 8) { hanzi.lineLimit(1).minimumScaleFactor(0.5); reading }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.top, 8)
 
@@ -785,11 +787,12 @@ struct WordSheet: View {
                             .background(Ink.card)
                             .clipShape(.rect(cornerRadius: 20, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.separator, lineWidth: 1))
-                        Group {
-                            if let radical { Text("\(radical.form) (\(radical.meaning)) in colour. Tap to replay.") }
-                            else { Text("Tap to replay.") }
+                        // The word's sound centred under the strokes.
+                        SpeakButton(text: word.hanzi, size: 48)
+                        if let radical {
+                            Text("\(radical.form) (\(radical.meaning)) in colour.")
+                                .font(.footnote).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                         }
-                        .font(.footnote).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     StrokeSequence(char: char)

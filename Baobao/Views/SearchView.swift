@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Find any word in the current course by hanzi, pinyin (tone marks optional) or English.
+/// Find any word in the current course by hanzi, pinyin or its Vietnamese meaning (tone marks and diacritics optional).
 struct SearchView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -14,15 +14,15 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if q.isEmpty {
-                    Prompt(mood: .thinking, title: "Find any word", detail: "Search by hanzi, pinyin or English.\nTone marks are optional.") {
+                    Prompt(mood: .thinking, title: "Find any word", detail: "Search by hanzi, pinyin or Vietnamese.\nTone marks and diacritics are optional.") {
                         HStack(spacing: 8) {
-                            ForEach(["你好", "xie xie", "happy"], id: \.self) { s in
+                            ForEach(["你好", "xie xie", "cam on"], id: \.self) { s in
                                 Button(s) { query = s }.buttonStyle(Chip())
                             }
                         }
                     }
                 } else if hits.isEmpty {
-                    Prompt(mood: .sad, title: "No match for “\(q)”", detail: "Check the spelling, or try the English meaning.") { EmptyView() }
+                    Prompt(mood: .sad, title: "No match for “\(q)”", detail: "Check the spelling, or try the Vietnamese meaning.") { EmptyView() }
                 } else {
                     Text(hits.count == 80 ? "Top 80 words" : hits.count == 1 ? "1 word" : "\(hits.count) words")
                         .font(.footnote.weight(.semibold)).foregroundStyle(Ink.tertiary)
@@ -56,12 +56,17 @@ struct SearchView: View {
         let lesson: Lesson
         let book: Book
         let foldedPinyin: String
-        let lowerMeaning: String
+        let foldedMeaning: String
         let length: Int
     }
 
-    private static func fold(_ s: String) -> String {
-        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: " ", with: "")
+    private static func fold(_ s: String) -> String { plain(s).replacingOccurrences(of: " ", with: "") }
+
+    /// Without case or diacritics, so "may tinh" finds "máy tính". Đ is a letter of its own, not a d with a mark, so
+    /// folding leaves it: it is mapped by hand.
+    private static func plain(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "d")
     }
 
     private static let index: [SearchEntry] = Catalog.wordIndex.values.map {
@@ -70,7 +75,7 @@ struct SearchView: View {
             lesson: $0.lesson,
             book: $0.book,
             foldedPinyin: fold($0.word.pinyin),
-            lowerMeaning: $0.word.meaning.lowercased(),
+            foldedMeaning: plain($0.word.meaning),
             length: $0.word.hanzi.count
         )
     }
@@ -79,10 +84,10 @@ struct SearchView: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
         let fq = fold(q)
-        let lq = q.lowercased()
+        let mq = plain(q)
         let matches = index.filter { e in
             e.word.id.hasPrefix(prefix)
-                && (e.word.hanzi.contains(q) || e.foldedPinyin.contains(fq) || e.lowerMeaning.contains(lq))
+                && (e.word.hanzi.contains(q) || e.foldedPinyin.contains(fq) || e.foldedMeaning.contains(mq))
         }
         // Exact hits first, then shorter words, then by course order.
         return matches.sorted {
@@ -137,7 +142,7 @@ private struct SearchField: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(on ? Ink.label : Ink.tertiary)
-                TextField("Search", text: $text, prompt: Text("你好, ni hao, hello").foregroundStyle(Ink.tertiary))
+                TextField("Search", text: $text, prompt: Text("你好, ni hao, xin chào").foregroundStyle(Ink.tertiary))
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Ink.label)
                     .focused(focused)
