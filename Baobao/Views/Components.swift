@@ -22,8 +22,10 @@ extension EnvironmentValues {
 }
 
 /// The phone header of the web app: menu button on the left, Baobao in the middle. Titles live in the page.
+/// On iPad the sidebar takes the menu's place, so there is no menu button.
 struct RootChrome: ViewModifier {
     @Environment(\.menu) private var menu
+    @Environment(\.horizontalSizeClass) private var size
     @State private var searching = false
     func body(content: Content) -> some View {
         content
@@ -31,8 +33,10 @@ struct RootChrome: ViewModifier {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+                if size != .regular {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+                    }
                 }
                 ToolbarItem(placement: .principal) {
                     BaobaoMark(live: true).frame(width: 56, height: 56)
@@ -66,8 +70,36 @@ extension View {
     func rootChrome() -> some View { modifier(RootChrome()) }
     func appDestinations() -> some View { modifier(AppDestinations()) }
     /// A tab's scrolling page: paper behind it, room above the floating dock.
-    func page() -> some View {
-        self.padding(.horizontal, 16).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+    func page() -> some View { modifier(Page()) }
+}
+
+/// `count` equal columns, for a grid that shows more of them on an iPad than on a phone.
+func columns(_ count: Int, spacing: CGFloat) -> [GridItem] {
+    Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
+}
+
+/// A List (Settings) kept to the reading width on a wide screen, the scroll bar still at the window's edge.
+struct ReadableList: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var size
+    @State private var width: CGFloat = 0
+    func body(content: Content) -> some View {
+        if size == .regular {
+            content
+                .contentMargins(.horizontal, max(20, (width - readableWidth) / 2), for: .scrollContent)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        } else { content }
+    }
+}
+
+/// The widest a page's column grows (iPad, Mac): past it, lines get too long to read and cards too wide for their art.
+let readableWidth: CGFloat = 820
+
+private struct Page: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var size
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, size == .regular ? 28 : 16).padding(.bottom, 24)
+            .frame(maxWidth: readableWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
     }
 }
 

@@ -431,11 +431,13 @@ struct LessonDetailView: View {
     @State private var printing = false
     @Environment(\.menu) private var menu
     @Environment(\.frontPage) private var frontPage
+    @Environment(\.horizontalSizeClass) private var size
 
     enum Filter: String, CaseIterable { case all = "All", toLearn = "To learn", learned = "Learned" }
 
     private var book: Book { Catalog.wordIndex[lesson.words.first?.id ?? ""]?.book ?? Catalog.books[0] }
-    private static let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    /// Two on a phone, more as the page widens (four at the iPad's reading width).
+    private static let columns = [GridItem(.adaptive(minimum: 160), spacing: 10)]
 
     /// The next lesson in the same course: later in this book, else the first of the next level.
     private var nextLesson: (lesson: Lesson, book: Book)? {
@@ -510,13 +512,16 @@ struct LessonDetailView: View {
         .background(Ink.paper)
         .navigationTitle(lesson.title)
         .navigationBarTitleDisplayMode(.inline)
-        // A lesson stands as its own page: the menu button replaces Back (the dock's Lessons tab returns to the list).
-        .navigationBarBackButtonHidden()
+        // A lesson stands as its own page on a phone: the menu button replaces Back (the dock's Lessons tab returns to
+        // the list). The iPad sidebar has no menu, and picking the tab there again doesn't go back, so it keeps Back.
+        .navigationBarBackButtonHidden(size != .regular)
         .onAppear { frontPage(1) }
         .onDisappear { frontPage(-1) }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+            if size != .regular {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Writing practice sheet", systemImage: "printer") { printing = true }
@@ -773,7 +778,8 @@ struct WordSheet: View {
                     VStack(spacing: 14) {
                         StrokeOrderView(char: char, highlightRadical: radical != nil)
                             .id(char)
-                            .frame(maxWidth: 260)
+                            // The iPad's page-sized sheet has room for a bigger one to write along with.
+                            .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 440 : 260)
                             // Styled as the stroke tiles below: white, a hairline border, rounded corners.
                             .background(Ink.card)
                             .clipShape(.rect(cornerRadius: 20, style: .continuous))
@@ -810,13 +816,16 @@ struct WordSheet: View {
             if chars.count > 1 {
                 CharacterPicker(chars: chars, pick: $pick)
                     .frame(width: CGFloat(chars.count) * 76, height: 48)
-                    .padding(.bottom, -14)  // sits a little into the home-indicator margin
+                    // Sits a little into the home-indicator margin; an iPad sheet has none to sit in.
+                    .padding(.bottom, UIDevice.current.userInterfaceIdiom == .pad ? 0 : -14)
             }
         }
         }
         // Nearly full height at once: the strokes sit below the fold, so half a sheet always needed a drag up.
         // Not .large: iOS 26 makes a full-height sheet opaque, and a hair under it keeps the Liquid Glass.
         .presentationDetents([.fraction(0.97)])
+        // On iPad a page-sized sheet, not the small form one: the strokes need the room.
+        .presentationSizing(.page)
         .presentationDragIndicator(.visible)
     }
 }

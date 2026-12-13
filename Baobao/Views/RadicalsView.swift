@@ -3,6 +3,7 @@ import SwiftUI
 struct RadicalsView: View {
     @Binding var path: NavigationPath
     @State private var group = "all"
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         let shown = group == "all" ? Catalog.radicalGroups : Catalog.radicalGroups.filter { $0.id == group }
@@ -26,11 +27,21 @@ struct RadicalsView: View {
                     .padding(.top, 4)
                     ForEach(shown) { g in
                         let members = Catalog.radicals.filter { $0.group == g.id }
-                        GroupBanner(group: g, count: members.count).padding(.top, 6)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                        let grid = LazyVGrid(columns: columns(4, spacing: 10), spacing: 10) {
                             ForEach(members) { r in
                                 NavigationLink(value: r) { RadicalTile(radical: r) }.buttonStyle(.press)
                             }
+                        }
+                        // On iPad the painting sits beside its radicals: full width, it stood taller than a screenful of them.
+                        if size == .regular {
+                            HStack(alignment: .top, spacing: 14) {
+                                GroupBanner(group: g, count: members.count).frame(width: 300)
+                                grid
+                            }
+                            .padding(.top, 6)
+                        } else {
+                            GroupBanner(group: g, count: members.count).padding(.top, 6)
+                            grid
                         }
                     }
                 }
@@ -140,6 +151,7 @@ private struct RadicalTile: View {
 }
 
 struct RadicalDetailView: View {
+    @Environment(\.horizontalSizeClass) private var size
     let radical: Radical
     @State private var open: RadicalChar?
 
@@ -169,7 +181,7 @@ struct RadicalDetailView: View {
                 .glowTile(tint, radius: 34)
 
                 SectionTitle(text: "Characters", trailing: "\(chars.count)")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                LazyVGrid(columns: columns(size == .regular ? 6 : 4, spacing: 10), spacing: 10) {
                     ForEach(chars) { c in
                         Button { open = c } label: {
                             VStack(spacing: 1) {

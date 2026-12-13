@@ -14,6 +14,7 @@ struct ReviewView: View {
     let cards: [Card]
     @Environment(\.modelContext) private var context
     @Environment(\.selectTab) private var selectTab
+    @Environment(\.horizontalSizeClass) private var size
     @State private var now = Date.now
     @State private var flipped = false
     @State private var graded = 0
@@ -88,6 +89,7 @@ struct ReviewView: View {
                         if flipped {
                             Button { nextCustom() } label: { Text("Next").frame(minHeight: 62) }
                                 .buttonStyle(.inkPillFull)
+                                .keyboardShortcut(.space, modifiers: [])
                                 .transition(.blurReplace)
                         } else {
                             showAnswer
@@ -129,7 +131,9 @@ struct ReviewView: View {
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 16)
             // Room for the dock, which the keyboard covers while it's up.
-            .padding(.bottom, keyboard ? 0 : 96)
+            .padding(.bottom, keyboard ? 0 : size == .regular ? 24 : 96)
+            // A card the width of an iPad is too big to take in at a glance.
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             // The card would shrink to fit above the keyboard; the header makes the room instead.
             .ignoresSafeArea(.keyboard)
@@ -284,6 +288,8 @@ struct ReviewView: View {
                         .frame(maxWidth: .infinity, minHeight: 62)
                     }
                     .buttonStyle(SoftStyle(radius: 22))
+                    // 1 to 4 on a hardware keyboard (iPad), as in Anki; held back with the taps until the buttons settle.
+                    .keyboardShortcut(armed ? KeyboardShortcut(KeyEquivalent(Character("\(r.rawValue)")), modifiers: []) : nil)
                 }
             }
             .allowsHitTesting(armed)
@@ -301,6 +307,8 @@ struct ReviewView: View {
             Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").frame(minHeight: 62)
         }
         .buttonStyle(.inkPillFull)
+        // Space on a hardware keyboard, unless pinyin is being typed (there the return key turns the card).
+        .keyboardShortcut(keyboard && typePinyin ? nil : KeyboardShortcut(.space, modifiers: []))
         // Under the tone keys while typing; the keyboard's return key turns the card.
         .opacity(keyboard && typePinyin ? 0 : 1)
         .transition(.blurReplace)

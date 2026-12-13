@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
+    @Environment(\.horizontalSizeClass) private var size
     @Binding var path: NavigationPath
     let cards: [Card]
     /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
@@ -26,7 +27,7 @@ struct HomeView: View {
                     WeekStreak()
                     if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned) } else { FinishedHero() }
                     SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+                    LazyVGrid(columns: columns(size == .regular ? 3 : 2, spacing: 14), spacing: 18) {
                         ForEach(books) { book in
                             NavigationLink(value: book) { LevelTile(book: book, learned: learned, isNext: book.id == next?.book.id) }
                                 .buttonStyle(.press)

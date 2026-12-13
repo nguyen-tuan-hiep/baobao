@@ -5,6 +5,7 @@ import Charts
 import UserNotifications
 
 struct StatsView: View {
+    @Environment(\.horizontalSizeClass) private var size
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @Query private var days: [StudyDay]
     @Query private var cards: [Card]
@@ -35,7 +36,7 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Your progress", title: "Stats")
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: columns(size == .regular ? 4 : 2, spacing: 12), spacing: 12) {
                     tile("Lessons", "\(lessonsDone)", "/\(lessons.count)", Double(lessonsDone) / Double(max(1, lessons.count))) { Glyph("lessons", size: 26) }
                     tile("Today", "\(today)", "/\(goal) min", Double(today) / Double(goal)) { Glyph("today", size: 26) }
                     tile("Streak", "\(Progress.streak(days))", " days", nil) { StreakFlame(lit: today > 0, size: 26) }
@@ -433,7 +434,7 @@ struct SettingsView: View {
                 dialRow("Speed", "speedometer", Self.speed(rate), .speed)
                 Button("Test Voice", systemImage: "speaker.wave.2.fill") { Speech.shared.say("你好，欢迎学习中文。") }
             } header: { Text("Speech") } footer: {
-                Text("Uses the Chinese voice on this iPhone. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
+                Text("Uses the Chinese voice on this device. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
             }
 
             Section {
@@ -472,6 +473,7 @@ struct SettingsView: View {
         .tint(Ink.label)
         .toggleStyle(SwitchToggleStyle(tint: Palette.switchOn))
         .contentMargins(.bottom, 90, for: .scrollContent)
+        .modifier(ReadableList())
         .scrollContentBackground(.hidden)
         .background(Ink.paper)
         .navigationTitle("Settings")
@@ -488,7 +490,7 @@ struct SettingsView: View {
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 let b = try Backup.parse(try Data(contentsOf: url))
-                confirmDestructive("Replace all progress?", message: "The backup has \(b.wordCount) words and \(b.reviews.count) reviews. Your current progress on this iPhone will be replaced.", action: "Replace with Backup") {
+                confirmDestructive("Replace all progress?", message: "The backup has \(b.wordCount) words and \(b.reviews.count) reviews. Your current progress on this device will be replaced.", action: "Replace with Backup") {
                     do { try Backup.restore(b, in: context); message = "Restored \(b.wordCount) words." } catch { message = error.localizedDescription }
                 }
             } catch { message = error.localizedDescription }

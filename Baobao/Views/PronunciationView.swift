@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PronunciationView: View {
+    @Environment(\.horizontalSizeClass) private var size
     @Binding var path: NavigationPath
     @State private var kind = "initials"
     @State private var open: Sound?
@@ -11,7 +12,7 @@ struct PronunciationView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation")
                     SectionTitle(text: "The tones")
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: columns(size == .regular ? 3 : 2, spacing: 12), spacing: 12) {
                         ForEach(Catalog.tones) { ToneCard(tone: $0) }
                     }
 

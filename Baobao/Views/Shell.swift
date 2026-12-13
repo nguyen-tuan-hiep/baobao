@@ -3,9 +3,13 @@ import SwiftData
 import UserNotifications
 import WidgetKit
 
-/// The five tabs in the system tab bar, inside the menu shell (the menu lies behind the page).
+/// The five tabs in the system tab bar, inside the menu shell (the menu lies behind the page). On iPad (a regular
+/// width) a sidebar holds the tabs and the menu's pages instead.
 struct RootView: View {
     @State private var tab: AppTab = .home
+    /// The menu page the iPad sidebar shows in place of a tab.
+    @State private var menuPage: MenuPage?
+    @Environment(\.horizontalSizeClass) private var size
     @State private var paths: [AppTab: NavigationPath] = [:]
     /// The tab a menu page was pushed onto; leaving that tab pops it, as leaving a web route would.
     @State private var menuTab: AppTab?
@@ -33,14 +37,8 @@ struct RootView: View {
     /// redraw Home and Lessons too; back on screen it gets the current ones.
     @State private var held: [AppTab: [Card]] = [:]
     var body: some View {
-        // Review swipes its card right to grade it, so there only the left edge opens the menu.
-        MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0, anywhere: tab != .review) { page in
-            paths[tab, default: NavigationPath()].append(page)
-            menuTab = tab
-        } content: {
-            pages
-        }
-        .environment(\.selectTab) { tab = $0 }
+        shell
+        .environment(\.selectTab) { tab = $0; menuPage = nil }
         .environment(\.celebrate) { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } }
         .onChange(of: tab) { old, _ in
             held[old] = cards
@@ -80,6 +78,49 @@ struct RootView: View {
         #if DEBUG
         .onAppear(perform: debugHooks)
         #endif
+    }
+
+    @ViewBuilder private var shell: some View {
+        if size == .regular {
+            NavigationSplitView {
+                Sidebar(selection: side, due: dueCount())
+            } detail: {
+                if let menuPage {
+                    NavigationStack {
+                        switch menuPage {
+                        case .saved: SavedView()
+                        case .stats: StatsView()
+                        case .settings: SettingsView()
+                        }
+                    }
+                    .appDestinations()
+                    .id(menuPage)
+                } else {
+                    tabView(tab).id(tab)
+                }
+            }
+        } else {
+            // Review swipes its card right to grade it, so there only the left edge opens the menu.
+            MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0, anywhere: tab != .review) { page in
+                paths[tab, default: NavigationPath()].append(page)
+                menuTab = tab
+            } content: {
+                pages
+            }
+        }
+    }
+
+    /// The sidebar's row: a tab, or the page shown in its place.
+    private var side: Binding<Sidebar.Item?> {
+        Binding {
+            menuPage.map { .page($0) } ?? .tab(tab)
+        } set: {
+            switch $0 {
+            case .tab(let t)?: menuPage = nil; tab = t
+            case .page(let p)?: menuPage = p
+            case nil: break
+            }
+        }
     }
 
     private var scheme: ColorScheme? { theme == "light" ? .light : theme == "dark" ? .dark : nil }
@@ -162,9 +203,11 @@ struct RootView: View {
             // A word id; older widgets sent the hanzi, which can match two words.
             let key = url.lastPathComponent
             tab = .home
+            menuPage = nil
             openWord = Catalog.wordIndex[key]?.word ?? Catalog.books.lazy.flatMap { $0.lessons.flatMap(\.words) }.first { $0.hanzi == key }
         } else if let t = AppTab(rawValue: host) {
             openWord = nil
+            menuPage = nil
             tab = t
             paths[t] = NavigationPath()
         }
@@ -412,6 +455,41 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
             }
             return true
         }
+    }
+}
+
+/// The iPad sidebar (the web app's): Baobao, the tabs, the menu's pages, and today's streak at the foot.
+private struct Sidebar: View {
+    enum Item: Hashable { case tab(AppTab), page(MenuPage) }
+    @Binding var selection: Item?
+    let due: Int
+
+    var body: some View {
+        List(selection: $selection) {
+            HStack(spacing: 12) {
+                BaobaoMark(live: true).frame(width: 44, height: 44)
+                Text("Hànyǔ").font(.display(24, .black))
+            }
+            .listRowBackground(Color.clear)
+            .selectionDisabled()
+            .accessibilityAddTraits(.isHeader)
+            Section {
+                ForEach(AppTab.allCases, id: \.self) { t in
+                    Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: selection == .tab(t))) }
+                        .badge(t == .review ? due : 0)
+                        .tag(Item.tab(t))
+                }
+            }
+            Section("Library") {
+                Label("Saved", systemImage: "bookmark").tag(Item.page(.saved))
+                Label("Stats", systemImage: "chart.pie").tag(Item.page(.stats))
+                Label("Settings", systemImage: "gearshape").tag(Item.page(.settings))
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) { TodayCard().padding(16) }
+        .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 340)
+        .tint(Ink.label)
     }
 }
 

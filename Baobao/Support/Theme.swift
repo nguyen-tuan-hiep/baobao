@@ -149,6 +149,8 @@ struct InkPillStyle: ButtonStyle {
             .foregroundStyle(Ink.pillFG)
             .background(Ink.pillBG, in: .capsule)
             .shadow(color: .black.opacity(0.22), radius: 10, y: 6)
+            // A trackpad or mouse pointer (iPad) lifts the pill; touch never shows it.
+            .hoverEffect(.lift)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
@@ -160,6 +162,8 @@ struct SoftStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .glassCard(radius: radius)
+            .contentShape(.hoverEffect, .rect(cornerRadius: radius, style: .continuous))
+            .hoverEffect(.highlight)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
@@ -169,6 +173,7 @@ struct SoftStyle: ButtonStyle {
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .hoverEffect(.lift)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
