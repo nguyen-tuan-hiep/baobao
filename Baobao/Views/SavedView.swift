@@ -18,6 +18,9 @@ struct SavedView: View {
         // Only the HSK 3.0 course; words from a course the app no longer has are left out.
         let prefix = Catalog.prefix
         let shown = saved.filter { $0.wordId.hasPrefix(prefix) && Catalog.wordIndex[$0.wordId] != nil }
+        let counts = shown.reduce(into: [String: Int]()) { counts, word in
+            for id in word.inLists { counts[id, default: 0] += 1 }
+        }
         // A grouped List: its page and cards are the app's own paper and white, and iOS still draws the swipe
         // and its grey highlight on the row.
         List {
@@ -29,9 +32,9 @@ struct SavedView: View {
             }
             Section {
                 // Default: no swipe, it can't be renamed or deleted.
-                row(.standard, icon: "tray", tint: nil, subtitle: words(in: WordList.defaultID, shown), count: nil)
+                row(.standard, icon: "tray", tint: nil, subtitle: words(counts[WordList.defaultID, default: 0]), count: nil)
                 ForEach(lists) { list in
-                    row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(in: list.id, shown), count: nil)
+                    row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(counts[list.id, default: 0]), count: nil)
                         .swipeActions {
                             // Icons only, as Messages does. Not role: .destructive, which would take the row away before the alert is answered.
                             Button { confirmDelete(list) } label: { Image(systemName: "trash") }.tint(.red).accessibilityLabel("Delete")
@@ -72,8 +75,7 @@ struct SavedView: View {
         }
     }
 
-    private func words(in id: String, _ shown: [SavedWord]) -> String {
-        let n = shown.count { $0.inLists.contains(id) }
+    private func words(_ n: Int) -> String {
         return "\(n) \(n == 1 ? "word" : "words")"
     }
 
@@ -149,7 +151,7 @@ struct SavedWordsView: View {
                     .padding(.vertical, 36).padding(.horizontal, 24)
                     .glassCard()
                 } else {
-                    VStack(spacing: 0) {
+                    LazyVStack(spacing: 0) {
                         ForEach(Array(words.enumerated()), id: \.element.1.word.id) { i, pair in
                             if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84) }
                             row(pair.1.word, lesson: pair.1.lesson, book: pair.1.book, saved: pair.0)
@@ -203,10 +205,15 @@ struct SavedWordsView: View {
 /// Ticking one saves the word; unticking the last unsaves it.
 struct SaveMenu: View {
     let wordId: String
-    @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
+    @Query private var saved: [SavedWord]
     @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
     @Environment(\.modelContext) private var context
     @State private var naming = false
+
+    init(wordId: String) {
+        self.wordId = wordId
+        _saved = Query(filter: #Predicate<SavedWord> { $0.wordId == wordId && $0.savedAt != nil })
+    }
 
     var body: some View {
         let row = saved.first { $0.wordId == wordId }
@@ -231,10 +238,10 @@ struct SaveMenu: View {
             }
         }
     }
-    /// A button with a circle, not a Toggle: a Toggle's checkmark adds a column only while one is ticked, which shifts the menu.
+    /// A button with a fixed icon column: a Toggle adds its checkmark only when selected, which shifts the menu.
     private func toggle(_ name: String, _ id: String, _ mine: [String]) -> some View {
         let on = mine.contains(id)
-        return Button(name, systemImage: on ? "checkmark.circle.fill" : "circle") {
+        return Button(name, systemImage: on ? "checkmark" : "circle") {
             Progress.save(wordId, in: on ? mine.filter { $0 != id } : mine + [id], context: context)
         }
         .accessibilityAddTraits(on ? .isSelected : [])

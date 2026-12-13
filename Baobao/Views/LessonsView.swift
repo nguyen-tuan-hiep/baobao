@@ -757,7 +757,8 @@ struct WordSheet: View {
     @State private var pick = 0
 
     var body: some View {
-        let chars = word.hanzi.filter { $0.unicodeScalars.first.map { $0.value >= 0x3400 } ?? false }.map(String.init)
+        let headword = word.hanzi.prefix { $0 != "（" && $0 != "(" }
+        let chars = headword.filter { $0.unicodeScalars.allSatisfy { $0.properties.isIdeographic } }.map(String.init)
         let char = chars.indices.contains(pick) ? chars[pick] : chars.first
         NavigationStack {
         ScrollView {
@@ -810,12 +811,13 @@ struct WordSheet: View {
             ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } }
         }
         // The word's characters along the bottom, in the system's segmented control (its Liquid Glass press and drag),
-        // without the track: only the chosen one sits on grey.
+        // without the track: only the chosen one sits on the stroke-card surface.
         // A bar (not an inset), so the strokes scrolling under it fade out behind the characters.
         .safeAreaBar(edge: .bottom) {
             if chars.count > 1 {
                 CharacterPicker(chars: chars, pick: $pick)
-                    .frame(width: CGFloat(chars.count) * 76, height: 48)
+                    .frame(maxWidth: CGFloat(chars.count) * 76, minHeight: 48, maxHeight: 48)
+                    .padding(.horizontal, 20)
                     // Sits a little into the home-indicator margin; an iPad sheet has none to sit in.
                     .padding(.bottom, UIDevice.current.userInterfaceIdiom == .pad ? 0 : -14)
             }
@@ -830,7 +832,7 @@ struct WordSheet: View {
     }
 }
 
-/// The system segmented control with a clear track, so only the chosen segment shows (on grey); a hanzi per segment.
+/// The system segmented control with a clear track, so only the chosen segment shows on a card; a hanzi per segment.
 /// The system segmented control without its track: the track is drawn by its own image views, while the selected pill
 /// (the Liquid Glass lens, its press and drag) lives in a separate view and stays.
 /// shortcut: relies on UIKit's private layout (iOS 26), so a later iOS may show the track again; recheck after updates.
@@ -848,7 +850,7 @@ private struct CharacterPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> UISegmentedControl {
         let c = Trackless(items: chars)
         c.setContentHuggingPriority(.defaultLow, for: .vertical)  // take the frame's height, not the default 32pt
-        c.selectedSegmentTintColor = .systemBackground  // white on the blurred glass sheet; grey blended into it
+        c.selectedSegmentTintColor = UIColor(Ink.card)  // match the stroke card in both appearances
         let font = UIFont(name: "LXGW WenKai GB", size: 24) ?? .systemFont(ofSize: 24)
         c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.secondaryLabel], for: .normal)
         c.setTitleTextAttributes([.font: font, .foregroundColor: UIColor.label], for: .selected)

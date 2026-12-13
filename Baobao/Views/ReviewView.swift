@@ -203,7 +203,7 @@ struct ReviewView: View {
     private func card(_ word: Word, id: String, rated: Bool = true, answer: @escaping (Rating) -> Void) -> some View {
         SwipeCard(word: word, flipped: $flipped, typed: $typed, rated: rated, swipe: swipe) { end in
             if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
-            else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { swipe.drag = .zero } }
+            else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { swipe.drag = .zero; swipe.rating = nil } }
         }
         .opacity(gone == id ? 0 : 1)
         .id(id)
@@ -236,7 +236,7 @@ struct ReviewView: View {
             gone = id
             then()
             var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { swipe.drag = .zero }
+            withTransaction(t) { swipe.drag = .zero; swipe.rating = nil }
             flying = false
             // The same word can come straight back (Again, learn ahead); let it show again once it's turned to the front.
             Task {
@@ -318,8 +318,11 @@ struct ReviewView: View {
 
     /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
+        // SwiftData invalidates every card/log query; keep that work out of the card's spring transaction.
+        var transaction = Transaction(); transaction.disablesAnimations = true
+        let answer = withTransaction(transaction) { Progress.grade(card, r, in: context) }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
-            undo.append(Progress.grade(card, r, in: context))
+            undo.append(answer)
             if undo.count > 50 { undo.removeFirst() }
             back = nil
             flipped = false
@@ -347,8 +350,9 @@ struct ReviewView: View {
     private func undoLast(_ mine: [Card]) {
         guard let g = undo.popLast() else { return }
         guard let card = mine.first(where: { $0.wordId == g.wordId }) else { return undoLast(mine) }
+        var transaction = Transaction(); transaction.disablesAnimations = true
+        withTransaction(transaction) { Progress.ungrade(g, card: card, in: context) }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
-            Progress.ungrade(g, card: card, in: context)
             back = (g.wordId, card.lastReview)
             gone = nil
             reaction = nil
@@ -437,7 +441,11 @@ private struct SessionProgress: View {
     }
 }
 
-@Observable private final class Swipe { var drag = CGSize.zero }
+@Observable private final class Swipe {
+    var drag = CGSize.zero
+    /// Separate from drag so Baobao redraws only when the answer direction changes, not for every pixel.
+    var rating: Rating?
+}
 
 /// Baobao under the buttons: the answer being swiped toward, then the one given.
 private struct ReactionSlot: View {
@@ -445,7 +453,7 @@ private struct ReactionSlot: View {
     let flipped: Bool
     let reaction: Rating?
     var body: some View {
-        let shown = (flipped ? ReviewView.rating(swipe.drag) : nil) ?? reaction
+        let shown = (flipped ? swipe.rating : nil) ?? reaction
         ZStack {
             if let shown {
                 RatingReaction(rating: shown).frame(width: 130, height: 130)
@@ -504,7 +512,11 @@ private struct SwipeCard: View {
             .offset(drag)
             .rotationEffect(.degrees(Double(drag.width) / 22), anchor: .bottom)
             .gesture(DragGesture(minimumDistance: 12)
-                .onChanged { swipe.drag = $0.translation }
+                .onChanged {
+                    swipe.drag = $0.translation
+                    let rating = ReviewView.rating($0.translation)
+                    if swipe.rating != rating { swipe.rating = rating }
+                }
                 .onEnded { v in
                     release(CGSize(width: v.translation.width + (v.predictedEndTranslation.width - v.translation.width) * 0.4,
                                    height: v.translation.height + (v.predictedEndTranslation.height - v.translation.height) * 0.4))
