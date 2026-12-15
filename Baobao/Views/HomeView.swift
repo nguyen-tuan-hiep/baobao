@@ -148,8 +148,6 @@ private struct WordsOfDay: View {
                     .sensoryFeedback(.selection, trigger: pick)
                 }
                 HStack(spacing: 12) {
-                    Image("baobao-books").resizable().scaledToFit().frame(width: 76).padding(.leading, -6).padding(.bottom, -16)
-                        .accessibilityHidden(true)
                     Text(w.hanzi).font(.han(44)).lineLimit(1).minimumScaleFactor(0.6)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(w.pinyin).font(.headline).foregroundStyle(Palette.good)

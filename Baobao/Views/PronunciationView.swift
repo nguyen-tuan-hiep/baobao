@@ -12,8 +12,18 @@ struct PronunciationView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation")
                     SectionTitle(text: "The tones")
-                    LazyVGrid(columns: columns(size == .regular ? 3 : 2, spacing: 12), spacing: 12) {
-                        ForEach(Catalog.tones) { ToneCard(tone: $0) }
+                    // A plain Grid: the lazy one misjudged the last row with one card, which then spilled over Tone pairs.
+                    // A lone last card spans the row instead of leaving half of it empty.
+                    let perRow = size == .regular ? 3 : 2, tones = Catalog.tones
+                    Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                        ForEach(Array(stride(from: 0, to: tones.count, by: perRow)), id: \.self) { start in
+                            let row = tones[start..<min(start + perRow, tones.count)]
+                            GridRow {
+                                ForEach(row) { tone in
+                                    ToneCard(tone: tone).gridCellColumns(row.count == 1 ? perRow : 1)
+                                }
+                            }
+                        }
                     }
 
                     SectionTitle(text: "Tone pairs", trailing: "Tap to hear")
@@ -112,7 +122,9 @@ struct ToneContour: View {
             switch tone {
             case 1: p.move(to: CGPoint(x: 3, y: y(5))); p.addLine(to: CGPoint(x: size.width - 3, y: y(5)))
             case 2: p.move(to: CGPoint(x: 3, y: y(3))); p.addLine(to: CGPoint(x: size.width - 3, y: y(5)))
-            case 3: p.move(to: CGPoint(x: 3, y: y(2))); p.addQuadCurve(to: CGPoint(x: size.width - 3, y: y(4)), control: CGPoint(x: size.width * 0.45, y: y(1) + 10))
+            // The control point puts the bottom of the dip at level 1 whatever the size: a fixed +10 pt sent it below
+            // small contours (the tone pairs'), which clipped it into a tick.
+            case 3: p.move(to: CGPoint(x: 3, y: y(2))); p.addQuadCurve(to: CGPoint(x: size.width - 3, y: y(4)), control: CGPoint(x: size.width * 0.45, y: 2 * y(1) - (y(2) + y(4)) / 2))
             case 4: p.move(to: CGPoint(x: 3, y: y(5))); p.addLine(to: CGPoint(x: size.width - 3, y: y(1)))
             default: p.move(to: CGPoint(x: size.width * 0.4, y: y(2.5))); p.addLine(to: CGPoint(x: size.width * 0.6, y: y(2.5)))
             }

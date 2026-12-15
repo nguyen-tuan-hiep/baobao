@@ -94,7 +94,11 @@ struct ReviewView: View {
             Label(due == 0 ? "All reviewed" : "\(due) to review", systemImage: "rectangle.on.rectangle")
         case .systemMedium:
             if let snap, snap.learned > 0 {
-                if let card = snap.card(at: entry.date) { flashcard(card, flipped: snap.flipped == card.id, due: due) }
+                if let card = snap.card(at: entry.date) {
+                    // A new card replaces the last at once: WidgetKit's default morph showed the answered card's back
+                    // fading out over the next one. Turning a card over keeps its id, so that still animates.
+                    flashcard(card, flipped: snap.flipped == card.id, due: due).id(card.id).transition(.identity)
+                }
                 else if due == 0 { caughtUp(snap, next: next) }
                 else { small(due: due, next: next) }
             } else { EmptyState() }

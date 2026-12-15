@@ -16,6 +16,9 @@ struct ReviewView: View {
     @Environment(\.selectTab) private var selectTab
     @Environment(\.horizontalSizeClass) private var size
     @State private var now = Date.now
+    @Environment(\.queueMemo) private var sharedMemo
+    @State private var ownMemo = QueueMemo()
+    private var memo: QueueMemo { sharedMemo ?? ownMemo }
     @State private var flipped = false
     @State private var graded = 0
     @State private var custom: CustomDeck?
@@ -23,16 +26,12 @@ struct ReviewView: View {
     /// The card's drag while answering by swipe, and where it flies when let go. In an observable box read only by the
     /// card and Baobao's slot, so a drag redraws those two each frame, not the whole screen (queue, FSRS waits, stats).
     @State private var swipe = Swipe()
-    /// A card is on its way off; extra answers wait until it's gone.
-    @State private var flying = false
     /// The card just thrown off. It stays hidden until the next takes its place: the review list updates a beat
     /// after the answer, and without this the old card would snap back to centre, back face up, for a moment.
     @State private var gone: String?
     /// The answers take the place of Show answer under the same finger; they wait a beat after the flip so a quick
     /// second tap (or a tap that lands as they appear) doesn't grade the card unseen.
     @State private var armed = false
-    /// Baobao's reaction to the last answer, held a moment in the space under the buttons.
-    @State private var reaction: Rating?
     /// Answers given this visit, newest last, so a mistaken rating can be taken back.
     @State private var undo: [Progress.Graded] = []
     /// The card held at the front until it's rated: one whose answer has been shown, or one just taken back.
@@ -77,8 +76,8 @@ struct ReviewView: View {
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
                     } else {
                         let learning = due.filter { $0.state == .learning || $0.state == .relearning }.count
-                        SessionProgress(prefix: prefix, learning: learning, review: due.count - learning,
-                                        undo: undo.isEmpty || flying ? nil : { undoLast(mine) },
+                        SessionProgress(learning: learning, review: due.count - learning, done: doneToday(prefix), swipe: swipe,
+                                        undo: undo.isEmpty ? nil : { undoLast(mine) },
                                         custom: mine.isEmpty ? nil : { picking = true })
                     }
                 }
@@ -109,7 +108,7 @@ struct ReviewView: View {
                         // An overlay, so he takes no room from the card; it hangs below the card by the buttons' height.
                         // shortcut: assumes the 62pt button row; at the largest text sizes he may touch it.
                         .overlay(alignment: .bottom) {
-                            ReactionSlot(swipe: swipe, flipped: flipped, reaction: reaction)
+                            ReactionSlot(swipe: swipe, flipped: flipped)
                             .frame(height: 130)
                             .offset(y: 130 + 14 + 62 + 24)
                             .allowsHitTesting(false)
@@ -185,7 +184,7 @@ struct ReviewView: View {
             .onChange(of: flipped) { _, up in if up && custom == nil { back = due.first.map { ($0.wordId, $0.lastReview) } } }
             #if DEBUG
             // Screenshot hook: `-reaction 3` holds Baobao's Good reaction on screen.
-            .onAppear { if let r = Rating(rawValue: UserDefaults.standard.integer(forKey: "reaction")) { reaction = r } }
+            .onAppear { if let r = Rating(rawValue: UserDefaults.standard.integer(forKey: "reaction")) { swipe.reaction = r } }
             #endif
             .sheet(isPresented: $picking) {
                 CustomStudySheet(cards: mine) { deck in
@@ -194,7 +193,8 @@ struct ReviewView: View {
                 }
             }
             // Learning steps come due within minutes; look again every half minute.
-            .task { while !Task.isCancelled { now = .now; try? await Task.sleep(for: .seconds(30)) } }
+            // Ticks the moment a card comes due (as the tab bar's badge does), else every 30 s.
+            .task { while !Task.isCancelled { now = .now; try? await Task.sleep(for: .seconds(min(max(memo.validUntil.timeIntervalSinceNow, 0.2), 30))) } }
         }
     }
 
@@ -221,23 +221,23 @@ struct ReviewView: View {
 
     /// Throws the card off screen toward its rating's side, then runs `then` (the answer), and the next card comes in.
     private func fly(_ r: Rating, id: String, then: @escaping () -> Void) {
-        guard !flying else { return }
-        flying = true
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { reaction = r }
+        guard !swipe.flying else { return }
+        swipe.flying = true
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { swipe.reaction = r }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
-            withAnimation(.easeOut(duration: 0.25)) { if reaction == r { reaction = nil } }
+            withAnimation(.easeOut(duration: 0.25)) { if swipe.reaction == r { swipe.reaction = nil } }
         }
         let far: CGFloat = 700
         let drag = swipe.drag
         let to: CGSize = switch r { case .again: CGSize(width: -far, height: drag.height); case .good: CGSize(width: far, height: drag.height)
                                     case .easy: CGSize(width: drag.width, height: -far); case .hard: CGSize(width: drag.width, height: far) }
         withAnimation(.easeIn(duration: 0.24)) { swipe.drag = to } completion: {
-            gone = id
             then()
+            // Hidden as it comes back to centre, in the same pass as the answer: set before it, the screen redrew once more.
             var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { swipe.drag = .zero; swipe.rating = nil }
-            flying = false
+            withTransaction(t) { gone = id; swipe.drag = .zero; swipe.rating = nil }
+            swipe.flying = false
             // The same word can come straight back (Again, learn ahead); let it show again once it's turned to the front.
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -320,13 +320,17 @@ struct ReviewView: View {
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
         // SwiftData invalidates every card/log query; keep that work out of the card's spring transaction.
         var transaction = Transaction(); transaction.disablesAnimations = true
-        let answer = withTransaction(transaction) { Progress.grade(card, r, in: context) }
+        // The clock moves with the answer, so the redraw it causes counts the queue once, not again for `now`.
+        // Face down in the same pass: the answer brings the next card in at once, and turned over later it showed
+        // its answer for a moment, then flipped round in view. The old card is off screen by now.
+        let answer = withTransaction(transaction) {
+            let t = Date.now; now = t; flipped = false
+            return Progress.grade(card, r, in: context, now: t)
+        }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
             undo.append(answer)
             if undo.count > 50 { undo.removeFirst() }
             back = nil
-            flipped = false
-            now = .now
             graded += 1
         }
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
@@ -335,9 +339,18 @@ struct ReviewView: View {
         Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, cards: cards) }
     }
 
+    /// Answers today in this course. A count, not a @Query: that refetched every review of the day several times per answer
+    /// (about 20 ms on an iPhone 15). Every answer, undo or synced review also changes a card, which redraws this screen.
+    private func doneToday(_ prefix: String) -> Int {
+        // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
+        let start = FSRS.studyDay(.now)
+        return (try? context.fetchCount(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.date >= start && $0.wordId.starts(with: prefix) }))) ?? 0
+    }
+
     /// The review queue, with the held card at the front.
     private func queue(_ mine: [Card], prefix: String) -> [Card] {
-        var due = Progress.queue(mine, prefix: prefix, now: now)
+        // All the cards, as the root counts them, so the memo it shares answers both (the queue takes the course's itself).
+        var due = memo.queue(cards, prefix: prefix, now: now)
         // Answered since (on the Lock Screen or another device), it lets go.
         if let back, let card = mine.first(where: { $0.wordId == back.id && $0.lastReview == back.reviewed }) {
             due.removeAll { $0.wordId == back.id }
@@ -355,7 +368,7 @@ struct ReviewView: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
             back = (g.wordId, card.lastReview)
             gone = nil
-            reaction = nil
+            swipe.reaction = nil
             flipped = true
             now = .now
             graded += 1
@@ -384,21 +397,16 @@ struct ReviewView: View {
 /// Its own view with a query from the study day's start (4 a.m.) on, so the drag redrawing the review screen every frame
 /// doesn't run through the whole review history.
 private struct SessionProgress: View {
-    let prefix: String
     let learning: Int
     let review: Int
+    let done: Int
+    let swipe: Swipe
     var undo: (() -> Void)?
     var custom: (() -> Void)?
-    @Query private var logs: [ReviewLog]
-    init(prefix: String, learning: Int, review: Int, undo: (() -> Void)?, custom: (() -> Void)?) {
-        self.prefix = prefix; self.learning = learning; self.review = review; self.undo = undo; self.custom = custom
-        // The study day, as the schedule counts it: a session at 1 a.m. still belongs to the evening before.
-        let start = FSRS.studyDay(.now)
-        _logs = Query(filter: #Predicate<ReviewLog> { $0.date >= start })
-    }
 
     var body: some View {
-        let done = logs.filter { $0.wordId.hasPrefix(prefix) }.count
+        // Hidden while a card flies off; read here, not by the Review screen, so a throw doesn't rebuild the whole page.
+        let undo = swipe.flying ? nil : undo
         HStack(spacing: 16) {
             stat(learning, "Learning", Palette.tone(1))
             stat(review, "Due", Palette.tone(4))
@@ -445,20 +453,25 @@ private struct SessionProgress: View {
     var drag = CGSize.zero
     /// Separate from drag so Baobao redraws only when the answer direction changes, not for every pixel.
     var rating: Rating?
+    /// A card is on its way off; extra answers wait until it's gone.
+    var flying = false
+    /// Baobao's reaction to the last answer, held a moment in the space under the buttons. Here, not in Review's state,
+    /// so his pop-in doesn't rebuild the screen (and recount the queue) in its first frames.
+    var reaction: Rating?
 }
 
 /// Baobao under the buttons: the answer being swiped toward, then the one given.
 private struct ReactionSlot: View {
     let swipe: Swipe
     let flipped: Bool
-    let reaction: Rating?
     var body: some View {
-        let shown = (flipped ? swipe.rating : nil) ?? reaction
+        let shown = (flipped ? swipe.rating : nil) ?? swipe.reaction
         ZStack {
             if let shown {
                 RatingReaction(rating: shown).frame(width: 130, height: 130)
                     .id(shown)
-                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                    // He pops in himself (Core Animation, see RatingReaction); SwiftUI only takes him away.
+                    .transition(.asymmetric(insertion: .identity, removal: .scale(scale: 0.3).combined(with: .opacity)))
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.55), value: shown)

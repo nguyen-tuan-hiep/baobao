@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 
 /// A word the learner has started: its review schedule. A word with a card counts as learned.
@@ -279,8 +280,26 @@ enum Progress {
         let fresh = mine.filter { $0.state == .new }.map { ($0.card, $0.card.created) }.sorted { $0.1 < $1.1 }.prefix(max(0, limit - started))
         // Learn ahead only once nothing else is left (as the web's buildQueue), so a card just answered
         // doesn't come straight back while other words wait.
-        if seen.isEmpty && fresh.isEmpty { return mine.filter { $0.state != .new && isDue($0.card, now: now) }.sorted(by: order).map(\.card) }
+        // `isDue` on the fields already read: it read the setting and the card's due again for every card.
+        if seen.isEmpty && fresh.isEmpty {
+            let ahead = UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead
+            let cutoff = now.addingTimeInterval(Double(ahead) * 60)
+            return mine.filter { $0.state != .new && ($0.due <= now || learning($0.state) && $0.due <= cutoff) }.sorted(by: order).map(\.card)
+        }
         return seen.map(\.card) + fresh.map { $0.0 }
+    }
+
+    /// The span around `now` in which `queue` answers the same with the cards as they are: from the last moment at or before
+    /// `now` that a card came due or into the learn-ahead window (or the study day began), up to the next one.
+    /// Every card counts, any course: a narrower span only means counting again.
+    static func queueChanges(_ cards: [Card], now: Date, ahead: TimeInterval) -> Range<Date> {
+        var last = FSRS.studyDay(now), next = now.dayEnd
+        for c in cards where c.stateRaw != CardState.new.rawValue {
+            for t in [c.due, c.due.addingTimeInterval(-ahead)] {
+                if t > now { if t < next { next = t } } else if t > last { last = t }
+            }
+        }
+        return last..<next
     }
 
     /// The cards that count as coming due, as the Review tab shows them: every scheduled card of the course, but only
@@ -319,4 +338,62 @@ enum Progress {
         if g.log.modelContext != nil { context.delete(g.log) }
         Sync.soon()
     }
+}
+
+/// `Progress.queue`, kept between redraws. It reads every card (about 10 ms for 1,400 of them), and one answer redraws
+/// Review and the root several times over, each with the same cards. Observation marks it stale as soon as a card it read
+/// changes, and it holds only until `validUntil`, when time alone could change it; so it is never older than the cards
+/// or the clock. `version` redraws whoever asked once it goes stale.
+@MainActor @Observable final class QueueMemo {
+    private var version = 0
+    /// When the clock alone could change the queue: a card coming due, or the next study day.
+    @ObservationIgnored private(set) var validUntil = Date.distantPast
+    /// The last such moment before: the root and Review share one memo, each with its own clock a little apart.
+    @ObservationIgnored private var validFrom = Date.distantFuture
+    @ObservationIgnored private var stale = true
+    @ObservationIgnored private var key: (cards: [Card], prefix: String, limit: Int, ahead: Int)?
+    @ObservationIgnored private var value: [Card] = []
+
+    func queue(_ cards: [Card], prefix: String, now: Date) -> [Card] {
+        _ = version
+        let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
+        let ahead = UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead
+        if !stale, let key, key.prefix == prefix, key.limit == limit, key.ahead == ahead, now >= validFrom, now < validUntil,
+           key.cards.count == cards.count, zip(key.cards, cards).allSatisfy({ $0 === $1 }) { return value }
+        stale = false
+        key = (cards, prefix, limit, ahead)
+        let span: Range<Date>
+        (value, span) = withObservationTracking {
+            (Progress.queue(cards, prefix: prefix, now: now), Progress.queueChanges(cards, now: now, ahead: Double(ahead) * 60))
+        } onChange: { [weak self] in
+            // Cards live in the main context, so this runs on the main thread; hop there should that ever change.
+            let mark = { @MainActor in self?.stale = true; self?.version += 1 }
+            if Thread.isMainThread { MainActor.assumeIsolated(mark) } else { Task { @MainActor in mark() } }
+        }
+        (validFrom, validUntil) = (span.lowerBound, span.upperBound)
+        return value
+    }
+
+    #if DEBUG
+    /// An answer must reach a remembered queue: same as counting afresh, before and after.
+    static func selfCheck() {
+        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        let prefix = Catalog.prefix, now = Date.now
+        let words = Catalog.books.first!.lessons.first!.words.prefix(3)
+        let cards = words.map { Card(wordId: $0.id, lessonId: "check", now: now.addingTimeInterval(-60)) }
+        cards.forEach(context.insert)
+        let memo = QueueMemo()
+        assert(memo.queue(cards, prefix: prefix, now: now) == Progress.queue(cards, prefix: prefix, now: now), "memo: first count")
+        Progress.grade(memo.queue(cards, prefix: prefix, now: now)[0], .easy, in: context, now: now)
+        assert(memo.queue(cards, prefix: prefix, now: now) == Progress.queue(cards, prefix: prefix, now: now), "memo: stale after an answer")
+        // A review coming due in a minute joins the queue then, with no card changing in between.
+        cards[1].stateRaw = CardState.review.rawValue; cards[1].stability = 5; cards[1].due = now.addingTimeInterval(60)
+        let before = memo.queue(cards, prefix: prefix, now: now), later = now.addingTimeInterval(61)
+        assert(!before.contains { $0 === cards[1] } && memo.validUntil <= now.addingTimeInterval(60), "memo: holds until the card comes due")
+        assert(memo.queue(cards, prefix: prefix, now: later) == Progress.queue(cards, prefix: prefix, now: later)
+               && memo.queue(cards, prefix: prefix, now: later).contains { $0 === cards[1] }, "memo: counts again once it has")
+        // Asked again with a clock from before it came due (Review's, behind the root's), it must not answer for later.
+        assert(!memo.queue(cards, prefix: prefix, now: now).contains { $0 === cards[1] }, "memo: an earlier clock counts again")
+    }
+    #endif
 }

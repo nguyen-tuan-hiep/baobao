@@ -66,36 +66,34 @@ private struct CourseHero: View {
         let wordsDone = words.filter { learned.contains($0.id) }.count
         let share = Double(done) / Double(max(1, lessons.count))
         let percent = Int((share * 100).rounded())
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 16) {
+        // Few words: the ring says how far along, the lesson says what's next. Counts of lessons and words live in Stats.
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
                 ZStack {
-                    Circle().stroke(Glow.track(tint), lineWidth: 7)
-                    Circle().trim(from: 0, to: max(0.02, share)).stroke(Glow.deep(tint), style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Text("\(Text("\(percent)").font(.display(18, .heavy)))\(Text("%").font(.caption2.weight(.bold)))")
+                    Circle().stroke(Glow.track(tint), lineWidth: 5)
+                    Circle().trim(from: 0, to: max(0.02, share)).stroke(Glow.deep(tint), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text("\(Text("\(percent)").font(.display(14, .heavy)))\(Text("%").font(.system(size: 9, weight: .bold)))")
                 }
-                .frame(width: 60, height: 60)
+                .frame(width: 44, height: 44)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(percent) percent of the course complete")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(done) of \(lessons.count) lessons").font(.display(20, .heavy, relativeTo: .title3))
-                    Text("\(wordsDone) of \(words.count.formatted()) words learned").font(.subheadline).foregroundStyle(Ink.secondary)
-                }
-                .monospacedDigit()
+                .accessibilityLabel("\(percent) percent of the course complete, \(done) of \(lessons.count) lessons, \(wordsDone) of \(words.count) words")
+                Text(next.map { "\($0.book.name) · Lesson \($0.lesson.number)" } ?? "\(done) of \(lessons.count) lessons")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary).monospacedDigit()
             }
             if let next {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 7) {
-                        Circle().fill(Glow.deep(tint)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text("Up next · \(next.book.name) · Lesson \(next.lesson.number)")
-                    }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                    Text(next.lesson.title).font(.han(30)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
-                    if !next.lesson.translation.isEmpty { Text(next.lesson.translation).font(.subheadline).foregroundStyle(Ink.secondary) }
-                }
-                .padding(.top, 4)
-                // Keeps the title clear of the painting's subject on the right.
-                .padding(.trailing, 140)
+                Text(next.lesson.title).font(.han(30)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
+                    // Keeps the title clear of the painting's subject on the right.
+                    .padding(.trailing, 140)
                 NavigationLink(value: next.lesson) { Label("Continue", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
+            } else {
+                // Finished: a title in the next lesson's place, so the card keeps its height and the painting shows whole.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Course complete").font(.display(26, .heavy, relativeTo: .title)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(wordsDone.formatted()) words learned").font(.subheadline).foregroundStyle(Ink.secondary).monospacedDigit()
+                }
+                // Above the painting's hills, clear of Baobao.
+                .padding(.trailing, 160)
+                .padding(.bottom, 64)
             }
         }
         .foregroundStyle(Ink.label)
@@ -423,7 +421,13 @@ struct BookView: View {
 
 struct LessonDetailView: View {
     let lesson: Lesson
+    /// Only this lesson's words: the page stays alive under the tab bar, and every answer in Review refetched all the cards.
     @Query private var cards: [Card]
+    init(lesson: Lesson) {
+        self.lesson = lesson
+        let ids = lesson.words.map(\.id)
+        _cards = Query(filter: #Predicate<Card> { ids.contains($0.wordId) })
+    }
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.showPinyin) private var showPinyin = true
     @State private var open: Word?

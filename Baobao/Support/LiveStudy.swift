@@ -36,7 +36,7 @@ import WidgetKit
         if let card = all.first(where: { $0.wordId == id }), card.state == .new || Progress.isDue(card) {
             Progress.grade(card, r, in: context)
             try? context.save()
-            review(answered: false)
+            review(answered: false, cards: all)
         }
         WidgetSnapshot.make(cards: all, context: context).save()
         WidgetCenter.shared.reloadAllTimelines()
@@ -57,11 +57,12 @@ import WidgetKit
     /// later calls move it to the next card, and an empty queue ends it with a short "All caught up".
     /// `cards`: every card, when the caller already has them, so they aren't read again.
     static func review(answered: Bool, cards: [Card]? = nil) {
-        let q = cards.map { Progress.queue($0, prefix: prefix) } ?? queue()
         // A scheduled one is out of date once the app is open; planDue sets a new one on leaving.
         for a in live(.review) where a.activityState == .pending { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         let current = current()
         guard answered || current != nil else { return }
+        // Counted only once there is an activity to move on: a widget answer without one shouldn't wait for it.
+        let q = cards.map { Progress.queue($0, prefix: prefix) } ?? queue()
         var s = current?.content.state ?? .init()
         if answered { s.done += 1 }
         s.flipped = false

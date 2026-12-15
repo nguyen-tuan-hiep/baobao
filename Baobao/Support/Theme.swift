@@ -147,8 +147,8 @@ struct InkPillStyle: ButtonStyle {
             .padding(.horizontal, 22)
             .frame(maxWidth: full ? .infinity : nil, minHeight: 50)
             .foregroundStyle(Ink.pillFG)
-            .background(Ink.pillBG, in: .capsule)
-            .shadow(color: .black.opacity(0.22), radius: 10, y: 6)
+            // The shadow under the capsule only: on the whole label it was one more offscreen pass a frame.
+            .background { Capsule().fill(Ink.pillBG).shadow(color: .black.opacity(0.22), radius: 10, y: 6) }
             // A trackpad or mouse pointer (iPad) lifts the pill; touch never shows it.
             .hoverEffect(.lift)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

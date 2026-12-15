@@ -97,19 +97,22 @@ enum Settings {
     private static var players: [Sound: AVAudioPlayer] = [:]
 
     /// Loads every sound ahead, so the first one plays without delay.
-    static func prepare() {
-        for sound in Sound.allCases where players[sound] == nil {
-            guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
-                  let player = try? AVAudioPlayer(contentsOf: url) else { continue }
-            player.prepareToPlay()
-            players[sound] = player
-        }
+    static func prepare() { for sound in Sound.allCases { _ = player(sound) } }
+
+    private static func player(_ sound: Sound) -> AVAudioPlayer? {
+        if let player = players[sound] { return player }
+        guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
+              let player = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        player.prepareToPlay()
+        players[sound] = player
+        return player
     }
 
     static func play(_ sound: Sound) {
         guard UserDefaults.standard.object(forKey: Settings.soundEffects) as? Bool ?? true else { return }
-        prepare()
-        guard let player = players[sound] else { return }
+        // Launched in the background for a Lock Screen answer, nothing is set up yet: this one sound, mixed as usual.
+        if AVAudioSession.sharedInstance().category == .soloAmbient { AudioSession.ambient() }
+        guard let player = player(sound) else { return }
         player.currentTime = 0
         player.play()
     }

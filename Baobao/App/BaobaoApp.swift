@@ -12,17 +12,24 @@ struct BaobaoApp: App {
     init() {
         Settings.migrate()
         Fonts.register()
-        LiveActions.handle = LiveStudy.handle; AudioSession.ambient(); Sfx.prepare()
+        // Sound is set up when the window appears (RootView), not here: a widget or Lock Screen button launches the app
+        // in the background, and every millisecond here is spent before its answer shows.
+        LiveActions.handle = LiveStudy.handle
         Progress.restoreDueHours(in: Self.container.mainContext)
         Progress.fillReviewStates(in: Self.container.mainContext)
         Progress.dropOldCourse(in: Self.container.mainContext)
-        #if DEBUG
+    }
+
+    #if DEBUG
+    /// Run when the window appears (RootView), not on background launches for a widget button.
+    static func selfChecks() {
         FSRS.selfCheck()
         Reminders.selfCheck()
+        QueueMemo.selfCheck()
         WidgetSnapshot.selfCheck()
         WordCloud.selfCheck()
-        #endif
     }
+    #endif
 
     var body: some Scene {
         WindowGroup { RootView() }

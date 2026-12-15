@@ -9,16 +9,27 @@ enum AppTab: String, CaseIterable, Hashable {
     var icon: String { ["house", "rectangle.on.rectangle", "graduationcap", "speaker.wave.2", "square.grid.2x2"][AppTab.allCases.firstIndex(of: self)!] }
 }
 
+/// A callback the root passes down the environment. Always equal to itself: the root makes a new one on every redraw,
+/// and as a bare closure that redrew every view reading it (Review twice, every Lessons row, per answer) for nothing.
+/// Safe because the closures only touch the root's @State, which outlives any one copy.
+struct Action<Input>: Equatable {
+    let run: (Input) -> Void
+    func callAsFunction(_ input: Input) { run(input) }
+    static func == (_: Self, _: Self) -> Bool { true }
+}
+
 /// Pages reached from the slide-out menu; they open on top of the current tab.
 enum MenuPage: Hashable { case saved, stats, settings }
 
 extension EnvironmentValues {
     @Entry var menu = MenuControl()
-    @Entry var selectTab: (AppTab) -> Void = { _ in }
+    @Entry var selectTab = Action<AppTab> { _ in }
     /// A pushed page that acts as a tab's front page (menu button, edge swipe opens the menu) reports +1 on appear, -1 on disappear.
-    @Entry var frontPage: (Int) -> Void = { _ in }
+    @Entry var frontPage = Action<Int> { _ in }
     /// Plays Baobao's party for a lesson the learner has just finished.
-    @Entry var celebrate: (Lesson) -> Void = { _ in }
+    @Entry var celebrate = Action<Lesson> { _ in }
+    /// The root's queue memo, so Review counts the queue only when the root hasn't already (once per answer, not twice).
+    @Entry var queueMemo: QueueMemo? = nil
 }
 
 /// The phone header of the web app: menu button on the left, Baobao in the middle. Titles live in the page.
@@ -39,7 +50,7 @@ struct RootChrome: ViewModifier {
                     }
                 }
                 ToolbarItem(placement: .principal) {
-                    BaobaoMark(live: true).frame(width: 56, height: 56)
+                    BaobaoMark().frame(width: 56, height: 56)
                 }
                 .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {

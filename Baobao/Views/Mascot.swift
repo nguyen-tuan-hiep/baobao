@@ -5,46 +5,182 @@ extension Rating {
     var mood: Mood { switch self { case .again: .sad; case .hard: .thinking; case .good: .happy; case .easy: .starry } }
 }
 
-/// Baobao reacting to a rating, each with its own motion: a shiver for Again, a slow puzzled wobble for Hard,
-/// a happy bounce for Good, and hops among spinning sparkles for Easy.
+/// Baobao reacting to a rating: shakes his head and sighs at Again, cocks it and ponders at Hard, jumps and bounces
+/// for Good, and jumps with a spin among sparkles for Easy.
+/// The pop-in and the motion run as Core Animation, on the render server: driven from SwiftUI they froze for the
+/// moment the answer is saved and the next card drawn, right as he starts to move.
 struct RatingReaction: View {
     let rating: Rating
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            let m = reduceMotion ? Motion() : motion(t)
-            ZStack {
-                if rating == .easy {
-                    ForEach(0..<3) { i in
-                        let a = t * 2.2 + Double(i) * 2.09
-                        Image(systemName: "sparkle").font(.system(size: 14 + CGFloat(i) * 3, weight: .bold)).foregroundStyle(Palette.streakCore)
-                            .offset(x: cos(a) * 52, y: sin(a) * 30 - 18)
-                            .opacity(0.6 + 0.4 * sin(t * 6 + Double(i)))
+        ZStack {
+            if rating == .easy && !reduceMotion {
+                // shortcut: the sparkles still tick on the main thread, small and only on Easy; move them too if they stutter.
+                TimelineView(.animation) { ctx in
+                    let t = ctx.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        ForEach(0..<3) { i in
+                            let a = t * 2.2 + Double(i) * 2.09
+                            Image(systemName: "sparkle").font(.system(size: 14 + CGFloat(i) * 3, weight: .bold)).foregroundStyle(Palette.streakCore)
+                                .offset(x: cos(a) * 52, y: sin(a) * 30 - 18)
+                                .opacity(0.6 + 0.4 * sin(t * 6 + Double(i)))
+                        }
                     }
                 }
-                BaobaoMark(mood: rating.mood)
-                    .scaleEffect(x: 1 + m.squash, y: 1 - m.squash, anchor: .bottom)
-                    .rotationEffect(.degrees(m.tilt), anchor: .bottom)
-                    .offset(x: m.x, y: m.y)
             }
+            Animated(content: BaobaoMark(mood: rating.mood), motion: reduceMotion ? nil : rating)
         }
         .accessibilityHidden(true)
     }
 
-    private struct Motion { var x = 0.0, y = 0.0, tilt = 0.0, squash = 0.0 }
+    /// `tilt` leans him about his feet; `spin` turns him about his middle.
+    struct Motion { var x = 0.0, y = 0.0, tilt = 0.0, squash = 0.0, spin = 0.0 }
 
-    private func motion(_ t: Double) -> Motion {
+    /// A motion as a function of time over `duration` seconds.
+    struct Clip { let duration: Double; let at: (Double) -> Motion }
+
+    /// What he does first, once: shakes his head at Again, cocks it at Hard, jumps for Good, jumps and spins for Easy.
+    /// Ends where `loop` starts, so the two run on without a seam.
+    static func intro(_ rating: Rating) -> Clip {
         switch rating {
-        case .again: return Motion(x: sin(t * 38) * 2.5, tilt: -5)
-        case .hard: return Motion(tilt: sin(t * 2.6) * 9, squash: 0.02 * sin(t * 5.2))
+        case .again:
+            // "No, no": three quick shakes that die away, with a slight sag.
+            return Clip(duration: 0.55) { t in
+                let k = 1 - t / 0.55
+                return Motion(x: sin(t * 2 * .pi * 5.5) * 7 * k, tilt: sin(t * 2 * .pi * 5.5) * 6 * k, squash: 0.04 * sin(.pi * t / 0.55))
+            }
+        case .hard:
+            // Cocks his head to one side, overshooting a little.
+            return Clip(duration: 0.4) { t in
+                let p = t / 0.4
+                return Motion(tilt: 8 * (1 - pow(1 - p, 3)) + 3 * sin(.pi * p), squash: 0.03 * sin(.pi * p))
+            }
         case .good:
-            let hop = abs(sin(t * 6))
-            return Motion(y: -hop * 8, squash: (1 - hop) > 0.85 ? 0.06 : -0.02)
+            // Crouch, jump (stretched in the air), land with a squash.
+            return Clip(duration: 0.6) { t in
+                switch t {
+                case ..<0.1: return Motion(squash: 0.08 * t / 0.1)
+                case ..<0.45:
+                    let p = (t - 0.1) / 0.35, arc: Double = sin(.pi * p)
+                    let squash: Double = -0.06 * arc + 0.08 * max(0, 1 - p * 5)
+                    return Motion(y: -22 * arc, squash: squash)
+                default: let p = (t - 0.45) / 0.15; return Motion(squash: 0.07 * sin(.pi * p))
+                }
+            }
         case .easy:
-            let hop = abs(sin(t * 7))
-            return Motion(y: -hop * 16, tilt: sin(t * 7) * 7, squash: (1 - hop) > 0.85 ? 0.08 : -0.03)
+            // A higher jump with a full turn at the top, then a squashy landing.
+            return Clip(duration: 0.75) { t in
+                switch t {
+                case ..<0.1: return Motion(squash: 0.08 * t / 0.1)
+                case ..<0.6:
+                    let p = (t - 0.1) / 0.5, turn: Double = p * p * (3 - 2 * p), arc: Double = sin(.pi * p)
+                    let squash: Double = -0.05 * arc + 0.08 * max(0, 1 - p * 5)
+                    return Motion(y: -30 * arc, squash: squash, spin: 360 * turn)
+                default: let p = (t - 0.6) / 0.15; return Motion(squash: 0.08 * sin(.pi * p))
+                }
+            }
         }
+    }
+
+    /// Then this, over and over until he goes.
+    static func loop(_ rating: Rating) -> Clip {
+        switch rating {
+        case .again:
+            // A slow, sad sigh: sinking a little and swaying.
+            return Clip(duration: 2.4) { t in
+                let w = 2 * .pi * t / 2.4
+                return Motion(y: 1.5 * (1 - cos(w)), tilt: 3 * sin(w), squash: 0.025 * (1 - cos(w)))
+            }
+        case .hard:
+            // Head tilted, rocking slowly side to side as he thinks.
+            return Clip(duration: 2.2) { t in
+                let w = 2 * .pi * t / 2.2
+                return Motion(y: -1.5 * sin(2 * w), tilt: 8 * cos(w))
+            }
+        case .good:
+            // Little happy bounces.
+            return Clip(duration: 0.6) { t in
+                let p = sin(.pi * t / 0.6)
+                return Motion(y: -5 * p, squash: -0.03 * p)
+            }
+        case .easy:
+            // Bouncier, with a wiggle.
+            return Clip(duration: 0.5) { t in
+                let p = sin(.pi * t / 0.5)
+                return Motion(y: -9 * p, tilt: 6 * sin(2 * .pi * t / 0.5), squash: -0.04 * p)
+            }
+        }
+    }
+
+    /// Squash, then tilt (both about his feet, the layer's anchor), then spin, then the offset.
+    static func transform(_ m: Motion) -> CATransform3D {
+        let squash = CATransform3DMakeScale(1 + m.squash, 1 - m.squash, 1)
+        let tilt = CATransform3DMakeRotation(m.tilt * .pi / 180, 0, 0, 1)
+        // His middle is about 45 pt above his feet in the 130 pt reaction.
+        let spin = CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(0, 45, 0), CATransform3DMakeRotation(m.spin * .pi / 180, 0, 0, 1)),
+                                       CATransform3DMakeTranslation(0, -45, 0))
+        return CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(squash, tilt), spin), CATransform3DMakeTranslation(m.x, m.y, 0))
+    }
+
+    /// The mark in a UIKit view: the outer layer pops in, the inner one (anchored at his feet) loops the motion.
+    private struct Animated<Content: View>: UIViewRepresentable {
+        let content: Content
+        let motion: Rating?
+
+        final class Host: UIView {
+            let inner: UIView
+            /// Kept so the hosted SwiftUI view keeps its controller.
+            var controller: UIViewController?
+            init(_ inner: UIView) {
+                self.inner = inner
+                super.init(frame: .zero)
+                inner.backgroundColor = .clear
+                inner.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+                addSubview(inner)
+            }
+            required init?(coder: NSCoder) { nil }
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                inner.bounds = bounds
+                inner.layer.position = CGPoint(x: bounds.midX, y: bounds.maxY)
+            }
+        }
+
+        func makeUIView(context: Context) -> Host {
+            let hosting = UIHostingController(rootView: content)
+            if #available(iOS 16.4, *) { hosting.safeAreaRegions = [] }
+            let host = Host(hosting.view)
+            host.controller = hosting
+            let pop = CASpringAnimation(keyPath: "transform.scale")
+            (pop.fromValue, pop.toValue) = (0.3, 1)
+            // SwiftUI's .spring(response: 0.3, dampingFraction: 0.55).
+            pop.mass = 1; pop.stiffness = pow(2 * .pi / 0.3, 2); pop.damping = 0.55 * 2 * sqrt(pop.stiffness)
+            pop.duration = pop.settlingDuration
+            let fade = CABasicAnimation(keyPath: "opacity")
+            (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.15)
+            host.layer.add(pop, forKey: "pop"); host.layer.add(fade, forKey: "fade")
+            if let motion {
+                let layer = host.inner.layer
+                func animation(_ clip: Clip) -> CAKeyframeAnimation {
+                    // Sampled finely enough that Easy's turn moves under 10° a step.
+                    let steps = max(24, Int(clip.duration * 90))
+                    let a = CAKeyframeAnimation(keyPath: "transform")
+                    a.values = (0...steps).map { NSValue(caTransform3D: RatingReaction.transform(clip.at(clip.duration * Double($0) / Double(steps)))) }
+                    a.duration = clip.duration; a.calculationMode = .linear
+                    return a
+                }
+                let first = RatingReaction.intro(motion), then = animation(RatingReaction.loop(motion))
+                let intro = animation(first)
+                intro.fillMode = .forwards; intro.isRemovedOnCompletion = false
+                then.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + first.duration
+                then.repeatCount = .infinity; then.isRemovedOnCompletion = false
+                layer.add(intro, forKey: "intro")
+                layer.add(then, forKey: "loop")
+            }
+            return host
+        }
+
+        func updateUIView(_ host: Host, context: Context) {}
     }
 }

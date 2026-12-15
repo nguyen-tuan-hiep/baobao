@@ -29,6 +29,7 @@ struct RootView: View {
     @AppStorage(Settings.theme) private var theme = "system"
     @AppStorage(Settings.reminders) private var reminders = true
     @Query private var cards: [Card]
+    @State private var memo = QueueMemo()
     /// A word opened from the Today widget (baobao://word/…).
     @State private var openWord: Word?
     /// The due count as the clock last saw it. Read by the tab bar, so cards coming due with time alone update the badge.
@@ -38,8 +39,9 @@ struct RootView: View {
     @State private var held: [AppTab: [Card]] = [:]
     var body: some View {
         shell
-        .environment(\.selectTab) { tab = $0; menuPage = nil }
-        .environment(\.celebrate) { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } }
+        .environment(\.selectTab, Action { tab = $0; menuPage = nil })
+        .environment(\.queueMemo, memo)
+        .environment(\.celebrate, Action { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } })
         .onChange(of: tab) { old, _ in
             held[old] = cards
             if old == menuTab { paths[old] = NavigationPath(); menuTab = nil }
@@ -54,6 +56,7 @@ struct RootView: View {
             if streakWaiting { streakWaiting = false; withAnimation(.easeOut(duration: 0.2)) { streakCard = true } }
         }
         .task(id: phase == .active) { await clock() }
+        .task(id: phase == .active) { await dueWatch() }
         // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
         .onChange(of: phase, initial: true) { _, now in
             let prefix = Catalog.prefix
@@ -75,12 +78,16 @@ struct RootView: View {
         // Held back until the opening ends: a sheet would cover Baobao's leap.
         .sheet(item: splash ? .constant(nil) : $openWord) { WordSheet(word: $0) }
         .sensoryFeedback(.success, trigger: goalReached)
+        // Only with a window: a widget button's background launch has no use for sound.
+        .onAppear { AudioSession.ambient(); Sfx.prepare() }
         #if DEBUG
-        .onAppear(perform: debugHooks)
+        .onAppear { BaobaoApp.selfChecks(); debugHooks() }
         #endif
     }
 
     @ViewBuilder private var shell: some View {
+        // The sidebar's badge redraws with the clock's recount too, as the tab bar's does (see pages).
+        let _ = dueSeen
         if size == .regular {
             NavigationSplitView {
                 Sidebar(selection: side, due: dueCount())
@@ -187,12 +194,12 @@ struct RootView: View {
             case .radicals: RadicalsView(path: path)
             }
         }
-        .environment(\.frontPage) { fronts[t, default: 0] += $0 }
+        .environment(\.frontPage, Action { fronts[t, default: 0] += $0 })
     }
 
     private func dueCount() -> Int {
         let prefix = Catalog.prefix
-        return Progress.queue(cards, prefix: prefix).count
+        return memo.queue(cards, prefix: prefix, now: .now).count
     }
 
     /// baobao://review, baobao://home, baobao://lessons, baobao://word/好吃, from the widgets.
@@ -216,6 +223,18 @@ struct RootView: View {
     /// Counts time with the app open toward today's minutes and the streak, written once a minute: every save makes
     /// SwiftData refresh every query in the app, so writing more often only redraws pages for nothing. Leaving the app
     /// cancels the sleep, and the seconds since the last write are still counted.
+    /// Recounts the badge the moment a card comes due, rather than at the next minute. Woken at least every 10 s too,
+    /// in case an answer since brought that moment closer (an Again due in a minute); a recount then is a lookup.
+    private func dueWatch() async {
+        guard phase == .active else { return }
+        while !Task.isCancelled {
+            let due = dueCount()
+            if due != dueSeen { dueSeen = due }
+            let wait = min(max(memo.validUntil.timeIntervalSinceNow, 0.2), 10)
+            try? await Task.sleep(for: .seconds(wait))
+        }
+    }
+
     private func clock() async {
         guard phase == .active else { return }
         var last = Date.now
