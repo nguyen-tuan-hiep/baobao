@@ -1,25 +1,12 @@
 import SwiftUI
 
-/// The streak widget's look for each weekday: its gradient, its line, and which Baobao pose it shows.
-/// Drawn from design/widgets/index.html; the numbers below are that page's 200-point Baobao box.
+/// The streak widget's line and Baobao pose for each weekday.
 enum DayTheme: Int, CaseIterable {
     case monday, tuesday, wednesday, thursday, friday, saturday, sunday
 
     /// The study day's weekday (a day runs 4 a.m. to 4 a.m.).
     static func of(_ t: Date) -> DayTheme {
         DayTheme(rawValue: (Calendar.current.component(.weekday, from: t.studyNoon) + 5) % 7)!
-    }
-
-    var colors: [Color] {
-        switch self {
-        case .monday: [Color(hex: 0x3fd0ff), Color(hex: 0x1488dc)]
-        case .tuesday: [Color(hex: 0xff6b5b), Color(hex: 0xcf2638)]
-        case .wednesday: [Color(hex: 0xc98bff), Color(hex: 0x7444f5)]
-        case .thursday: [Color(hex: 0xffbc3a), Color(hex: 0xff7300)]
-        case .friday: [Color(hex: 0x7be034), Color(hex: 0x2b9e00)]
-        case .saturday: [Color(hex: 0xff83ba), Color(hex: 0xdc347f)]
-        case .sunday: [Color(hex: 0x3f50bd), Color(hex: 0x10174d)]
-        }
     }
 
     var line: String {
@@ -34,37 +21,35 @@ enum DayTheme: Int, CaseIterable {
         }
     }
 
-    /// On Thursday's orange the usual orange flame disappears, so it burns white.
-    var lightFlame: Bool { self == .thursday }
-    var night: Bool { self == .sunday }
-}
-
-/// The streak flame: an orange (or white) outer flame around a yellow core, in a 26×30 box.
-struct StreakFlame: View {
-    var light = false
-    private static let outer = SVGPath.parse("M13 1C14.6 6.4 20.6 9.6 22.7 15.6C25.2 22.3 20.2 29 13 29C5.8 29 .8 23 2.8 16.3C3.9 12.9 6.3 10.9 7.6 9.7C7.9 12.3 9 14 10.4 14.6C10 9.6 11.2 4.8 13 1Z")
-    private static let core = SVGPath.parse("M13 14C14.3 17.2 17.9 18.6 17.9 22.6C17.9 25.4 15.7 27.4 13 27.4C10.3 27.4 8.1 25.4 8.1 22.6C8.1 19.7 10.8 17.8 13 14Z")
-    var body: some View {
-        Canvas { ctx, size in
-            ctx.scaleBy(x: size.width / 26, y: size.height / 30)
-            ctx.fill(Self.outer, with: .color(light ? .white : Color(hex: 0xff9600)))
-            ctx.fill(Self.core, with: .color(Color(hex: 0xffd43b)))
+    var pose: Pose {
+        switch self {
+        case .monday: .reading
+        case .tuesday: .lantern
+        case .wednesday: .fan
+        case .thursday: .hello
+        case .friday: .steamer
+        case .saturday: .brush
+        case .sunday: .asleep
         }
-        .aspectRatio(26 / 30, contentMode: .fit)
     }
 }
 
-/// Baobao in the flat, big-eyed style of the widgets, posed for one weekday. `size` is the 200-point body box;
-/// props reach outside it, so the view is 1.3 × 1.15 of that, with the box 15% in from the left and 10% from the top.
-struct DayBaobao: View {
-    let day: DayTheme
+enum Pose: String { case reading, lantern, fan, hello, steamer, brush, asleep, cheer, searching }
+
+/// Baobao in the flat, big-eyed style, busy with something. `size` is the 200-point body box; props reach outside it,
+/// so the view is 1.3 × 1.15 of that, with the box 15% in from the left and 10% from the top.
+/// `t` (0 to 1) is where the pose is in its loop: the lantern swings, the brush writes, the fan flutters.
+struct PosedBaobao: View {
+    let pose: Pose
     let size: CGFloat
+    var t = 0.0
+    var blink = false
 
     var body: some View {
         Canvas { ctx, _ in
             ctx.scaleBy(x: size / 200, y: size / 200)
             ctx.translateBy(x: 30, y: 20)
-            Self.draw(day, in: &ctx)
+            Self.draw(pose, in: &ctx, w: sin(2 * .pi * t), t: t, blink: blink)
         }
         .frame(width: size * 1.3, height: size * 1.15)
         .accessibilityHidden(true)
@@ -81,25 +66,31 @@ struct DayBaobao: View {
     private enum Eyes { case open(dx: CGFloat, dy: CGFloat), wink, happy, sleep }
     private enum Mouth { case open, smile, o }
 
-    private static func draw(_ day: DayTheme, in ctx: inout GraphicsContext) {
-        switch day {
-        case .monday:
-            body(&ctx, eyes: .open(dx: 0, dy: 5), mouth: .smile, arms: [(50, 146, 40), (150, 146, -40)]) { book(&$0) }
-        case .tuesday:
-            body(&ctx, eyes: .open(dx: 4, dy: -2), mouth: .open, arms: [(46, 140, 18), (150, 100, -150)],
-                 back: { $0.fill(circle(178, 104, 44), with: .color(Color(hex: 0xffd24a).opacity(0.35))) }) { lantern(&$0) }
-        case .wednesday:
-            body(&ctx, eyes: .wink, mouth: .open, arms: [(46, 140, 18)]) { fan(&$0); arm(&$0, 164, 132, -30) }
-        case .thursday:
-            body(&ctx, eyes: .open(dx: 2, dy: 0), mouth: .open, arms: [(46, 140, 18), (164, 100, -140)]) { hello(&$0) }
-        case .friday:
-            body(&ctx, eyes: .happy, mouth: .open, arms: [(46, 134, 60), (154, 134, -60)], back: { steam(&$0) }) { steamer(&$0) }
-        case .saturday:
-            body(&ctx, eyes: .open(dx: 4, dy: 4), mouth: .smile, arms: [(46, 140, 18)]) { brush(&$0); arm(&$0, 158, 146, -20) }
-        case .sunday:
+    static func draw(_ pose: Pose, in ctx: inout GraphicsContext, w: Double, t: Double, blink: Bool) {
+        func open(_ dx: CGFloat, _ dy: CGFloat) -> Eyes { blink ? .sleep : .open(dx: dx, dy: dy) }
+        switch pose {
+        case .reading:
+            body(&ctx, eyes: open(5 * w, 5), mouth: .smile, arms: [(50, 146, 40), (150, 146, -40)]) { book(&$0) }
+        case .lantern:
+            body(&ctx, eyes: open(4, -2), mouth: .open, arms: [(46, 140, 18), (150, 100, -150)],
+                 back: { $0.fill(circle(178, 104, 44 + 4 * w), with: .color(Color(hex: 0xffd24a).opacity(0.35))) }) { var l = $0.about(178, 62, turn: 7 * w); lantern(&l) }
+        case .fan:
+            body(&ctx, eyes: .wink, mouth: .open, arms: [(46, 140, 18)]) { var f = $0.about(152, 128, turn: 9 * w); fan(&f); arm(&$0, 164, 132, -30) }
+        case .hello:
+            body(&ctx, eyes: open(2, 0), mouth: .open, arms: [(46, 140, 18), (164 + 3 * w, 100, -140 + 22 * w)]) { hello(&$0) }
+        case .steamer:
+            body(&ctx, eyes: .happy, mouth: .open, arms: [(46, 134, 60), (154, 134, -60)], back: { var s = $0.about(100, 40, sx: 1 + 0.12 * w); s.translateBy(x: 0, y: -5 * w); steam(&s) }) { steamer(&$0) }
+        case .brush:
+            body(&ctx, eyes: open(4 + 2 * w, 4), mouth: .smile, arms: [(46, 140, 18)]) { var b = $0; b.translateBy(x: 5 * w, y: 2 * cos(2 * .pi * t)); stroke(&$0); brush(&b); arm(&b, 158, 146, -20) }
+        case .asleep:
             body(&ctx, eyes: .sleep, mouth: .o, arms: [(50, 148, 30), (150, 148, -30)],
-                 back: { $0.fill(SVGPath.parse("M8 168Q8 150 30 150H170Q192 150 192 168Q192 186 170 186H30Q8 186 8 168Z"), with: .color(Color(hex: 0xe7ecff))) },
-                 hat: { nightcap(&$0) }) { zzz(&$0) }
+                 back: { $0.fill(SVGPath.parse("M8 168Q8 150 30 150H170Q192 150 192 168Q192 186 170 186H30Q8 186 8 168Z"), with: .color(Color(hex: 0xbfcaff))) },
+                 hat: { nightcap(&$0) }) { zzz(&$0, t) }
+        case .cheer:
+            confetti(&ctx, t)
+            body(&ctx, eyes: .happy, mouth: .open, arms: [(34, 100 - 4 * w, 140), (166, 100 - 4 * w, -140)]) { medal(&$0, w) }
+        case .searching:
+            body(&ctx, eyes: open(-5, 2 * w), mouth: .o, arms: [(150, 142, -18)]) { var m = $0; m.translateBy(x: 6 * w, y: 0); magnifier(&m); question(&$0, w) }
         }
     }
 
@@ -224,7 +215,9 @@ struct DayBaobao: View {
         var b = ctx
         b.translateBy(x: 108, y: 14)
         b.scaleBy(x: 0.92, y: 0.92)
-        b.fill(SVGPath.parse("M8 0H72Q84 0 84 12V40Q84 52 72 52H34L20 64L22 52H8Q-4 52 -4 40V12Q-4 0 8 0Z"), with: .color(.white))
+        let bubble = SVGPath.parse("M8 0H72Q84 0 84 12V40Q84 52 72 52H34L20 64L22 52H8Q-4 52 -4 40V12Q-4 0 8 0Z")
+        b.stroke(bubble, with: .color(Color(hex: 0x5b3a29).opacity(0.18)), lineWidth: 6)
+        b.fill(bubble, with: .color(.white))
         b.draw(Text("你好").font(.custom("LXGW WenKai GB", size: 26)).foregroundColor(Color(hex: 0x5b3a29)), at: CGPoint(x: 40, y: 26))
         ctx.stroke(SVGPath.parse("M178 80L188 74M180 94L192 94M176 108L186 114"), with: .color(.white), style: StrokeStyle(lineWidth: 5, lineCap: .round))
     }
@@ -246,8 +239,11 @@ struct DayBaobao: View {
         ctx.fill(Path(roundedRect: CGRect(x: 86, y: 168, width: 28, height: 8), cornerRadius: 4), with: .color(Color(hex: 0xc27f35)))
     }
 
-    private static func brush(_ ctx: inout GraphicsContext) {
+    private static func stroke(_ ctx: inout GraphicsContext) {
         ctx.stroke(SVGPath.parse("M24 186Q60 168 92 180Q124 192 150 174"), with: .color(Color(hex: 0x2b2321).opacity(0.85)), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+    }
+
+    private static func brush(_ ctx: inout GraphicsContext) {
         var b = ctx
         b.translateBy(x: 160, y: 150)
         b.rotate(by: .degrees(30))
@@ -263,10 +259,44 @@ struct DayBaobao: View {
         ctx.fill(circle(172, 42, 10), with: .color(.white))
     }
 
-    private static func zzz(_ ctx: inout GraphicsContext) {
-        for (s, x, y, size) in [("z", 152.0, 88.0, 22.0), ("z", 168, 66, 28), ("Z", 188, 40, 34)] {
-            ctx.draw(Text(s).font(.display(size, .black)).foregroundColor(Color(hex: 0xcdd6ff)), at: CGPoint(x: x, y: y), anchor: .bottomLeading)
+    /// Each z drifts up and fades in turn.
+    private static func zzz(_ ctx: inout GraphicsContext, _ t: Double) {
+        for (i, (s, x, y, size)) in [("z", 152.0, 88.0, 22.0), ("z", 168, 66, 28), ("Z", 188, 40, 34)].enumerated() {
+            let w = sin(2 * .pi * (t - Double(i) * 0.18))
+            var z = ctx
+            z.opacity = 0.75 + 0.25 * w
+            z.draw(Text(s).font(.display(size, .black)).foregroundColor(Color(hex: 0x9db0ff)), at: CGPoint(x: x, y: y - 5 * w), anchor: .bottomLeading)
         }
+    }
+
+    private static func medal(_ ctx: inout GraphicsContext, _ w: Double) {
+        // Hung below his smile.
+        let m = ctx.about(100, 156, turn: 4 * w)
+        m.shape("M88 168L82 200L93 194L100 204L107 194L118 200L112 168Z", 0xef4136)
+        m.dot(100, 175, 17, 0xd98a00); m.dot(100, 172.5, 17, 0xffc83d)
+        m.fill(Icon.starPath(100, 172.5, 10.5), with: .color(Color(hex: 0xfff3c4)))
+    }
+
+    private static func confetti(_ ctx: inout GraphicsContext, _ t: Double) {
+        let bits: [(CGFloat, CGFloat, UInt32)] = [(8, 40, 0xff5a52), (40, 12, 0x1fa8f0), (160, 10, 0x9c6bff), (194, 44, 0x46b81f), (-12, 84, 0xffc83d), (212, 88, 0xff63b4)]
+        for (i, (x, y, hex)) in bits.enumerated() {
+            let w = sin(2 * .pi * (t + Double(i) / 6))
+            let c = ctx.about(x, y, turn: Double(i) * 50 + 25 * w)
+            c.box(x - 8, y - 4 + 6 * w, 16, 8, 2.5, hex)
+        }
+    }
+
+    private static func magnifier(_ ctx: inout GraphicsContext) {
+        ctx.line("M48 136L34 166", 0x5b2fc4, 11)
+        ctx.stroke(circle(62, 108, 30), with: .color(Color(hex: 0x9c6bff)), lineWidth: 9)
+        ctx.fill(circle(62, 108, 26), with: .color(.white.opacity(0.25)))
+        ctx.line("M46 100Q50 90 60 88", 0xffffff, 5)
+        arm(&ctx, 38, 158, 30)
+    }
+
+    private static func question(_ ctx: inout GraphicsContext, _ w: Double) {
+        let q = ctx.about(176, 50, turn: 10 * w)
+        q.line("M160 34Q162 16 178 18Q196 22 190 38Q186 46 176 50V58", 0x9c6bff, 11); q.dot(176, 76, 6.5, 0x9c6bff)
     }
 
     // MARK: Shapes

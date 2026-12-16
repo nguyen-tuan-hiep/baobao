@@ -90,7 +90,7 @@ private struct FlameBaobao: View {
 
     var body: some View {
         TimelineView(.animation(paused: still)) { tl in
-            let p = Pose(frame: still ? 121 : tl.date.timeIntervalSince(start) * 60)
+            let p = Moment(frame: still ? 121 : tl.date.timeIntervalSince(start) * 60)
             ZStack {
                 Ellipse().fill(.black.opacity(0.12))
                     .frame(width: 84, height: 11).scaleEffect(x: p.shadow, y: 1).opacity(p.shadowOpacity)
@@ -108,7 +108,7 @@ private struct FlameBaobao: View {
         .accessibilityHidden(true)
     }
 
-    private func stage(_ p: Pose) -> some View {
+    private func stage(_ p: Moment) -> some View {
         ZStack {
             Circle().fill(.white)
                 .frame(width: 200, height: 200).scaleEffect(p.flash).opacity(p.flashOpacity)
@@ -129,7 +129,7 @@ private struct FlameBaobao: View {
                 .frame(width: 150, height: 150)
                 .position(x: 105, y: 143)
             ZStack {
-                ForEach(Array(Pose.embers.enumerated()), id: \.offset) { i, e in
+                ForEach(Array(Moment.embers.enumerated()), id: \.offset) { i, e in
                     Ellipse().fill(Color(hex: e.color)).frame(width: e.r * 2, height: e.r * 2.5)
                         .offset(x: e.x * p.burst, y: e.y * p.burst)
                 }
@@ -137,16 +137,16 @@ private struct FlameBaobao: View {
             .opacity(p.embers)
             .position(x: 105, y: 125)
             ForEach(0..<3, id: \.self) { i in
-                Ellipse().fill(Color(hex: 0xfff3a6)).frame(width: Pose.sparkR[i] * 2, height: Pose.sparkR[i] * 2.6)
+                Ellipse().fill(Color(hex: 0xfff3a6)).frame(width: Moment.sparkR[i] * 2, height: Moment.sparkR[i] * 2.6)
                     .opacity(p.sparks[i].opacity)
-                    .position(x: 105 + Pose.sparkX[i], y: 230 + p.sparks[i].y)
+                    .position(x: 105 + Moment.sparkX[i], y: 230 + p.sparks[i].y)
             }
         }
     }
 }
 
 /// Where everything is at one moment of `FlameBaobao`: the Rive file's keys, evaluated at a frame (60 fps).
-private struct Pose {
+private struct Moment {
     var leap = 480.0, sx = 1.0, sy = 1.0, spin = 0.0, shadow = 1.0, shadowOpacity = 1.0
     var lit = false, flash = 0.3, flashOpacity = 0.0, flameX = 0.1, flameY = 0.1
     var outerX = 1.0, outerY = 1.0, outerTurn = 0.0, innerX = 1.0, innerY = 1.0, innerTurn = 0.0
@@ -280,7 +280,7 @@ private struct WeekRow: View {
                         if ticked {
                             Circle().fill(isToday ? Color.white : Color(hex: 0xffd46b))
                                 .transition(.scale(scale: 0.3).combined(with: .opacity))
-                            Image(systemName: "checkmark").font(.system(size: 16, weight: .black)).foregroundStyle(Color(hex: 0xf59e0b))
+                            CheckTick(size: 18).foregroundStyle(Color(hex: 0xf59e0b))
                                 .transition(.scale(scale: 0.1))
                         }
                     }

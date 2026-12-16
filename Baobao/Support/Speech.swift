@@ -96,16 +96,29 @@ enum Settings {
 
     private static var players: [Sound: AVAudioPlayer] = [:]
 
-    /// Loads every sound ahead, so the first one plays without delay.
-    static func prepare() { for sound in Sound.allCases { _ = player(sound) } }
+    /// Sets up the session and loads every sound ahead, so the first one plays without delay. Off the main thread:
+    /// it took some 150 ms there, in the middle of the opening.
+    static func prepare() async {
+        let loaded = await Task.detached(priority: .userInitiated) {
+            let s = AVAudioSession.sharedInstance()
+            // Still as the system gives it: a word may already be playing.
+            if s.category == .soloAmbient { try? s.setCategory(.ambient) }
+            return Sound.allCases.compactMap { sound in load(sound).map { (sound, $0) } }
+        }.value
+        for (sound, player) in loaded where players[sound] == nil { players[sound] = player }
+    }
 
-    private static func player(_ sound: Sound) -> AVAudioPlayer? {
-        if let player = players[sound] { return player }
+    private nonisolated static func load(_ sound: Sound) -> AVAudioPlayer? {
         guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
               let player = try? AVAudioPlayer(contentsOf: url) else { return nil }
         player.prepareToPlay()
-        players[sound] = player
         return player
+    }
+
+    private static func player(_ sound: Sound) -> AVAudioPlayer? {
+        if let player = players[sound] { return player }
+        players[sound] = load(sound)
+        return players[sound]
     }
 
     static func play(_ sound: Sound) {

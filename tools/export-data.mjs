@@ -28,7 +28,6 @@ try {
   copyFileSync(resolve(web, 'src/data/radicalChars.json'), resolve(out, 'radicalChars.json'))
   write('pronunciation.json', {
     tones: guide.TONE_GUIDE,
-    tonePairs: pron.TONE_PAIRS.map((p) => ({ tones: p.tones, hanzi: p.hanzi, pinyin: p.pinyin, meaning: p.vi })),
     sounds: guide.SOUND_GUIDE,
     groups: guide.SOUND_GROUPS,
     lessons: pron.PRON_LESSONS.map((l) => ({ ...l, items: l.items.map((i) => ({ hanzi: null, meaning: null, label: null, note: null, ...i })) })),

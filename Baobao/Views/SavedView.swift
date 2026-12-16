@@ -24,39 +24,44 @@ struct SavedView: View {
         // A grouped List: its page and cards are the app's own paper and white, and iOS still draws the swipe
         // and its grey highlight on the row.
         List {
-            Section {
-                row(.all, icon: "bookmark", tint: nil, subtitle: "Every word in your collections", count: shown.count)
-            } header: {
-                PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved")
-                    .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)
-            }
-            Section {
-                // Default: no swipe, it can't be renamed or deleted.
-                row(.standard, icon: "tray", tint: nil, subtitle: words(counts[WordList.defaultID, default: 0]), count: nil)
-                ForEach(lists) { list in
-                    row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(counts[list.id, default: 0]), count: nil)
-                        .swipeActions {
-                            // Icons only, as Messages does. Not role: .destructive, which would take the row away before the alert is answered.
-                            Button { confirmDelete(list) } label: { Image(systemName: "trash") }.tint(.red).accessibilityLabel("Delete")
-                            Button { editing = .edit(list) } label: { Image(systemName: "pencil") }.tint(.gray).accessibilityLabel("Edit")
-                        }
-                        .contextMenu {
-                            Button("Edit", systemImage: "pencil") { editing = .edit(list) }
-                            Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete(list) }
-                        }
+            Group {
+                Section {
+                    row(.all, icon: "bookmark", tint: Color(hex: Palette.cherry), subtitle: "Every saved word", count: shown.count)
+                } header: {
+                    PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .fan)
+                        .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)
                 }
-                Button { editing = .new } label: {
-                    Label("New Collection", systemImage: "plus").font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                Section {
+                    // Default: no swipe, it can't be renamed or deleted.
+                    row(.standard, icon: "folder", tint: Color(hex: Palette.accent), subtitle: words(counts[WordList.defaultID, default: 0]), count: nil)
+                    ForEach(lists) { list in
+                        row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(counts[list.id, default: 0]), count: nil)
+                            .swipeActions {
+                                // Icons only, as Messages does. Not role: .destructive, which would take the row away before the alert is answered.
+                                Button { confirmDelete(list) } label: { Glyph.image("trash", size: 24, white: true) }.tint(.red).accessibilityLabel("Delete")
+                                Button { editing = .edit(list) } label: { Glyph.image("pencil", size: 24, white: true) }.tint(.gray).accessibilityLabel("Edit")
+                            }
+                            .contextMenu {
+                                Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil") }
+                                Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash") }
+                            }
+                    }
+                    Button { editing = .new } label: {
+                        HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .foregroundStyle(Palette.accentInk)
+                } header: {
+                    SectionTitle(text: "Collections", trailing: "\(lists.count + 1)")
+                        .textCase(nil).padding(.horizontal, -16).padding(.bottom, 4)
+                } footer: {
+                    Text(lists.isEmpty ? "Group saved words to review them together." : "Swipe left on a collection to edit or delete it.").font(.ui(.footnote))
                 }
-                .foregroundStyle(Ink.secondary)
-            } header: {
-                SectionTitle(text: "Collections", trailing: "\(lists.count + 1)")
-                    .textCase(nil).padding(.horizontal, -16).padding(.bottom, 4)
-            } footer: {
-                Text(lists.isEmpty ? "Group saved words to review them together." : "Swipe left on a collection to edit or delete it.")
             }
+            .listRowBackground(RaisedRow())
+            .listRowSeparator(.hidden)
         }
+        .listRowSpacing(8)
         .listStyle(.insetGrouped)
         .listSectionSpacing(24)
         .scrollContentBackground(.hidden)
@@ -92,21 +97,32 @@ struct SavedView: View {
             HStack(spacing: 14) {
                 CollectionIcon(symbol: icon, tint: tint, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pick.title).font(.headline).lineLimit(1)
-                    Text(subtitle).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(pick.title).font(.ui(.headline, .heavy)).lineLimit(1)
+                    Text(subtitle).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if let count {
                     Text("\(count)").font(.display(20, .heavy)).monospacedDigit()
                 }
+                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
             }
-            .padding(.vertical, 6)
+            .padding(.top, 8).padding(.bottom, 12)
             .contentShape(.rect)
-            // The separator starts under the name, past the icon.
-            .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] + 54 }
         }
+        .navigationLinkIndicatorVisibility(.hidden)
         .foregroundStyle(Ink.label)
-        .listRowSeparatorTint(Ink.separator)
+    }
+}
+
+/// A List row drawn as a raised card of its own.
+private struct RaisedRow: View {
+    var body: some View {
+        // As round as the section, which clips its first and last rows.
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        ZStack {
+            shape.fill(Ink.cardEdge)
+            shape.fill(Ink.card).overlay { shape.strokeBorder(Ink.cardEdge, lineWidth: 2) }.padding(.bottom, GlassCard.depth)
+        }
     }
 }
 
@@ -138,14 +154,13 @@ struct SavedWordsView: View {
         .compactMap { s in Catalog.wordIndex[s.wordId].map { (s, $0) } }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(eyebrow: "\(words.count) \(words.count == 1 ? "word" : "words")", title: pick.title)
+                PageHeader(eyebrow: "\(words.count) \(words.count == 1 ? "word" : "words")", title: pick.title, pose: .fan)
                 if words.isEmpty {
                     VStack(spacing: 10) {
-                        Image(systemName: "bookmark").font(.title2.weight(.semibold)).foregroundStyle(Palette.tone(1))
-                            .frame(width: 56, height: 56).background(Ink.fill, in: .circle)
-                        Text("No words here yet").font(.headline)
+                        LiveBaobao(.searching, size: 96)
+                        Text("No words here yet").font(.ui(.headline, .heavy))
                         Text("Open any word and tap the bookmark to save it.")
-                            .font(.subheadline).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                            .font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 36).padding(.horizontal, 24)
@@ -153,7 +168,7 @@ struct SavedWordsView: View {
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(words.enumerated()), id: \.element.1.word.id) { i, pair in
-                            if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84) }
+                            if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84).padding(.trailing, 2) }
                             row(pair.1.word, lesson: pair.1.lesson, book: pair.1.book, saved: pair.0)
                         }
                     }
@@ -175,25 +190,22 @@ struct SavedWordsView: View {
                 HStack(spacing: 14) {
                     Text(word.hanzi).font(.han(word.hanzi.count > 2 ? 22 : 28)).lineLimit(1).minimumScaleFactor(0.5).frame(width: 58)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(word.pinyin).font(.headline)
-                        Text(word.meaning).font(.subheadline).lineLimit(1)
-                        Text("\(book.name) · Lesson \(lesson.number)").font(.caption).foregroundStyle(Ink.secondary)
+                        Text(word.pinyin).font(.pinyin(.headline, .bold))
+                        Text(word.meaning).font(.ui(.subheadline, .semibold)).lineLimit(1)
+                        Text("\(book.name) · Lesson \(lesson.number)").font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            SpeakButton(text: word.hanzi, size: 36)
+            .buttonStyle(.press)
+            SpeakButton(text: word.hanzi, size: 36, plain: true)
             // From All it unsaves the word; from a collection it leaves that one, unsaved if it was the last.
-            Button("Remove \(word.hanzi) from \(pick.title)", systemImage: "bookmark.fill") {
+            Button {
                 withAnimation(.smooth) { Progress.save(word.id, in: pick.id.map { id in saved.inLists.filter { $0 != id } } ?? [], context: context) }
-            }
-            .labelStyle(.iconOnly)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(Palette.tone(1))
-            .frame(width: 36, height: 36)
-            .background(Ink.fill, in: .circle)
+            } label: { IconView(icon: .bookmark, size: 26).frame(width: 36, height: 36).contentShape(.rect) }
+            .buttonStyle(.press)
+            .accessibilityLabel("Remove \(word.hanzi) from \(pick.title)")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -208,6 +220,7 @@ struct SaveMenu: View {
     @Query private var saved: [SavedWord]
     @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
     @Environment(\.modelContext) private var context
+    @State private var picking = false
     @State private var naming = false
 
     init(wordId: String) {
@@ -219,31 +232,69 @@ struct SaveMenu: View {
         let row = saved.first { $0.wordId == wordId }
         let mine = row?.inLists ?? []
         let isSaved = !mine.isEmpty
-        Menu {
-            Group {
-                toggle("Default", WordList.defaultID, mine)
-                ForEach(lists) { toggle($0.name, $0.id, mine) }
-            }
-            // The menu stays open, so several collections tick in one go.
-            .menuActionDismissBehavior(.disabled)
-            Button("New Collection…", systemImage: "plus") { naming = true }
-        } label: {
-            Label(isSaved ? "Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark")
-        }
+        Button { picking = true } label: { IconView(icon: isSaved ? .bookmark : .save, size: 26) }
+        .accessibilityLabel(isSaved ? "Saved" : "Save")
         .sensoryFeedback(.selection, trigger: mine.count)
-        .sheet(isPresented: $naming) {
-            // The word is saved to the new collection.
-            CollectionEditor(title: "New Collection", name: "", icon: "folder", color: nil) {
-                Progress.save(wordId, in: mine + [Progress.addList($0, icon: $1, color: $2, in: context).id], context: context)
+        .popover(isPresented: $picking) {
+            // Stays open, so several collections tick in one go.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Save to").font(.display(18, .black, relativeTo: .headline)).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+                // Scrolls only when there are too many to show; the height cuts a row in half, so it's plain there are more.
+                ViewThatFits(in: .vertical) {
+                    choices(mine)
+                    ScrollView { choices(mine) }
+                }
+                .frame(maxHeight: 325)
+                Button { naming = true } label: {
+                    HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
+                        .foregroundStyle(Palette.accentInk)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                }
+                .buttonStyle(SoftStyle(radius: 16))
+                .padding(.horizontal, 14).padding(.bottom, GlassCard.depth)
+            }
+            .padding(.vertical, 16)
+            .frame(width: 290)
+            .foregroundStyle(Ink.label)
+            .background { Ink.card.ignoresSafeArea() }
+            .presentationCompactAdaptation(.popover)
+            .sheet(isPresented: $naming) {
+                // The word is saved to the new collection.
+                CollectionEditor(title: "New Collection", name: "", icon: "folder", color: nil) {
+                    Progress.save(wordId, in: mine + [Progress.addList($0, icon: $1, color: $2, in: context).id], context: context)
+                }
             }
         }
     }
-    /// A button with a fixed icon column: a Toggle adds its checkmark only when selected, which shifts the menu.
-    private func toggle(_ name: String, _ id: String, _ mine: [String]) -> some View {
-        let on = mine.contains(id)
-        return Button(name, systemImage: on ? "checkmark" : "circle") {
-            Progress.save(wordId, in: on ? mine.filter { $0 != id } : mine + [id], context: context)
+
+    private func choices(_ mine: [String]) -> some View {
+        VStack(spacing: 0) {
+            choice("Default", WordList.defaultID, "tray.fill", Color(hex: Palette.accent), mine)
+            ForEach(lists) { list in
+                Ink.separator.frame(height: 2).padding(.leading, 66)
+                choice(list.name, list.id, list.symbol, CollectionTint.color(list.color), mine)
+            }
         }
+    }
+
+    /// A collection, with a green tick while the word is in it.
+    private func choice(_ name: String, _ id: String, _ symbol: String, _ tint: Color?, _ mine: [String]) -> some View {
+        let on = mine.contains(id)
+        return Button { Progress.save(wordId, in: on ? mine.filter { $0 != id } : mine + [id], context: context) } label: {
+            HStack(spacing: 14) {
+                CollectionIcon(symbol: symbol, tint: tint, size: 36)
+                Text(name).font(.ui(.headline, .heavy)).lineLimit(1)
+                Spacer(minLength: 8)
+                ZStack {
+                    Circle().strokeBorder(Ink.cardEdge, lineWidth: 2.5)
+                    if on { CheckTick(size: 13).foregroundStyle(.white).frame(width: 26, height: 26).background(Color(hex: Palette.grass), in: .circle) }
+                }
+                .frame(width: 26, height: 26)
+            }
+            .padding(.horizontal, 16).padding(.top, 9).padding(.bottom, 12)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -266,46 +317,61 @@ struct CollectionEditor: View {
                     VStack(spacing: 16) {
                         CollectionIcon(symbol: icon, tint: CollectionTint.color(color), size: 76)
                         TextField("Name", text: $name)
-                            .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                            .font(.ui(.title3, .bold)).multilineTextAlignment(.center)
                             .focused($typing).submitLabel(.done)
-                            .padding(.vertical, 12).background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
+                            .padding(.vertical, 12)
+                            .background {
+                                let box = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                box.fill(Ink.card).overlay { box.strokeBorder(typing ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
+                            }
                     }
                     .padding(.vertical, 8)
+                    .listRowBackground(Ink.group)
                 }
-                Section("Color") {
+                Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 12) {
                         swatch(nil)
                         ForEach(CollectionTint.all, id: \.key) { swatch($0.key) }
                     }
                     .padding(.vertical, 8)
-                }
-                Section("Icon") {
+                    .listRowBackground(Ink.group)
+                } header: { Text("Color").font(.ui(.headline, .heavy)) }
+                Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 6), spacing: 10) {
                         ForEach(WordList.icons, id: \.self) { s in
                             Button { icon = s } label: {
-                                Image(systemName: s).font(.system(size: 18, weight: .semibold))
+                                Glyph(s, size: 26)
                                     .frame(width: 44, height: 44)
                                     .background(s == icon ? CollectionTint.color(color) ?? Ink.label : Ink.fill, in: .circle)
                                     .foregroundStyle(s == icon ? (color == nil ? Ink.card : .white) : Ink.label)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .accessibilityAddTraits(s == icon ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 8)
-                }
+                    .listRowBackground(Ink.group)
+                } header: { Text("Icon").font(.ui(.headline, .heavy)) }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Ink.paper)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") { done(clean, icon, color); dismiss() }.disabled(clean.isEmpty)
+                ToolbarItem(placement: .cancellationAction) { CloseButton() }
+                // Not .confirmationAction, which puts the icon on a filled circle of its own.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { done(clean, icon, color); dismiss() } label: {
+                        IconView(icon: .check, size: 24).saturation(clean.isEmpty ? 0 : 1).opacity(clean.isEmpty ? 0.4 : 1)
+                    }
+                    .disabled(clean.isEmpty)
+                    .accessibilityLabel("Done")
                 }
             }
             .sensoryFeedback(.selection, trigger: icon + (color ?? ""))
         }
+        .presentationBackground(Ink.paper)
         .onAppear { typing = name.isEmpty }
     }
 
@@ -314,22 +380,22 @@ struct CollectionEditor: View {
         let on = key == color
         return Button { color = key } label: {
             Circle().fill(CollectionTint.color(key) ?? Ink.fill)
-                .overlay { if key == nil { Image(systemName: "circle.slash").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.secondary) } }
+                .overlay { if key == nil { Glyph("slash", size: 20).foregroundStyle(Ink.secondary) } }
                 .frame(width: 34, height: 34)
                 .padding(4)
                 .overlay { Circle().strokeBorder(on ? Ink.label : .clear, lineWidth: 2.5) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(key?.capitalized ?? "No color")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// The colours a collection can take: system colours, which shift for dark mode.
+/// The colours a collection can take, from the app's palette. The keys are stored and synced.
 enum CollectionTint {
-    static let all: [(key: String, color: Color)] = [("red", .red), ("orange", .orange), ("yellow", .yellow), ("green", .green),
-        ("mint", .mint), ("teal", .teal), ("blue", .blue), ("indigo", .indigo), ("purple", .purple), ("pink", .pink),
-        ("brown", .brown), ("gray", .gray)]
+    static let all: [(key: String, color: Color)] = [("red", Palette.cherry), ("orange", Palette.tangerine), ("yellow", 0xffc800), ("green", Palette.grass),
+        ("mint", 0x5fe0b7), ("teal", Palette.teal), ("blue", Palette.sky), ("indigo", Palette.indigo), ("purple", Palette.grape), ("pink", Palette.rose),
+        ("brown", 0xa5673f), ("gray", 0x8e9aa0)].map { ($0.0, Color(hex: $0.1)) }
     /// Nil for no colour, or a key this build doesn't know (it came by sync).
     static func color(_ key: String?) -> Color? { all.first { $0.key == key }?.color }
 }
@@ -341,10 +407,14 @@ struct CollectionIcon: View {
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(tint ?? Ink.label)
+        Glyph.image(symbol, size: (size * 0.6).rounded())
+            .foregroundStyle(tint == nil ? Ink.label : .white)
             .frame(width: size, height: size)
-            .background(tint.map { $0.opacity(0.16) } ?? Ink.fill, in: .rect(cornerRadius: size * 0.3, style: .continuous))
-            .contentTransition(.symbolEffect(.replace))
+            // A solid tile on a darker lower edge, like the buttons.
+            .background(tint ?? Ink.fill, in: .rect(cornerRadius: size * 0.3, style: .continuous))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                shape.fill(tint ?? Ink.dayOff).overlay(shape.fill(.black.opacity(tint == nil ? 0 : 0.22))).offset(y: size * 0.07)
+            }
     }
 }

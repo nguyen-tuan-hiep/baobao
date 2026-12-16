@@ -1,0 +1,3125 @@
+{
+  "book": "hsk4b",
+  "title": "Giáo trình New HSK 4B",
+  "lessons": [
+    {
+      "lesson": 11,
+      "title": "活到老学到老",
+      "title_pinyin": "huó dào lǎo xué dào lǎo",
+      "title_vi": "Học không bao giờ là quá muộn",
+      "word_count": 41,
+      "proper_noun_count": 2,
+      "words": [
+        {
+          "emoji": "👴",
+          "hanzi": "老年",
+          "pinyin": "lǎonián",
+          "pos": "n.",
+          "meaning": "tuổi già"
+        },
+        {
+          "emoji": "🚶",
+          "hanzi": "散步",
+          "pinyin": "sànbù",
+          "pos": "v.",
+          "meaning": "đi dạo"
+        },
+        {
+          "emoji": "🌈",
+          "hanzi": "丰富",
+          "pinyin": "fēngfù",
+          "pos": "adj.",
+          "meaning": "phong phú"
+        },
+        {
+          "emoji": "😍",
+          "hanzi": "羡慕",
+          "pinyin": "xiànmù",
+          "pos": "v.",
+          "meaning": "ngưỡng mộ"
+        },
+        {
+          "emoji": "🤷",
+          "hanzi": "即使",
+          "pinyin": "jíshǐ",
+          "pos": "conj.",
+          "meaning": "cho dù, ngay cả"
+        },
+        {
+          "emoji": "🌱",
+          "hanzi": "活",
+          "pinyin": "huó",
+          "pos": "v./adj./n.",
+          "meaning": "sống; sống động; làm việc"
+        },
+        {
+          "emoji": "➡️",
+          "hanzi": "继续",
+          "pinyin": "jìxù",
+          "pos": "v.",
+          "meaning": "tiếp tục"
+        },
+        {
+          "emoji": "🧑‍🤝‍🧑",
+          "hanzi": "网友",
+          "pinyin": "wǎngyǒu",
+          "pos": "n.",
+          "meaning": "bạn qua mạng"
+        },
+        {
+          "emoji": "🥱",
+          "hanzi": "无聊",
+          "pinyin": "wúliáo",
+          "pos": "adj.",
+          "meaning": "nhàm chán; buồn chán"
+        },
+        {
+          "emoji": "🔢",
+          "hanzi": "数字",
+          "pinyin": "shùzì",
+          "pos": "adj./n.",
+          "meaning": "kỹ thuật số; chữ số"
+        },
+        {
+          "emoji": "📋",
+          "hanzi": "点名",
+          "pinyin": "diǎnmíng",
+          "pos": "v.",
+          "meaning": "điểm danh"
+        },
+        {
+          "emoji": "👨‍🏫",
+          "hanzi": "教授",
+          "pinyin": "jiàoshòu",
+          "pos": "n.",
+          "meaning": "giáo sư"
+        },
+        {
+          "emoji": "💻",
+          "hanzi": "线上",
+          "pinyin": "xiànshàng",
+          "pos": "n.",
+          "meaning": "trực tuyến"
+        },
+        {
+          "emoji": "🏫",
+          "hanzi": "线下",
+          "pinyin": "xiànxià",
+          "pos": "n.",
+          "meaning": "trực tiếp, ngoại tuyến"
+        },
+        {
+          "emoji": "🎬",
+          "hanzi": "视频",
+          "pinyin": "shìpín",
+          "pos": "n.",
+          "meaning": "video"
+        },
+        {
+          "emoji": "📝",
+          "hanzi": "记录",
+          "pinyin": "jìlù",
+          "pos": "n.",
+          "meaning": "ghi chép, ghi lại"
+        },
+        {
+          "emoji": "🗂️",
+          "hanzi": "资料",
+          "pinyin": "zīliào",
+          "pos": "n.",
+          "meaning": "tài liệu, tư liệu"
+        },
+        {
+          "emoji": "🧠",
+          "hanzi": "自学",
+          "pinyin": "zìxué",
+          "pos": "v.",
+          "meaning": "tự học"
+        },
+        {
+          "emoji": "🗣️",
+          "hanzi": "口语",
+          "pinyin": "kǒuyǔ",
+          "pos": "n.",
+          "meaning": "khẩu ngữ"
+        },
+        {
+          "emoji": "🔬",
+          "hanzi": "科技",
+          "pinyin": "kējì",
+          "pos": "n.",
+          "meaning": "khoa học công nghệ"
+        },
+        {
+          "emoji": "🎁",
+          "hanzi": "获取",
+          "pinyin": "huòqǔ",
+          "pos": "v.",
+          "meaning": "thu được, đạt được"
+        },
+        {
+          "emoji": "🙇",
+          "hanzi": "礼貌",
+          "pinyin": "lǐmào",
+          "pos": "n./adj.",
+          "meaning": "lễ phép; lịch sự"
+        },
+        {
+          "emoji": "👋",
+          "hanzi": "打招呼",
+          "pinyin": "dǎ zhāohu",
+          "pos": "",
+          "meaning": "chào hỏi"
+        },
+        {
+          "emoji": "👪",
+          "hanzi": "家长",
+          "pinyin": "jiāzhǎng",
+          "pos": "n.",
+          "meaning": "phụ huynh"
+        },
+        {
+          "emoji": "🏆",
+          "hanzi": "成功",
+          "pinyin": "chénggōng",
+          "pos": "adj./v.",
+          "meaning": "thành công"
+        },
+        {
+          "emoji": "💯",
+          "hanzi": "分数",
+          "pinyin": "fēnshù",
+          "pos": "n.",
+          "meaning": "điểm số"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "目的",
+          "pinyin": "mùdì",
+          "pos": "n.",
+          "meaning": "mục đích"
+        },
+        {
+          "emoji": "🌳",
+          "hanzi": "养成",
+          "pinyin": "yǎngchéng",
+          "pos": "v.",
+          "meaning": "hình thành, rèn luyện"
+        },
+        {
+          "emoji": "🏠",
+          "hanzi": "留",
+          "pinyin": "liú",
+          "pos": "v.",
+          "meaning": "giữ lại; ở lại"
+        },
+        {
+          "emoji": "🛠️",
+          "hanzi": "做法",
+          "pinyin": "zuòfǎ",
+          "pos": "n.",
+          "meaning": "cách làm, phương pháp"
+        },
+        {
+          "emoji": "👍",
+          "hanzi": "棒",
+          "pinyin": "bàng",
+          "pos": "adj.",
+          "meaning": "tuyệt vời, giỏi"
+        },
+        {
+          "emoji": "⏳",
+          "hanzi": "一生",
+          "pinyin": "yīshēng",
+          "pos": "n.",
+          "meaning": "cả đời, suốt đời"
+        },
+        {
+          "emoji": "⚡",
+          "hanzi": "快速",
+          "pinyin": "kuàisù",
+          "pos": "adj.",
+          "meaning": "nhanh chóng"
+        },
+        {
+          "emoji": "🌟",
+          "hanzi": "优秀",
+          "pinyin": "yōuxiù",
+          "pos": "adj.",
+          "meaning": "ưu tú, xuất sắc"
+        },
+        {
+          "emoji": "⚖️",
+          "hanzi": "律师",
+          "pinyin": "lǜshī",
+          "pos": "n.",
+          "meaning": "luật sư"
+        },
+        {
+          "emoji": "🔁",
+          "hanzi": "仍",
+          "pinyin": "réng",
+          "pos": "adv.",
+          "meaning": "vẫn, vẫn còn"
+        },
+        {
+          "emoji": "⏰",
+          "hanzi": "准时",
+          "pinyin": "zhǔnshí",
+          "pos": "adj.",
+          "meaning": "đúng giờ"
+        },
+        {
+          "emoji": "🌐",
+          "hanzi": "网页",
+          "pinyin": "wǎngyè",
+          "pos": "n.",
+          "meaning": "trang web"
+        },
+        {
+          "emoji": "🎸",
+          "hanzi": "弹",
+          "pinyin": "tán",
+          "pos": "v.",
+          "meaning": "chơi, đánh (nhạc cụ)"
+        },
+        {
+          "emoji": "🎹",
+          "hanzi": "钢琴",
+          "pinyin": "gāngqín",
+          "pos": "n.",
+          "meaning": "đàn piano"
+        },
+        {
+          "emoji": "🔄",
+          "hanzi": "重新",
+          "pinyin": "chóngxīn",
+          "pos": "adv.",
+          "meaning": "lại, một lần nữa"
+        }
+      ],
+      "proper_nouns": [
+        {
+          "emoji": "🥋",
+          "hanzi": "太极拳",
+          "pinyin": "Tàijíquán",
+          "meaning": "Thái Cực Quyền"
+        },
+        {
+          "emoji": "📜",
+          "hanzi": "孔子",
+          "pinyin": "Kǒngzǐ",
+          "meaning": "Khổng Tử"
+        }
+      ]
+    },
+    {
+      "lesson": 12,
+      "title": "幸福的家庭",
+      "title_pinyin": "xìngfú de jiātíng",
+      "title_vi": "Gia đình hạnh phúc",
+      "word_count": 43,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "🧶",
+          "hanzi": "毛衣",
+          "pinyin": "máoyī",
+          "pos": "n.",
+          "meaning": "áo len"
+        },
+        {
+          "emoji": "👀",
+          "hanzi": "样子",
+          "pinyin": "yàngzi",
+          "pos": "n.",
+          "meaning": "kiểu dáng"
+        },
+        {
+          "emoji": "👌",
+          "hanzi": "适合",
+          "pinyin": "shìhé",
+          "pos": "v.",
+          "meaning": "phù hợp"
+        },
+        {
+          "emoji": "🧑‍💼",
+          "hanzi": "售货员",
+          "pinyin": "shòuhuòyuán",
+          "pos": "n.",
+          "meaning": "nhân viên bán hàng"
+        },
+        {
+          "emoji": "🏅",
+          "hanzi": "质量",
+          "pinyin": "zhìliàng",
+          "pos": "n.",
+          "meaning": "chất lượng"
+        },
+        {
+          "emoji": "💪",
+          "hanzi": "强",
+          "pinyin": "qiáng",
+          "pos": "adj.",
+          "meaning": "mạnh, hơn, tốt hơn"
+        },
+        {
+          "emoji": "🎆",
+          "hanzi": "年底",
+          "pinyin": "niándǐ",
+          "pos": "n.",
+          "meaning": "cuối năm"
+        },
+        {
+          "emoji": "🌕",
+          "hanzi": "全",
+          "pinyin": "quán",
+          "pos": "adj./adv.",
+          "meaning": "toàn bộ, hoàn toàn"
+        },
+        {
+          "emoji": "🏷️",
+          "hanzi": "打折",
+          "pinyin": "dǎzhé",
+          "pos": "v.",
+          "meaning": "giảm giá, chiết khấu"
+        },
+        {
+          "emoji": "💎",
+          "hanzi": "值",
+          "pinyin": "zhí",
+          "pos": "adj./v.",
+          "meaning": "xứng đáng, có giá trị"
+        },
+        {
+          "emoji": "🤔",
+          "hanzi": "估计",
+          "pinyin": "gūjì",
+          "pos": "v.",
+          "meaning": "ước tính, đoán"
+        },
+        {
+          "emoji": "📅",
+          "hanzi": "期",
+          "pinyin": "qī",
+          "pos": "m.",
+          "meaning": "kỳ, đợt (dùng cho sự việc theo định kỳ)"
+        },
+        {
+          "emoji": "🎧",
+          "hanzi": "听力",
+          "pinyin": "tīnglì",
+          "pos": "n.",
+          "meaning": "thính lực"
+        },
+        {
+          "emoji": "😩",
+          "hanzi": "烦",
+          "pinyin": "fán",
+          "pos": "adj./v.",
+          "meaning": "phiền muộn, bực bội; làm phiền"
+        },
+        {
+          "emoji": "👕",
+          "hanzi": "脱",
+          "pinyin": "tuō",
+          "pos": "v.",
+          "meaning": "cởi"
+        },
+        {
+          "emoji": "🪝",
+          "hanzi": "挂",
+          "pinyin": "guà",
+          "pos": "v.",
+          "meaning": "treo, móc"
+        },
+        {
+          "emoji": "😠",
+          "hanzi": "脾气",
+          "pinyin": "píqi",
+          "pos": "n.",
+          "meaning": "tính khí, nóng nảy"
+        },
+        {
+          "emoji": "😢",
+          "hanzi": "伤心",
+          "pinyin": "shāngxīn",
+          "pos": "adj.",
+          "meaning": "đau lòng, buồn bã"
+        },
+        {
+          "emoji": "🧐",
+          "hanzi": "批评",
+          "pinyin": "pīpíng",
+          "pos": "v.",
+          "meaning": "phê bình"
+        },
+        {
+          "emoji": "🙏",
+          "hanzi": "道歉",
+          "pinyin": "dàoqiàn",
+          "pos": "v.",
+          "meaning": "xin lỗi"
+        },
+        {
+          "emoji": "🏡",
+          "hanzi": "老家",
+          "pinyin": "lǎojiā",
+          "pos": "n.",
+          "meaning": "quê quán, quê hương"
+        },
+        {
+          "emoji": "📍",
+          "hanzi": "自",
+          "pinyin": "zì",
+          "pos": "prep.",
+          "meaning": "từ, từ khi"
+        },
+        {
+          "emoji": "👨‍👩",
+          "hanzi": "父母",
+          "pinyin": "fùmǔ",
+          "pos": "n.",
+          "meaning": "bố mẹ, cha mẹ"
+        },
+        {
+          "emoji": "👨‍👦",
+          "hanzi": "父子",
+          "pinyin": "fùzǐ",
+          "pos": "n.",
+          "meaning": "cha con, bố con"
+        },
+        {
+          "emoji": "👩‍👦",
+          "hanzi": "母子",
+          "pinyin": "mǔzǐ",
+          "pos": "n.",
+          "meaning": "mẹ con"
+        },
+        {
+          "emoji": "🌦️",
+          "hanzi": "无论",
+          "pinyin": "wúlùn",
+          "pos": "conj.",
+          "meaning": "bất kể, cho dù"
+        },
+        {
+          "emoji": "📜",
+          "hanzi": "条件",
+          "pinyin": "tiáojiàn",
+          "pos": "n.",
+          "meaning": "điều kiện"
+        },
+        {
+          "emoji": "✅",
+          "hanzi": "允许",
+          "pinyin": "yǔnxǔ",
+          "pos": "v.",
+          "meaning": "cho phép"
+        },
+        {
+          "emoji": "➕",
+          "hanzi": "另外",
+          "pinyin": "lìngwài",
+          "pos": "adv./pron./conj.",
+          "meaning": "khác; ngoài ra; hơn nữa"
+        },
+        {
+          "emoji": "🧼",
+          "hanzi": "卫生",
+          "pinyin": "wèishēng",
+          "pos": "n./adj.",
+          "meaning": "vệ sinh"
+        },
+        {
+          "emoji": "👩",
+          "hanzi": "母亲",
+          "pinyin": "mǔqīn",
+          "pos": "n.",
+          "meaning": "mẹ, người mẹ"
+        },
+        {
+          "emoji": "🛋️",
+          "hanzi": "待",
+          "pinyin": "dāi",
+          "pos": "v.",
+          "meaning": "ở, lưu lại"
+        },
+        {
+          "emoji": "🤲",
+          "hanzi": "将",
+          "pinyin": "jiāng",
+          "pos": "prep.",
+          "meaning": "dùng giống như từ \"把\""
+        },
+        {
+          "emoji": "🫗",
+          "hanzi": "闻",
+          "pinyin": "wén",
+          "pos": "v.",
+          "meaning": "ngửi"
+        },
+        {
+          "emoji": "🍜",
+          "hanzi": "味道",
+          "pinyin": "wèidào",
+          "pos": "n.",
+          "meaning": "mùi vị, hương vị"
+        },
+        {
+          "emoji": "🧊",
+          "hanzi": "冷静",
+          "pinyin": "lěngjìng",
+          "pos": "adj.",
+          "meaning": "bình tĩnh"
+        },
+        {
+          "emoji": "👃",
+          "hanzi": "鼻子",
+          "pinyin": "bízi",
+          "pos": "n.",
+          "meaning": "mũi"
+        },
+        {
+          "emoji": "👨",
+          "hanzi": "父亲",
+          "pinyin": "fùqīn",
+          "pos": "n.",
+          "meaning": "cha, bố"
+        },
+        {
+          "emoji": "🏙️",
+          "hanzi": "城",
+          "pinyin": "chéng",
+          "pos": "n.",
+          "meaning": "thành phố"
+        },
+        {
+          "emoji": "🐟",
+          "hanzi": "鲜",
+          "pinyin": "xiān",
+          "pos": "adj.",
+          "meaning": "ngon, tươi ngon"
+        },
+        {
+          "emoji": "🔥",
+          "hanzi": "暖",
+          "pinyin": "nuǎn",
+          "pos": "adj.",
+          "meaning": "ấm áp"
+        },
+        {
+          "emoji": "🦁",
+          "hanzi": "勇敢",
+          "pinyin": "yǒnggǎn",
+          "pos": "adj.",
+          "meaning": "dũng cảm"
+        },
+        {
+          "emoji": "🤝",
+          "hanzi": "商量",
+          "pinyin": "shāngliang",
+          "pos": "v.",
+          "meaning": "bàn bạc, thương lượng"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 13,
+      "title": "美好的日子",
+      "title_pinyin": "měihǎo de rìzi",
+      "title_vi": "Những ngày tuyệt vời",
+      "word_count": 43,
+      "proper_noun_count": 8,
+      "words": [
+        {
+          "emoji": "🐻",
+          "hanzi": "熊",
+          "pinyin": "xióng",
+          "pos": "n.",
+          "meaning": "gấu"
+        },
+        {
+          "emoji": "🐯",
+          "hanzi": "老虎",
+          "pinyin": "lǎohǔ",
+          "pos": "n.",
+          "meaning": "hổ"
+        },
+        {
+          "emoji": "📢",
+          "hanzi": "喊",
+          "pinyin": "hǎn",
+          "pos": "v.",
+          "meaning": "hét, gọi"
+        },
+        {
+          "emoji": "🏅",
+          "hanzi": "级",
+          "pinyin": "jí",
+          "pos": "m.",
+          "meaning": "cấp, bậc, hạng"
+        },
+        {
+          "emoji": "🌲",
+          "hanzi": "树林",
+          "pinyin": "shùlín",
+          "pos": "n.",
+          "meaning": "rừng cây"
+        },
+        {
+          "emoji": "🏞",
+          "hanzi": "景区",
+          "pinyin": "jǐngqū",
+          "pos": "n.",
+          "meaning": "khu danh lam thắng cảnh"
+        },
+        {
+          "emoji": "🗺",
+          "hanzi": "区",
+          "pinyin": "qū",
+          "pos": "n.",
+          "meaning": "khu, khu vực"
+        },
+        {
+          "emoji": "🌸",
+          "hanzi": "美",
+          "pinyin": "měi",
+          "pos": "adj.",
+          "meaning": "đẹp"
+        },
+        {
+          "emoji": "🎉",
+          "hanzi": "节假日",
+          "pinyin": "jiéjiàrì",
+          "pos": "n.",
+          "meaning": "ngày lễ tết"
+        },
+        {
+          "emoji": "💯",
+          "hanzi": "千万",
+          "pinyin": "qiānwàn",
+          "pos": "adv.",
+          "meaning": "nhất định, tuyệt đối"
+        },
+        {
+          "emoji": "🤡",
+          "hanzi": "开玩笑",
+          "pinyin": "kāi wánxiào",
+          "pos": "",
+          "meaning": "nói đùa, đùa giỡn"
+        },
+        {
+          "emoji": "🥮",
+          "hanzi": "月饼",
+          "pinyin": "yuèbing",
+          "pos": "n.",
+          "meaning": "bánh trung thu"
+        },
+        {
+          "emoji": "🍇",
+          "hanzi": "葡萄",
+          "pinyin": "pútao",
+          "pos": "n.",
+          "meaning": "nho"
+        },
+        {
+          "emoji": "👃",
+          "hanzi": "香",
+          "pinyin": "xiāng",
+          "pos": "adj.",
+          "meaning": "thơm"
+        },
+        {
+          "emoji": "🛣",
+          "hanzi": "街道",
+          "pinyin": "jiēdào",
+          "pos": "n.",
+          "meaning": "đường phố"
+        },
+        {
+          "emoji": "🎭",
+          "hanzi": "剧院",
+          "pinyin": "jùyuàn",
+          "pos": "n.",
+          "meaning": "nhà hát, rạp hát"
+        },
+        {
+          "emoji": "🎤",
+          "hanzi": "演出",
+          "pinyin": "yǎnchū",
+          "pos": "v.",
+          "meaning": "biểu diễn"
+        },
+        {
+          "emoji": "🏃",
+          "hanzi": "赶",
+          "pinyin": "gǎn",
+          "pos": "v.",
+          "meaning": "gặp đúng lúc, trùng hợp"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "巧",
+          "pinyin": "qiǎo",
+          "pos": "adj.",
+          "meaning": "đúng lúc, tình cờ, khéo"
+        },
+        {
+          "emoji": "👥",
+          "hanzi": "之中",
+          "pinyin": "zhīzhōng",
+          "pos": "n.",
+          "meaning": "trong số, giữa"
+        },
+        {
+          "emoji": "🚄",
+          "hanzi": "铁路",
+          "pinyin": "tiělù",
+          "pos": "n.",
+          "meaning": "đường sắt"
+        },
+        {
+          "emoji": "👷",
+          "hanzi": "人员",
+          "pinyin": "rényuán",
+          "pos": "n.",
+          "meaning": "nhân viên"
+        },
+        {
+          "emoji": "🔄",
+          "hanzi": "反向",
+          "pinyin": "fǎnxiàng",
+          "pos": "v.",
+          "meaning": "ngược chiều"
+        },
+        {
+          "emoji": "👨‍👩‍👧‍👦",
+          "hanzi": "团圆",
+          "pinyin": "tuányuán",
+          "pos": "v.",
+          "meaning": "đoàn tụ, sum họp"
+        },
+        {
+          "emoji": "⏱",
+          "hanzi": "左右",
+          "pinyin": "zuǒyòu",
+          "pos": "n.",
+          "meaning": "khoảng"
+        },
+        {
+          "emoji": "📏",
+          "hanzi": "大约",
+          "pinyin": "dàyuē",
+          "pos": "adv.",
+          "meaning": "khoảng chừng, đại khái"
+        },
+        {
+          "emoji": "🍖",
+          "hanzi": "烤",
+          "pinyin": "kǎo",
+          "pos": "v.",
+          "meaning": "nướng"
+        },
+        {
+          "emoji": "🍅",
+          "hanzi": "西红柿",
+          "pinyin": "xīhóngshì",
+          "pos": "n.",
+          "meaning": "cà chua"
+        },
+        {
+          "emoji": "✨",
+          "hanzi": "出现",
+          "pinyin": "chūxiàn",
+          "pos": "v.",
+          "meaning": "xuất hiện"
+        },
+        {
+          "emoji": "🎖",
+          "hanzi": "作为",
+          "pinyin": "zuòwéi",
+          "pos": "prep./v.",
+          "meaning": "với tư cách là; coi như"
+        },
+        {
+          "emoji": "🏮",
+          "hanzi": "传统",
+          "pinyin": "chuántǒng",
+          "pos": "adj./n.",
+          "meaning": "truyền thống"
+        },
+        {
+          "emoji": "🤝",
+          "hanzi": "有着",
+          "pinyin": "yǒuzhe",
+          "pos": "v.",
+          "meaning": "có"
+        },
+        {
+          "emoji": "💡",
+          "hanzi": "意义",
+          "pinyin": "yìyì",
+          "pos": "n.",
+          "meaning": "ý nghĩa"
+        },
+        {
+          "emoji": "🛬",
+          "hanzi": "到来",
+          "pinyin": "dàolái",
+          "pos": "v.",
+          "meaning": "đến, tới"
+        },
+        {
+          "emoji": "🍜",
+          "hanzi": "美食",
+          "pinyin": "měishí",
+          "pos": "n.",
+          "meaning": "món ngon, ẩm thực"
+        },
+        {
+          "emoji": "🥟",
+          "hanzi": "年夜饭",
+          "pinyin": "niányèfàn",
+          "pos": "n.",
+          "meaning": "bữa cơm tất niên"
+        },
+        {
+          "emoji": "💭",
+          "hanzi": "回忆",
+          "pinyin": "huíyì",
+          "pos": "v.",
+          "meaning": "hồi tưởng, nhớ lại"
+        },
+        {
+          "emoji": "🧸",
+          "hanzi": "童年",
+          "pinyin": "tóngnián",
+          "pos": "n.",
+          "meaning": "tuổi thơ, thời thơ ấu"
+        },
+        {
+          "emoji": "🧠",
+          "hanzi": "记忆",
+          "pinyin": "jìyì",
+          "pos": "n.",
+          "meaning": "ký ức, trí nhớ"
+        },
+        {
+          "emoji": "✅",
+          "hanzi": "已",
+          "pinyin": "yǐ",
+          "pos": "adv.",
+          "meaning": "đã"
+        },
+        {
+          "emoji": "👨‍💼",
+          "hanzi": "中年",
+          "pinyin": "zhōngnián",
+          "pos": "n.",
+          "meaning": "trung niên"
+        },
+        {
+          "emoji": "🕰",
+          "hanzi": "仍然",
+          "pinyin": "réngrán",
+          "pos": "adv.",
+          "meaning": "vẫn, vẫn còn"
+        },
+        {
+          "emoji": "👬",
+          "hanzi": "兄弟",
+          "pinyin": "xiōngdì",
+          "pos": "n.",
+          "meaning": "anh em trai"
+        }
+      ],
+      "proper_nouns": [
+        {
+          "emoji": "🐅",
+          "hanzi": "东北虎",
+          "pinyin": "Dōngběihǔ",
+          "meaning": "Hổ Đông Bắc"
+        },
+        {
+          "emoji": "🦁",
+          "hanzi": "北京野生动物园",
+          "pinyin": "Běijīng Yěshēng Dòngwùyuán",
+          "meaning": "Công viên Động vật hoang dã Bắc Kinh"
+        },
+        {
+          "emoji": "🌕",
+          "hanzi": "中秋节",
+          "pinyin": "Zhōngqiūjié",
+          "meaning": "Tết Trung thu"
+        },
+        {
+          "emoji": "🍁",
+          "hanzi": "加拿大",
+          "pinyin": "Jiānádà",
+          "meaning": "Canada"
+        },
+        {
+          "emoji": "🏮",
+          "hanzi": "元宵节",
+          "pinyin": "Yuánxiāojié",
+          "meaning": "Tết Nguyên tiêu"
+        },
+        {
+          "emoji": "🛶",
+          "hanzi": "端午节",
+          "pinyin": "Duānwǔjié",
+          "meaning": "Tết Đoan ngọ"
+        },
+        {
+          "emoji": "🎆",
+          "hanzi": "除夕",
+          "pinyin": "Chúxī",
+          "meaning": "Đêm Giao thừa"
+        },
+        {
+          "emoji": "📺",
+          "hanzi": "春晚",
+          "pinyin": "Chūnwǎn",
+          "meaning": "Đêm hội mừng Xuân (Xuân Vãn)"
+        }
+      ]
+    },
+    {
+      "lesson": 14,
+      "title": "合适才买",
+      "title_pinyin": "héshì cái mǎi",
+      "title_vi": "Phù hợp mới mua",
+      "word_count": 41,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "🍵",
+          "hanzi": "茶叶",
+          "pinyin": "cháyè",
+          "pos": "n.",
+          "meaning": "trà; lá trà"
+        },
+        {
+          "emoji": "🤔",
+          "hanzi": "究竟",
+          "pinyin": "jiūjìng",
+          "pos": "adv.",
+          "meaning": "rốt cuộc, chính xác"
+        },
+        {
+          "emoji": "✂",
+          "hanzi": "分为",
+          "pinyin": "fēnwéi",
+          "pos": "v.",
+          "meaning": "chia thành, phân thành"
+        },
+        {
+          "emoji": "🙇",
+          "hanzi": "抱歉",
+          "pinyin": "bàoqiàn",
+          "pos": "adj.",
+          "meaning": "xin lỗi, áy náy"
+        },
+        {
+          "emoji": "⏳",
+          "hanzi": "暂时",
+          "pinyin": "zànshí",
+          "pos": "adj.",
+          "meaning": "tạm thời"
+        },
+        {
+          "emoji": "🈵",
+          "hanzi": "满",
+          "pinyin": "mǎn",
+          "pos": "v./adj.",
+          "meaning": "đạt mức; đầy"
+        },
+        {
+          "emoji": "⚖",
+          "hanzi": "两",
+          "pinyin": "liǎng",
+          "pos": "m.",
+          "meaning": "lạng (đơn vị đo trọng lượng, bằng 50 gam)"
+        },
+        {
+          "emoji": "⬆",
+          "hanzi": "超过",
+          "pinyin": "chāoguò",
+          "pos": "v.",
+          "meaning": "vượt quá"
+        },
+        {
+          "emoji": "📦",
+          "hanzi": "盒子",
+          "pinyin": "hézi",
+          "pos": "n.",
+          "meaning": "hộp"
+        },
+        {
+          "emoji": "🎁",
+          "hanzi": "装",
+          "pinyin": "zhuāng",
+          "pos": "v.",
+          "meaning": "đựng, đóng gói; lắp đặt"
+        },
+        {
+          "emoji": "🙋",
+          "hanzi": "各位",
+          "pinyin": "gèwèi",
+          "pos": "pron.",
+          "meaning": "các vị, quý vị"
+        },
+        {
+          "emoji": "🛍",
+          "hanzi": "顾客",
+          "pinyin": "gùkè",
+          "pos": "n.",
+          "meaning": "khách hàng"
+        },
+        {
+          "emoji": "📖",
+          "hanzi": "本",
+          "pinyin": "běn",
+          "pos": "pron.",
+          "meaning": "này, bản thân"
+        },
+        {
+          "emoji": "🏖",
+          "hanzi": "假日",
+          "pinyin": "jiàrì",
+          "pos": "n.",
+          "meaning": "ngày lễ, kỳ nghỉ"
+        },
+        {
+          "emoji": "💲",
+          "hanzi": "低价",
+          "pinyin": "dījià",
+          "pos": "n.",
+          "meaning": "giá thấp, giá rẻ"
+        },
+        {
+          "emoji": "📣",
+          "hanzi": "促销",
+          "pinyin": "cùxiāo",
+          "pos": "v.",
+          "meaning": "khuyến mãi"
+        },
+        {
+          "emoji": "📻",
+          "hanzi": "广播",
+          "pinyin": "guǎngbō",
+          "pos": "n./v.",
+          "meaning": "phát thanh, thông báo"
+        },
+        {
+          "emoji": "➖",
+          "hanzi": "减",
+          "pinyin": "jiǎn",
+          "pos": "v.",
+          "meaning": "giảm"
+        },
+        {
+          "emoji": "📺",
+          "hanzi": "广告",
+          "pinyin": "guǎnggào",
+          "pos": "n.",
+          "meaning": "quảng cáo"
+        },
+        {
+          "emoji": "🥇",
+          "hanzi": "首先",
+          "pinyin": "shǒuxiān",
+          "pos": "adv.",
+          "meaning": "trước tiên, đầu tiên"
+        },
+        {
+          "emoji": "🏷",
+          "hanzi": "牌子",
+          "pinyin": "páizi",
+          "pos": "n.",
+          "meaning": "thương hiệu, nhãn hiệu"
+        },
+        {
+          "emoji": "📉",
+          "hanzi": "降价",
+          "pinyin": "jiàngjià",
+          "pos": "v.",
+          "meaning": "giảm giá"
+        },
+        {
+          "emoji": "👗",
+          "hanzi": "样式",
+          "pinyin": "yàngshì",
+          "pos": "n.",
+          "meaning": "kiểu dáng"
+        },
+        {
+          "emoji": "💰",
+          "hanzi": "价钱",
+          "pinyin": "jiàqián",
+          "pos": "n.",
+          "meaning": "giá cả"
+        },
+        {
+          "emoji": "🏢",
+          "hanzi": "商业",
+          "pinyin": "shāngyè",
+          "pos": "n.",
+          "meaning": "thương mại, kinh doanh"
+        },
+        {
+          "emoji": "🛒",
+          "hanzi": "商品",
+          "pinyin": "shāngpǐn",
+          "pos": "n.",
+          "meaning": "hàng hóa, sản phẩm"
+        },
+        {
+          "emoji": "🗂",
+          "hanzi": "种类",
+          "pinyin": "zhǒnglèi",
+          "pos": "n.",
+          "meaning": "chủng loại, loại"
+        },
+        {
+          "emoji": "🎲",
+          "hanzi": "盲盒",
+          "pinyin": "mánghé",
+          "pos": "n.",
+          "meaning": "hộp mù"
+        },
+        {
+          "emoji": "🕳",
+          "hanzi": "缺",
+          "pinyin": "quē",
+          "pos": "v.",
+          "meaning": "thiếu, hết"
+        },
+        {
+          "emoji": "🔢",
+          "hanzi": "许多",
+          "pinyin": "xǔduō",
+          "pos": "num.",
+          "meaning": "rất nhiều, nhiều"
+        },
+        {
+          "emoji": "🗣",
+          "hanzi": "表示",
+          "pinyin": "biǎoshì",
+          "pos": "v.",
+          "meaning": "biểu thị, bày tỏ"
+        },
+        {
+          "emoji": "➕",
+          "hanzi": "加上",
+          "pinyin": "jiāshàng",
+          "pos": "conj.",
+          "meaning": "cộng thêm, hơn nữa"
+        },
+        {
+          "emoji": "😐",
+          "hanzi": "态度",
+          "pinyin": "tàidù",
+          "pos": "n.",
+          "meaning": "thái độ"
+        },
+        {
+          "emoji": "🫂",
+          "hanzi": "友好",
+          "pinyin": "yǒuhǎo",
+          "pos": "adj.",
+          "meaning": "thân thiện"
+        },
+        {
+          "emoji": "🪄",
+          "hanzi": "使得",
+          "pinyin": "shǐde",
+          "pos": "v.",
+          "meaning": "khiến cho, làm cho"
+        },
+        {
+          "emoji": "🧑",
+          "hanzi": "者",
+          "pinyin": "zhě",
+          "pos": "part.",
+          "meaning": "người (hậu tố chỉ người)"
+        },
+        {
+          "emoji": "🔍",
+          "hanzi": "仔细",
+          "pinyin": "zǐxì",
+          "pos": "adj.",
+          "meaning": "cẩn thận, tỉ mỉ"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "对于",
+          "pinyin": "duìyú",
+          "pos": "prep.",
+          "meaning": "đối với, về"
+        },
+        {
+          "emoji": "🌗",
+          "hanzi": "不光",
+          "pinyin": "bùguāng",
+          "pos": "conj./adv.",
+          "meaning": "không chỉ, không những"
+        },
+        {
+          "emoji": "🧥",
+          "hanzi": "外套",
+          "pinyin": "wàitào",
+          "pos": "n.",
+          "meaning": "áo khoác"
+        },
+        {
+          "emoji": "🧦",
+          "hanzi": "袜子",
+          "pinyin": "wàzi",
+          "pos": "n.",
+          "meaning": "tất, vớ"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 15,
+      "title": "我去应聘了",
+      "title_pinyin": "wǒ qù yìngpìn le",
+      "title_vi": "Tôi đi ứng tuyển rồi",
+      "word_count": 37,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "📝",
+          "hanzi": "期中",
+          "pinyin": "qīzhōng",
+          "pos": "n.",
+          "meaning": "giữa kỳ"
+        },
+        {
+          "emoji": "💊",
+          "hanzi": "医药",
+          "pinyin": "yīyào",
+          "pos": "n.",
+          "meaning": "y dược, thuốc"
+        },
+        {
+          "emoji": "📄",
+          "hanzi": "应聘",
+          "pinyin": "yìngpìn",
+          "pos": "v.",
+          "meaning": "ứng tuyển"
+        },
+        {
+          "emoji": "📢",
+          "hanzi": "招聘",
+          "pinyin": "zhāopìn",
+          "pos": "v.",
+          "meaning": "tuyển dụng"
+        },
+        {
+          "emoji": "💻",
+          "hanzi": "实习",
+          "pinyin": "shíxí",
+          "pos": "v.",
+          "meaning": "thực tập"
+        },
+        {
+          "emoji": "🤔",
+          "hanzi": "考虑",
+          "pinyin": "kǎolǜ",
+          "pos": "v.",
+          "meaning": "cân nhắc, suy nghĩ"
+        },
+        {
+          "emoji": "🏢",
+          "hanzi": "单位",
+          "pinyin": "dānwèi",
+          "pos": "n.",
+          "meaning": "đơn vị, cơ quan"
+        },
+        {
+          "emoji": "🎓",
+          "hanzi": "毕业生",
+          "pinyin": "bìyèshēng",
+          "pos": "n.",
+          "meaning": "sinh viên tốt nghiệp"
+        },
+        {
+          "emoji": "🧭",
+          "hanzi": "经历",
+          "pinyin": "jīnglì",
+          "pos": "n./v.",
+          "meaning": "kinh nghiệm; trải qua"
+        },
+        {
+          "emoji": "📰",
+          "hanzi": "消息",
+          "pinyin": "xiāoxi",
+          "pos": "n.",
+          "meaning": "tin tức, thông tin"
+        },
+        {
+          "emoji": "✍️",
+          "hanzi": "报名",
+          "pinyin": "bàomíng",
+          "pos": "v.",
+          "meaning": "đăng ký"
+        },
+        {
+          "emoji": "🖊️",
+          "hanzi": "填写",
+          "pinyin": "tiánxiě",
+          "pos": "v.",
+          "meaning": "điền"
+        },
+        {
+          "emoji": "📋",
+          "hanzi": "笔试",
+          "pinyin": "bǐshì",
+          "pos": "v.",
+          "meaning": "thi viết"
+        },
+        {
+          "emoji": "🗣️",
+          "hanzi": "面试",
+          "pinyin": "miànshì",
+          "pos": "v.",
+          "meaning": "phỏng vấn"
+        },
+        {
+          "emoji": "💬",
+          "hanzi": "答",
+          "pinyin": "dá",
+          "pos": "v.",
+          "meaning": "trả lời"
+        },
+        {
+          "emoji": "👉",
+          "hanzi": "由",
+          "pinyin": "yóu",
+          "pos": "prep.",
+          "meaning": "do, bởi"
+        },
+        {
+          "emoji": "🏬",
+          "hanzi": "部门",
+          "pinyin": "bùmén",
+          "pos": "n.",
+          "meaning": "bộ phận, phòng ban"
+        },
+        {
+          "emoji": "👔",
+          "hanzi": "负责人",
+          "pinyin": "fùzérén",
+          "pos": "n.",
+          "meaning": "người phụ trách"
+        },
+        {
+          "emoji": "🔀",
+          "hanzi": "不论",
+          "pinyin": "búlùn",
+          "pos": "conj.",
+          "meaning": "bất luận, bất kể"
+        },
+        {
+          "emoji": "✅",
+          "hanzi": "肯定",
+          "pinyin": "kěndìng",
+          "pos": "adv./adj.",
+          "meaning": "chắc chắn, khẳng định"
+        },
+        {
+          "emoji": "📱",
+          "hanzi": "短信",
+          "pinyin": "duǎnxìn",
+          "pos": "n.",
+          "meaning": "tin nhắn"
+        },
+        {
+          "emoji": "🤩",
+          "hanzi": "激动",
+          "pinyin": "jīdòng",
+          "pos": "adj./v.",
+          "meaning": "xúc động; làm xúc động"
+        },
+        {
+          "emoji": "🗑️",
+          "hanzi": "扔",
+          "pinyin": "rēng",
+          "pos": "v.",
+          "meaning": "ném, vứt"
+        },
+        {
+          "emoji": "💇",
+          "hanzi": "理发",
+          "pinyin": "lǐfà",
+          "pos": "v.",
+          "meaning": "cắt tóc"
+        },
+        {
+          "emoji": "🪞",
+          "hanzi": "镜子",
+          "pinyin": "jìngzi",
+          "pos": "n.",
+          "meaning": "gương"
+        },
+        {
+          "emoji": "🙋",
+          "hanzi": "自我",
+          "pinyin": "zìwǒ",
+          "pos": "pron.",
+          "meaning": "bản thân, tự mình"
+        },
+        {
+          "emoji": "💪",
+          "hanzi": "能够",
+          "pinyin": "nénggòu",
+          "pos": "v.",
+          "meaning": "có thể"
+        },
+        {
+          "emoji": "🛠️",
+          "hanzi": "运用",
+          "pinyin": "yùnyòng",
+          "pos": "v.",
+          "meaning": "vận dụng, sử dụng"
+        },
+        {
+          "emoji": "🏭",
+          "hanzi": "工厂",
+          "pinyin": "gōngchǎng",
+          "pos": "n.",
+          "meaning": "nhà máy, công xưởng"
+        },
+        {
+          "emoji": "📜",
+          "hanzi": "规定",
+          "pinyin": "guīdìng",
+          "pos": "n./v.",
+          "meaning": "quy định"
+        },
+        {
+          "emoji": "🏫",
+          "hanzi": "课堂",
+          "pinyin": "kètáng",
+          "pos": "n.",
+          "meaning": "lớp học, phòng học"
+        },
+        {
+          "emoji": "💯",
+          "hanzi": "完全",
+          "pinyin": "wánquán",
+          "pos": "adv./adj.",
+          "meaning": "hoàn toàn"
+        },
+        {
+          "emoji": "🌰",
+          "hanzi": "例如",
+          "pinyin": "lìrú",
+          "pos": "v.",
+          "meaning": "ví dụ"
+        },
+        {
+          "emoji": "⚖️",
+          "hanzi": "不如",
+          "pinyin": "bùrú",
+          "pos": "v.",
+          "meaning": "không bằng, chi bằng"
+        },
+        {
+          "emoji": "🔍",
+          "hanzi": "细节",
+          "pinyin": "xìjié",
+          "pos": "n.",
+          "meaning": "chi tiết"
+        },
+        {
+          "emoji": "🔑",
+          "hanzi": "答案",
+          "pinyin": "dá'àn",
+          "pos": "n.",
+          "meaning": "đáp án, câu trả lời"
+        },
+        {
+          "emoji": "👷",
+          "hanzi": "职业",
+          "pinyin": "zhíyè",
+          "pos": "n.",
+          "meaning": "nghề nghiệp"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 16,
+      "title": "计划赶不上变化",
+      "title_pinyin": "jìhuà gǎn bù shàng biànhuà",
+      "title_vi": "Kế hoạch không theo kịp thay đổi",
+      "word_count": 41,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "💭",
+          "hanzi": "本来",
+          "pinyin": "běnlái",
+          "pos": "adv./adj.",
+          "meaning": "vốn dĩ, ban đầu"
+        },
+        {
+          "emoji": "🙇",
+          "hanzi": "只好",
+          "pinyin": "zhǐhǎo",
+          "pos": "adv.",
+          "meaning": "đành phải, chỉ còn cách"
+        },
+        {
+          "emoji": "🏃",
+          "hanzi": "赶上",
+          "pinyin": "gǎnshàng",
+          "pos": "v.",
+          "meaning": "theo kịp, đuổi kịp"
+        },
+        {
+          "emoji": "🧳",
+          "hanzi": "旅行",
+          "pinyin": "lǚxíng",
+          "pos": "v.",
+          "meaning": "du lịch"
+        },
+        {
+          "emoji": "⏳",
+          "hanzi": "推迟",
+          "pinyin": "tuīchí",
+          "pos": "v.",
+          "meaning": "hoãn lại, lùi lại"
+        },
+        {
+          "emoji": "❌",
+          "hanzi": "取消",
+          "pinyin": "qǔxiāo",
+          "pos": "v.",
+          "meaning": "hủy bỏ"
+        },
+        {
+          "emoji": "😔",
+          "hanzi": "可惜",
+          "pinyin": "kěxī",
+          "pos": "adj.",
+          "meaning": "đáng tiếc"
+        },
+        {
+          "emoji": "👍",
+          "hanzi": "确实",
+          "pinyin": "quèshí",
+          "pos": "adv.",
+          "meaning": "quả thực, thực sự"
+        },
+        {
+          "emoji": "🕰️",
+          "hanzi": "等到",
+          "pinyin": "děngdào",
+          "pos": "prep.",
+          "meaning": "đợi đến khi"
+        },
+        {
+          "emoji": "🌅",
+          "hanzi": "早晨",
+          "pinyin": "zǎochen",
+          "pos": "n.",
+          "meaning": "buổi sáng, sáng sớm"
+        },
+        {
+          "emoji": "⚡",
+          "hanzi": "忽然",
+          "pinyin": "hūrán",
+          "pos": "adv.",
+          "meaning": "bỗng nhiên, đột nhiên"
+        },
+        {
+          "emoji": "📈",
+          "hanzi": "增加",
+          "pinyin": "zēngjiā",
+          "pos": "v.",
+          "meaning": "tăng thêm, gia tăng"
+        },
+        {
+          "emoji": "🎚️",
+          "hanzi": "调整",
+          "pinyin": "tiáozhěng",
+          "pos": "v.",
+          "meaning": "điều chỉnh"
+        },
+        {
+          "emoji": "🚫",
+          "hanzi": "错误",
+          "pinyin": "cuòwù",
+          "pos": "n./adj.",
+          "meaning": "sai lầm; sai"
+        },
+        {
+          "emoji": "➕",
+          "hanzi": "并且",
+          "pinyin": "bìngqiě",
+          "pos": "conj.",
+          "meaning": "hơn nữa, đồng thời"
+        },
+        {
+          "emoji": "💡",
+          "hanzi": "例子",
+          "pinyin": "lìzi",
+          "pos": "n.",
+          "meaning": "ví dụ"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "关键",
+          "pinyin": "guānjiàn",
+          "pos": "n./adj.",
+          "meaning": "mấu chốt, then chốt"
+        },
+        {
+          "emoji": "🔬",
+          "hanzi": "详细",
+          "pinyin": "xiángxì",
+          "pos": "adj.",
+          "meaning": "chi tiết, tỉ mỉ"
+        },
+        {
+          "emoji": "🗓️",
+          "hanzi": "时间表",
+          "pinyin": "shíjiānbiǎo",
+          "pos": "n.",
+          "meaning": "thời gian biểu, lịch trình"
+        },
+        {
+          "emoji": "🤞",
+          "hanzi": "把握",
+          "pinyin": "bǎwò",
+          "pos": "n.",
+          "meaning": "sự chắc chắn, nắm chắc"
+        },
+        {
+          "emoji": "🔄",
+          "hanzi": "相反",
+          "pinyin": "xiāngfǎn",
+          "pos": "conj./adj.",
+          "meaning": "ngược lại; trái ngược"
+        },
+        {
+          "emoji": "🧩",
+          "hanzi": "部分",
+          "pinyin": "bùfen",
+          "pos": "n.",
+          "meaning": "bộ phận, phần"
+        },
+        {
+          "emoji": "😌",
+          "hanzi": "轻松",
+          "pinyin": "qīngsōng",
+          "pos": "adj.",
+          "meaning": "thoải mái, nhẹ nhàng"
+        },
+        {
+          "emoji": "📏",
+          "hanzi": "标准",
+          "pinyin": "biāozhǔn",
+          "pos": "adj./n.",
+          "meaning": "tiêu chuẩn"
+        },
+        {
+          "emoji": "👮",
+          "hanzi": "严格",
+          "pinyin": "yángé",
+          "pos": "adj./v.",
+          "meaning": "nghiêm khắc, nghiêm ngặt"
+        },
+        {
+          "emoji": "🏆",
+          "hanzi": "取得",
+          "pinyin": "qǔdé",
+          "pos": "v.",
+          "meaning": "giành được, đạt được"
+        },
+        {
+          "emoji": "🤷",
+          "hanzi": "说不定",
+          "pinyin": "shuōbudìng",
+          "pos": "adv.",
+          "meaning": "biết đâu, có lẽ"
+        },
+        {
+          "emoji": "🤸",
+          "hanzi": "灵活",
+          "pinyin": "línghuó",
+          "pos": "adj.",
+          "meaning": "linh hoạt"
+        },
+        {
+          "emoji": "🌐",
+          "hanzi": "一切",
+          "pinyin": "yíqiè",
+          "pos": "pron.",
+          "meaning": "tất cả, mọi thứ"
+        },
+        {
+          "emoji": "↩️",
+          "hanzi": "却",
+          "pinyin": "què",
+          "pos": "adv.",
+          "meaning": "nhưng, lại"
+        },
+        {
+          "emoji": "😤",
+          "hanzi": "不得不",
+          "pinyin": "bùdébù",
+          "pos": "adv.",
+          "meaning": "đành phải, buộc phải"
+        },
+        {
+          "emoji": "📅",
+          "hanzi": "约",
+          "pinyin": "yuē",
+          "pos": "v./adv.",
+          "meaning": "hẹn; khoảng"
+        },
+        {
+          "emoji": "🚧",
+          "hanzi": "不便",
+          "pinyin": "búbiàn",
+          "pos": "adj./v.",
+          "meaning": "bất tiện, không tiện"
+        },
+        {
+          "emoji": "😞",
+          "hanzi": "失望",
+          "pinyin": "shīwàng",
+          "pos": "adj./v.",
+          "meaning": "thất vọng"
+        },
+        {
+          "emoji": "🎲",
+          "hanzi": "也许",
+          "pinyin": "yěxǔ",
+          "pos": "adv.",
+          "meaning": "có lẽ, biết đâu"
+        },
+        {
+          "emoji": "🚶",
+          "hanzi": "逛",
+          "pinyin": "guàng",
+          "pos": "v.",
+          "meaning": "dạo, đi dạo"
+        },
+        {
+          "emoji": "🎉",
+          "hanzi": "有趣",
+          "pinyin": "yǒuqù",
+          "pos": "adj.",
+          "meaning": "thú vị, hay"
+        },
+        {
+          "emoji": "👀",
+          "hanzi": "观看",
+          "pinyin": "guānkàn",
+          "pos": "v.",
+          "meaning": "xem, theo dõi"
+        },
+        {
+          "emoji": "🎬",
+          "hanzi": "部",
+          "pinyin": "bù",
+          "pos": "m.",
+          "meaning": "bộ (dùng cho sách, phim...)"
+        },
+        {
+          "emoji": "🙅",
+          "hanzi": "无法",
+          "pinyin": "wúfǎ",
+          "pos": "v.",
+          "meaning": "không thể, không cách nào"
+        },
+        {
+          "emoji": "🤝",
+          "hanzi": "接受",
+          "pinyin": "jiēshòu",
+          "pos": "v.",
+          "meaning": "chấp nhận, tiếp nhận"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 17,
+      "title": "运动让我更健康",
+      "title_pinyin": "yùndòng ràng wǒ gèng jiànkāng",
+      "title_vi": "Vận động giúp tôi khỏe mạnh hơn",
+      "word_count": 41,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "🚶",
+          "hanzi": "路过",
+          "pinyin": "lùguò",
+          "pos": "v.",
+          "meaning": "đi ngang qua, đi qua"
+        },
+        {
+          "emoji": "🚌",
+          "hanzi": "趟",
+          "pinyin": "tàng",
+          "pos": "m.",
+          "meaning": "chuyến, lượt (lượng từ)"
+        },
+        {
+          "emoji": "🏋️",
+          "hanzi": "健身房",
+          "pinyin": "jiànshēnfáng",
+          "pos": "n.",
+          "meaning": "phòng tập thể hình, phòng gym"
+        },
+        {
+          "emoji": "💪",
+          "hanzi": "健身",
+          "pinyin": "jiànshēn",
+          "pos": "v.",
+          "meaning": "tập thể hình, rèn luyện sức khỏe"
+        },
+        {
+          "emoji": "⚖️",
+          "hanzi": "体重",
+          "pinyin": "tǐzhòng",
+          "pos": "n.",
+          "meaning": "cân nặng, trọng lượng cơ thể"
+        },
+        {
+          "emoji": "🎫",
+          "hanzi": "会员",
+          "pinyin": "huìyuán",
+          "pos": "n.",
+          "meaning": "hội viên, thành viên"
+        },
+        {
+          "emoji": "🍪",
+          "hanzi": "饼干",
+          "pinyin": "bǐnggān",
+          "pos": "n.",
+          "meaning": "bánh quy"
+        },
+        {
+          "emoji": "🥛",
+          "hanzi": "酸奶",
+          "pinyin": "suānnǎi",
+          "pos": "n.",
+          "meaning": "sữa chua"
+        },
+        {
+          "emoji": "🧃",
+          "hanzi": "果汁",
+          "pinyin": "guǒzhī",
+          "pos": "n.",
+          "meaning": "nước ép trái cây"
+        },
+        {
+          "emoji": "🧑‍🏫",
+          "hanzi": "教练",
+          "pinyin": "jiàoliàn",
+          "pos": "n.",
+          "meaning": "huấn luyện viên"
+        },
+        {
+          "emoji": "🤸",
+          "hanzi": "动作",
+          "pinyin": "dòngzuò",
+          "pos": "n.",
+          "meaning": "động tác"
+        },
+        {
+          "emoji": "🔬",
+          "hanzi": "科学",
+          "pinyin": "kēxué",
+          "pos": "adj./n.",
+          "meaning": "khoa học"
+        },
+        {
+          "emoji": "🤕",
+          "hanzi": "受伤",
+          "pinyin": "shòushāng",
+          "pos": "v.",
+          "meaning": "bị thương"
+        },
+        {
+          "emoji": "🏟️",
+          "hanzi": "操场",
+          "pinyin": "cāochǎng",
+          "pos": "n.",
+          "meaning": "sân tập, sân thể thao"
+        },
+        {
+          "emoji": "🧩",
+          "hanzi": "其中",
+          "pinyin": "qízhōng",
+          "pos": "n.",
+          "meaning": "trong đó"
+        },
+        {
+          "emoji": "🔗",
+          "hanzi": "之",
+          "pinyin": "zhī",
+          "pos": "part.",
+          "meaning": "dùng giữa định ngữ và trung tâm ngữ (của)"
+        },
+        {
+          "emoji": "🔥",
+          "hanzi": "火",
+          "pinyin": "huǒ",
+          "pos": "adj./n.",
+          "meaning": "ăn khách, hút khách; lửa"
+        },
+        {
+          "emoji": "👍",
+          "hanzi": "好处",
+          "pinyin": "hǎochù",
+          "pos": "n.",
+          "meaning": "lợi ích, ích lợi"
+        },
+        {
+          "emoji": "🛠️",
+          "hanzi": "设备",
+          "pinyin": "shèbèi",
+          "pos": "n.",
+          "meaning": "thiết bị"
+        },
+        {
+          "emoji": "🧍",
+          "hanzi": "全身",
+          "pinyin": "quánshēn",
+          "pos": "n.",
+          "meaning": "toàn thân"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "准确",
+          "pinyin": "zhǔnquè",
+          "pos": "adj.",
+          "meaning": "chính xác"
+        },
+        {
+          "emoji": "☝️",
+          "hanzi": "仅仅",
+          "pinyin": "jǐnjǐn",
+          "pos": "adv.",
+          "meaning": "chỉ, duy chỉ"
+        },
+        {
+          "emoji": "🌟",
+          "hanzi": "表扬",
+          "pinyin": "biǎoyáng",
+          "pos": "v.",
+          "meaning": "khen ngợi, biểu dương"
+        },
+        {
+          "emoji": "📈",
+          "hanzi": "进步",
+          "pinyin": "jìnbù",
+          "pos": "v./adj.",
+          "meaning": "tiến bộ"
+        },
+        {
+          "emoji": "📣",
+          "hanzi": "鼓励",
+          "pinyin": "gǔlì",
+          "pos": "v.",
+          "meaning": "khuyến khích, cổ vũ"
+        },
+        {
+          "emoji": "😎",
+          "hanzi": "帅",
+          "pinyin": "shuài",
+          "pos": "adj.",
+          "meaning": "đẹp trai, bảnh trai"
+        },
+        {
+          "emoji": "🏓",
+          "hanzi": "乒乓球",
+          "pinyin": "pīngpāngqiú",
+          "pos": "n.",
+          "meaning": "bóng bàn"
+        },
+        {
+          "emoji": "👥",
+          "hanzi": "队",
+          "pinyin": "duì",
+          "pos": "n.",
+          "meaning": "đội"
+        },
+        {
+          "emoji": "📋",
+          "hanzi": "项",
+          "pinyin": "xiàng",
+          "pos": "m.",
+          "meaning": "mục, hạng mục (lượng từ)"
+        },
+        {
+          "emoji": "🏆",
+          "hanzi": "赢得",
+          "pinyin": "yíngdé",
+          "pos": "v.",
+          "meaning": "giành được, thắng được"
+        },
+        {
+          "emoji": "📛",
+          "hanzi": "叫作",
+          "pinyin": "jiàozuò",
+          "pos": "v.",
+          "meaning": "được gọi là"
+        },
+        {
+          "emoji": "💭",
+          "hanzi": "梦",
+          "pinyin": "mèng",
+          "pos": "n./v.",
+          "meaning": "giấc mơ, mộng"
+        },
+        {
+          "emoji": "🔁",
+          "hanzi": "不断",
+          "pinyin": "búduàn",
+          "pos": "adv./v.",
+          "meaning": "không ngừng, liên tục"
+        },
+        {
+          "emoji": "🤝",
+          "hanzi": "队员",
+          "pinyin": "duìyuán",
+          "pos": "n.",
+          "meaning": "đội viên, thành viên đội"
+        },
+        {
+          "emoji": "🎽",
+          "hanzi": "训练",
+          "pinyin": "xùnliàn",
+          "pos": "v.",
+          "meaning": "huấn luyện, rèn luyện"
+        },
+        {
+          "emoji": "⚽",
+          "hanzi": "球队",
+          "pinyin": "qiúduì",
+          "pos": "n.",
+          "meaning": "đội bóng"
+        },
+        {
+          "emoji": "🙌",
+          "hanzi": "球迷",
+          "pinyin": "qiúmí",
+          "pos": "n.",
+          "meaning": "người hâm mộ bóng, cổ động viên"
+        },
+        {
+          "emoji": "🌠",
+          "hanzi": "梦想",
+          "pinyin": "mèngxiǎng",
+          "pos": "n./v.",
+          "meaning": "ước mơ, mơ ước"
+        },
+        {
+          "emoji": "🥇",
+          "hanzi": "大赛",
+          "pinyin": "dàsài",
+          "pos": "n.",
+          "meaning": "giải đấu lớn, đại hội"
+        },
+        {
+          "emoji": "✌️",
+          "hanzi": "赢",
+          "pinyin": "yíng",
+          "pos": "v.",
+          "meaning": "thắng, giành chiến thắng"
+        },
+        {
+          "emoji": "➕",
+          "hanzi": "连",
+          "pinyin": "lián",
+          "pos": "prep.",
+          "meaning": "ngay cả, đến cả"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 18,
+      "title": "科技改变生活",
+      "title_pinyin": "kējì gǎibiàn shēnghuó",
+      "title_vi": "Khoa học công nghệ thay đổi cuộc sống",
+      "word_count": 39,
+      "proper_noun_count": 0,
+      "words": [
+        {
+          "emoji": "🤔",
+          "hanzi": "猜",
+          "pinyin": "cāi",
+          "pos": "v.",
+          "meaning": "đoán"
+        },
+        {
+          "emoji": "🚲",
+          "hanzi": "共享单车",
+          "pinyin": "gòngxiǎng dānchē",
+          "pos": "n.",
+          "meaning": "xe đạp chia sẻ"
+        },
+        {
+          "emoji": "🚪",
+          "hanzi": "出口",
+          "pinyin": "chūkǒu",
+          "pos": "n.",
+          "meaning": "lối ra, cửa ra"
+        },
+        {
+          "emoji": "👐",
+          "hanzi": "推",
+          "pinyin": "tuī",
+          "pos": "v.",
+          "meaning": "đẩy, dắt"
+        },
+        {
+          "emoji": "🎯",
+          "hanzi": "对",
+          "pinyin": "duì",
+          "pos": "v.",
+          "meaning": "hướng về, chĩa vào"
+        },
+        {
+          "emoji": "📱",
+          "hanzi": "二维码",
+          "pinyin": "èrwéimǎ",
+          "pos": "n.",
+          "meaning": "mã QR"
+        },
+        {
+          "emoji": "📝",
+          "hanzi": "注册",
+          "pinyin": "zhùcè",
+          "pos": "v.",
+          "meaning": "đăng ký"
+        },
+        {
+          "emoji": "💰",
+          "hanzi": "费用",
+          "pinyin": "fèiyong",
+          "pos": "n.",
+          "meaning": "chi phí, phí"
+        },
+        {
+          "emoji": "📖",
+          "hanzi": "说明",
+          "pinyin": "shuōmíng",
+          "pos": "n./v.",
+          "meaning": "hướng dẫn, thuyết minh; giải thích"
+        },
+        {
+          "emoji": "💼",
+          "hanzi": "办事",
+          "pinyin": "bànshì",
+          "pos": "v.",
+          "meaning": "giải quyết công việc, đi làm việc"
+        },
+        {
+          "emoji": "😅",
+          "hanzi": "差点儿",
+          "pinyin": "chàdiǎnr",
+          "pos": "adv.",
+          "meaning": "suýt chút nữa, thiếu chút nữa"
+        },
+        {
+          "emoji": "📸",
+          "hanzi": "拍",
+          "pinyin": "pāi",
+          "pos": "v.",
+          "meaning": "quay, chụp"
+        },
+        {
+          "emoji": "🙋",
+          "hanzi": "各个",
+          "pinyin": "gègè",
+          "pos": "pron./adv.",
+          "meaning": "mỗi, từng"
+        },
+        {
+          "emoji": "👪",
+          "hanzi": "小组",
+          "pinyin": "xiǎozǔ",
+          "pos": "n.",
+          "meaning": "tổ, nhóm nhỏ"
+        },
+        {
+          "emoji": "💬",
+          "hanzi": "讨论",
+          "pinyin": "tǎolùn",
+          "pos": "v.",
+          "meaning": "thảo luận"
+        },
+        {
+          "emoji": "🎭",
+          "hanzi": "演",
+          "pinyin": "yǎn",
+          "pos": "v.",
+          "meaning": "diễn, đóng vai"
+        },
+        {
+          "emoji": "👨‍🍳",
+          "hanzi": "厨师",
+          "pinyin": "chúshī",
+          "pos": "n.",
+          "meaning": "đầu bếp"
+        },
+        {
+          "emoji": "🗺️",
+          "hanzi": "各地",
+          "pinyin": "gèdì",
+          "pos": "n.",
+          "meaning": "các nơi, khắp nơi"
+        },
+        {
+          "emoji": "🌟",
+          "hanzi": "著名",
+          "pinyin": "zhùmíng",
+          "pos": "adj.",
+          "meaning": "nổi tiếng"
+        },
+        {
+          "emoji": "🥟",
+          "hanzi": "小吃",
+          "pinyin": "xiǎochī",
+          "pos": "n.",
+          "meaning": "đồ ăn vặt, món ăn nhẹ"
+        },
+        {
+          "emoji": "🌐",
+          "hanzi": "互联网",
+          "pinyin": "hùliánwǎng",
+          "pos": "n.",
+          "meaning": "mạng Internet"
+        },
+        {
+          "emoji": "👍",
+          "hanzi": "点赞",
+          "pinyin": "diǎnzàn",
+          "pos": "v.",
+          "meaning": "bấm thích, thả tim"
+        },
+        {
+          "emoji": "🥽",
+          "hanzi": "AI眼镜",
+          "pinyin": "AI yǎnjìng",
+          "pos": "",
+          "meaning": "kính AI"
+        },
+        {
+          "emoji": "🖨️",
+          "hanzi": "3D打印机",
+          "pinyin": "3D dǎyìnjī",
+          "pos": "",
+          "meaning": "máy in 3D"
+        },
+        {
+          "emoji": "🏠",
+          "hanzi": "上门",
+          "pinyin": "shàngmén",
+          "pos": "v.",
+          "meaning": "đến tận nhà, tận nơi"
+        },
+        {
+          "emoji": "❓",
+          "hanzi": "到底",
+          "pinyin": "dàodǐ",
+          "pos": "adv.",
+          "meaning": "rốt cuộc, tóm lại (dùng trong câu hỏi để nhấn mạnh)"
+        },
+        {
+          "emoji": "🔹",
+          "hanzi": "仅",
+          "pinyin": "jǐn",
+          "pos": "adv.",
+          "meaning": "chỉ, vẻn vẹn"
+        },
+        {
+          "emoji": "🌈",
+          "hanzi": "多样",
+          "pinyin": "duōyàng",
+          "pos": "adj.",
+          "meaning": "đa dạng"
+        },
+        {
+          "emoji": "🚀",
+          "hanzi": "推出",
+          "pinyin": "tuīchū",
+          "pos": "v.",
+          "meaning": "ra mắt, tung ra"
+        },
+        {
+          "emoji": "📅",
+          "hanzi": "预约",
+          "pinyin": "yùyuē",
+          "pos": "v.",
+          "meaning": "đặt hẹn, đặt trước"
+        },
+        {
+          "emoji": "📦",
+          "hanzi": "取",
+          "pinyin": "qǔ",
+          "pos": "v.",
+          "meaning": "lấy"
+        },
+        {
+          "emoji": "🧐",
+          "hanzi": "原因",
+          "pinyin": "yuányīn",
+          "pos": "n.",
+          "meaning": "nguyên nhân"
+        },
+        {
+          "emoji": "🔄",
+          "hanzi": "然而",
+          "pinyin": "rán'ér",
+          "pos": "conj.",
+          "meaning": "tuy nhiên, thế nhưng"
+        },
+        {
+          "emoji": "🙅",
+          "hanzi": "不必",
+          "pinyin": "búbì",
+          "pos": "adv.",
+          "meaning": "không cần, chẳng cần"
+        },
+        {
+          "emoji": "👨‍👩‍👦",
+          "hanzi": "亲戚",
+          "pinyin": "qīnqi",
+          "pos": "n.",
+          "meaning": "họ hàng, người thân"
+        },
+        {
+          "emoji": "👆",
+          "hanzi": "按",
+          "pinyin": "àn",
+          "pos": "prep./v.",
+          "meaning": "theo, dựa theo; ấn, bấm"
+        },
+        {
+          "emoji": "💡",
+          "hanzi": "提出",
+          "pinyin": "tíchū",
+          "pos": "v.",
+          "meaning": "đưa ra, đề xuất"
+        },
+        {
+          "emoji": "🔝",
+          "hanzi": "大大",
+          "pinyin": "dàdà",
+          "pos": "adv.",
+          "meaning": "rất nhiều, đáng kể"
+        },
+        {
+          "emoji": "✅",
+          "hanzi": "现有",
+          "pinyin": "xiànyǒu",
+          "pos": "adj.",
+          "meaning": "hiện có, sẵn có"
+        }
+      ],
+      "proper_nouns": []
+    },
+    {
+      "lesson": 19,
+      "title": "他们都很棒",
+      "title_pinyin": "tāmen dōu hěn bàng",
+      "title_vi": "Họ đều rất tuyệt vời",
+      "word_count": 40,
+      "proper_noun_count": 7,
+      "words": [
+        {
+          "emoji": "🎭",
+          "hanzi": "话剧",
+          "pinyin": "huàjù",
+          "pos": "n.",
+          "meaning": "kịch nói"
+        },
+        {
+          "emoji": "📋",
+          "hanzi": "排",
+          "pinyin": "pái",
+          "pos": "v.",
+          "meaning": "tập luyện, diễn tập"
+        },
+        {
+          "emoji": "🎨",
+          "hanzi": "艺术",
+          "pinyin": "yìshù",
+          "pos": "n.",
+          "meaning": "nghệ thuật"
+        },
+        {
+          "emoji": "💭",
+          "hanzi": "内心",
+          "pinyin": "nèixīn",
+          "pos": "n.",
+          "meaning": "nội tâm, trong lòng"
+        },
+        {
+          "emoji": "💪",
+          "hanzi": "自信",
+          "pinyin": "zìxìn",
+          "pos": "adj./n./v.",
+          "meaning": "tự tin; sự tự tin"
+        },
+        {
+          "emoji": "🧒",
+          "hanzi": "少年",
+          "pinyin": "shàonián",
+          "pos": "n.",
+          "meaning": "thiếu niên"
+        },
+        {
+          "emoji": "🎤",
+          "hanzi": "歌手",
+          "pinyin": "gēshǒu",
+          "pos": "n.",
+          "meaning": "ca sĩ"
+        },
+        {
+          "emoji": "🎶",
+          "hanzi": "歌声",
+          "pinyin": "gēshēng",
+          "pos": "n.",
+          "meaning": "tiếng hát"
+        },
+        {
+          "emoji": "🏖️",
+          "hanzi": "度假",
+          "pinyin": "dùjià",
+          "pos": "v.",
+          "meaning": "nghỉ mát, đi nghỉ"
+        },
+        {
+          "emoji": "🎬",
+          "hanzi": "演员",
+          "pinyin": "yǎnyuán",
+          "pos": "n.",
+          "meaning": "diễn viên"
+        },
+        {
+          "emoji": "🎵",
+          "hanzi": "演唱",
+          "pinyin": "yǎnchàng",
+          "pos": "v.",
+          "meaning": "biểu diễn ca hát"
+        },
+        {
+          "emoji": "📌",
+          "hanzi": "留下",
+          "pinyin": "liúxia",
+          "pos": "v.",
+          "meaning": "để lại"
+        },
+        {
+          "emoji": "🧑‍🎓",
+          "hanzi": "青年",
+          "pinyin": "qīngnián",
+          "pos": "n.",
+          "meaning": "thanh niên"
+        },
+        {
+          "emoji": "🍿",
+          "hanzi": "观众",
+          "pinyin": "guānzhòng",
+          "pos": "n.",
+          "meaning": "khán giả"
+        },
+        {
+          "emoji": "📚",
+          "hanzi": "功课",
+          "pinyin": "gōngkè",
+          "pos": "n.",
+          "meaning": "sự chuẩn bị; bài vở"
+        },
+        {
+          "emoji": "🔁",
+          "hanzi": "转发",
+          "pinyin": "zhuǎnfā",
+          "pos": "v.",
+          "meaning": "chuyển tiếp, đăng lại"
+        },
+        {
+          "emoji": "🚪",
+          "hanzi": "入口",
+          "pinyin": "rùkǒu",
+          "pos": "n.",
+          "meaning": "lối vào, cửa vào"
+        },
+        {
+          "emoji": "🚶",
+          "hanzi": "入",
+          "pinyin": "rù",
+          "pos": "v.",
+          "meaning": "vào"
+        },
+        {
+          "emoji": "👉",
+          "hanzi": "指",
+          "pinyin": "zhǐ",
+          "pos": "v.",
+          "meaning": "chỉ, chỉ vào"
+        },
+        {
+          "emoji": "🥋",
+          "hanzi": "功夫",
+          "pinyin": "gōngfu",
+          "pos": "n.",
+          "meaning": "công phu, trình độ, tài nghệ"
+        },
+        {
+          "emoji": "🏆",
+          "hanzi": "获奖",
+          "pinyin": "huòjiǎng",
+          "pos": "v.",
+          "meaning": "đoạt giải, nhận giải"
+        },
+        {
+          "emoji": "🥇",
+          "hanzi": "奖",
+          "pinyin": "jiǎng",
+          "pos": "n.",
+          "meaning": "giải thưởng"
+        },
+        {
+          "emoji": "🤞",
+          "hanzi": "期待",
+          "pinyin": "qīdài",
+          "pos": "v.",
+          "meaning": "mong đợi, kỳ vọng"
+        },
+        {
+          "emoji": "👏",
+          "hanzi": "鼓掌",
+          "pinyin": "gǔzhǎng",
+          "pos": "v.",
+          "meaning": "vỗ tay"
+        },
+        {
+          "emoji": "💌",
+          "hanzi": "邀请",
+          "pinyin": "yāoqǐng",
+          "pos": "v.",
+          "meaning": "mời"
+        },
+        {
+          "emoji": "🎉",
+          "hanzi": "庆祝",
+          "pinyin": "qìngzhù",
+          "pos": "v.",
+          "meaning": "chúc mừng, ăn mừng"
+        },
+        {
+          "emoji": "🙂",
+          "hanzi": "点头",
+          "pinyin": "diǎntóu",
+          "pos": "v.",
+          "meaning": "gật đầu"
+        },
+        {
+          "emoji": "🎞️",
+          "hanzi": "作品",
+          "pinyin": "zuòpǐn",
+          "pos": "n.",
+          "meaning": "tác phẩm"
+        },
+        {
+          "emoji": "✍️",
+          "hanzi": "作者",
+          "pinyin": "zuòzhě",
+          "pos": "n.",
+          "meaning": "tác giả"
+        },
+        {
+          "emoji": "🕰️",
+          "hanzi": "世纪",
+          "pinyin": "shìjì",
+          "pos": "n.",
+          "meaning": "thế kỷ"
+        },
+        {
+          "emoji": "📖",
+          "hanzi": "读者",
+          "pinyin": "dúzhě",
+          "pos": "n.",
+          "meaning": "độc giả, người đọc"
+        },
+        {
+          "emoji": "🪶",
+          "hanzi": "作家",
+          "pinyin": "zuòjiā",
+          "pos": "n.",
+          "meaning": "nhà văn"
+        },
+        {
+          "emoji": "🗞️",
+          "hanzi": "版",
+          "pinyin": "bǎn",
+          "pos": "n.",
+          "meaning": "bản in, phiên bản"
+        },
+        {
+          "emoji": "📰",
+          "hanzi": "文章",
+          "pinyin": "wénzhāng",
+          "pos": "n.",
+          "meaning": "bài viết, bài văn"
+        },
+        {
+          "emoji": "💯",
+          "hanzi": "全部",
+          "pinyin": "quánbù",
+          "pos": "n.",
+          "meaning": "toàn bộ, tất cả"
+        },
+        {
+          "emoji": "🗂️",
+          "hanzi": "整理",
+          "pinyin": "zhěnglǐ",
+          "pos": "v.",
+          "meaning": "chỉnh lý, sắp xếp"
+        },
+        {
+          "emoji": "🔤",
+          "hanzi": "文字",
+          "pinyin": "wénzì",
+          "pos": "n.",
+          "meaning": "chữ viết, văn tự"
+        },
+        {
+          "emoji": "🏞️",
+          "hanzi": "图片",
+          "pinyin": "túpiàn",
+          "pos": "n.",
+          "meaning": "hình ảnh, tranh ảnh"
+        },
+        {
+          "emoji": "📝",
+          "hanzi": "报考",
+          "pinyin": "bàokǎo",
+          "pos": "v.",
+          "meaning": "đăng ký thi, thi vào"
+        },
+        {
+          "emoji": "📜",
+          "hanzi": "文学",
+          "pinyin": "wénxué",
+          "pos": "n.",
+          "meaning": "văn học"
+        }
+      ],
+      "proper_nouns": [
+        {
+          "emoji": "🏛️",
+          "hanzi": "国家大剧院",
+          "pinyin": "Guójiā Dàjùyuàn",
+          "meaning": "Nhà hát Lớn Quốc gia"
+        },
+        {
+          "emoji": "🎭",
+          "hanzi": "京剧",
+          "pinyin": "Jīngjù",
+          "meaning": "Kinh kịch"
+        },
+        {
+          "emoji": "👨‍🎤",
+          "hanzi": "梅兰芳",
+          "pinyin": "Méi Lánfāng",
+          "meaning": "Mai Lan Phương"
+        },
+        {
+          "emoji": "🧭",
+          "hanzi": "马可·波罗",
+          "pinyin": "Mǎkě·Bōluó",
+          "meaning": "Marco Polo"
+        },
+        {
+          "emoji": "🍕",
+          "hanzi": "意大利",
+          "pinyin": "Yìdàlì",
+          "meaning": "Ý"
+        },
+        {
+          "emoji": "📕",
+          "hanzi": "马可·波罗游记",
+          "pinyin": "Mǎkě·Bōluó Yóujì",
+          "meaning": "Marco Polo du ký"
+        },
+        {
+          "emoji": "🌏",
+          "hanzi": "东方旅行日记",
+          "pinyin": "Dōngfāng Lǚxíng Rìjì",
+          "meaning": "Nhật ký du hành phương Đông"
+        }
+      ]
+    },
+    {
+      "lesson": 20,
+      "title": "看不完也读不完",
+      "title_pinyin": "kàn bù wán yě dú bù wán",
+      "title_vi": "Xem cũng không hết, đọc cũng không xong",
+      "word_count": 41,
+      "proper_noun_count": 9,
+      "words": [
+        {
+          "emoji": "🚦",
+          "hanzi": "堵车",
+          "pinyin": "dǔchē",
+          "pos": "v.",
+          "meaning": "tắc đường, kẹt xe"
+        },
+        {
+          "emoji": "🚌",
+          "hanzi": "乘",
+          "pinyin": "chéng",
+          "pos": "v.",
+          "meaning": "đi, đáp (phương tiện giao thông)"
+        },
+        {
+          "emoji": "🤔",
+          "hanzi": "难道",
+          "pinyin": "nándào",
+          "pos": "adv.",
+          "meaning": "lẽ nào, chả lẽ (dùng trong câu hỏi tu từ)"
+        },
+        {
+          "emoji": "🚫",
+          "hanzi": "无",
+          "pinyin": "wú",
+          "pos": "v.",
+          "meaning": "không có, vô"
+        },
+        {
+          "emoji": "🚄",
+          "hanzi": "动车",
+          "pinyin": "dòngchē",
+          "pos": "n.",
+          "meaning": "tàu động lực, tàu cao tốc"
+        },
+        {
+          "emoji": "🏎️",
+          "hanzi": "车速",
+          "pinyin": "chēsù",
+          "pos": "n.",
+          "meaning": "tốc độ xe"
+        },
+        {
+          "emoji": "🚂",
+          "hanzi": "列",
+          "pinyin": "liè",
+          "pos": "m.",
+          "meaning": "đoàn, chuyến, hàng (lượng từ)"
+        },
+        {
+          "emoji": "🍽️",
+          "hanzi": "晚餐",
+          "pinyin": "wǎncān",
+          "pos": "n.",
+          "meaning": "bữa tối"
+        },
+        {
+          "emoji": "🌙",
+          "hanzi": "夜",
+          "pinyin": "yè",
+          "pos": "n./m.",
+          "meaning": "đêm"
+        },
+        {
+          "emoji": "🚍",
+          "hanzi": "大巴",
+          "pinyin": "dàbā",
+          "pos": "n.",
+          "meaning": "xe buýt đường dài, xe khách"
+        },
+        {
+          "emoji": "🛂",
+          "hanzi": "安检",
+          "pinyin": "ānjiǎn",
+          "pos": "v.",
+          "meaning": "kiểm tra an ninh"
+        },
+        {
+          "emoji": "🛫",
+          "hanzi": "登机",
+          "pinyin": "dēngjī",
+          "pos": "v.",
+          "meaning": "lên máy bay"
+        },
+        {
+          "emoji": "📕",
+          "hanzi": "小说",
+          "pinyin": "xiǎoshuō",
+          "pos": "n.",
+          "meaning": "tiểu thuyết"
+        },
+        {
+          "emoji": "✈️",
+          "hanzi": "航班",
+          "pinyin": "hángbān",
+          "pos": "n.",
+          "meaning": "chuyến bay"
+        },
+        {
+          "emoji": "🧳",
+          "hanzi": "值机",
+          "pinyin": "zhíjī",
+          "pos": "v.",
+          "meaning": "làm thủ tục lên máy bay"
+        },
+        {
+          "emoji": "🧍",
+          "hanzi": "旅客",
+          "pinyin": "lǚkè",
+          "pos": "n.",
+          "meaning": "hành khách, du khách"
+        },
+        {
+          "emoji": "🪪",
+          "hanzi": "牌",
+          "pinyin": "pái",
+          "pos": "n.",
+          "meaning": "thẻ, bảng, biển"
+        },
+        {
+          "emoji": "🪑",
+          "hanzi": "靠",
+          "pinyin": "kào",
+          "pos": "v.",
+          "meaning": "sát, gần; dựa vào"
+        },
+        {
+          "emoji": "🪟",
+          "hanzi": "窗户",
+          "pinyin": "chuānghu",
+          "pos": "n.",
+          "meaning": "cửa sổ"
+        },
+        {
+          "emoji": "🔄",
+          "hanzi": "转机",
+          "pinyin": "zhuǎnjī",
+          "pos": "v.",
+          "meaning": "chuyển máy bay, quá cảnh"
+        },
+        {
+          "emoji": "🧭",
+          "hanzi": "从中",
+          "pinyin": "cóngzhōng",
+          "pos": "adv.",
+          "meaning": "từ trong đó"
+        },
+        {
+          "emoji": "🧾",
+          "hanzi": "总结",
+          "pinyin": "zǒngjié",
+          "pos": "v.",
+          "meaning": "tổng kết"
+        },
+        {
+          "emoji": "🛣️",
+          "hanzi": "道路",
+          "pinyin": "dàolù",
+          "pos": "n.",
+          "meaning": "đường sá, con đường"
+        },
+        {
+          "emoji": "⭐",
+          "hanzi": "特点",
+          "pinyin": "tèdiǎn",
+          "pos": "n.",
+          "meaning": "đặc điểm"
+        },
+        {
+          "emoji": "🌐",
+          "hanzi": "所有",
+          "pinyin": "suǒyǒu",
+          "pos": "adj.",
+          "meaning": "tất cả, toàn bộ"
+        },
+        {
+          "emoji": "💬",
+          "hanzi": "意见",
+          "pinyin": "yìjiàn",
+          "pos": "n.",
+          "meaning": "ý kiến"
+        },
+        {
+          "emoji": "🔬",
+          "hanzi": "细",
+          "pinyin": "xì",
+          "pos": "adj.",
+          "meaning": "tỉ mỉ, chi tiết; nhỏ, mảnh"
+        },
+        {
+          "emoji": "😟",
+          "hanzi": "烦恼",
+          "pinyin": "fánnǎo",
+          "pos": "adj.",
+          "meaning": "phiền muộn, lo âu"
+        },
+        {
+          "emoji": "📊",
+          "hanzi": "百分之",
+          "pinyin": "bǎi fēn zhī",
+          "pos": "",
+          "meaning": "phần trăm (%)"
+        },
+        {
+          "emoji": "💰",
+          "hanzi": "节省",
+          "pinyin": "jiéshěng",
+          "pos": "v.",
+          "meaning": "tiết kiệm"
+        },
+        {
+          "emoji": "🤝",
+          "hanzi": "当",
+          "pinyin": "dàng",
+          "pos": "v.",
+          "meaning": "coi như, xem như"
+        },
+        {
+          "emoji": "🧧",
+          "hanzi": "红包",
+          "pinyin": "hóngbāo",
+          "pos": "n.",
+          "meaning": "phong bao lì xì"
+        },
+        {
+          "emoji": "📜",
+          "hanzi": "卷",
+          "pinyin": "juàn",
+          "pos": "m.",
+          "meaning": "quyển, cuốn (lượng từ)"
+        },
+        {
+          "emoji": "📏",
+          "hanzi": "里",
+          "pinyin": "lǐ",
+          "pos": "m.",
+          "meaning": "dặm (đơn vị đo độ dài)"
+        },
+        {
+          "emoji": "🤷",
+          "hanzi": "要是",
+          "pinyin": "yàoshi",
+          "pos": "conj.",
+          "meaning": "nếu, nếu như"
+        },
+        {
+          "emoji": "🔢",
+          "hanzi": "少数",
+          "pinyin": "shǎoshù",
+          "pos": "n.",
+          "meaning": "thiểu số"
+        },
+        {
+          "emoji": "🌏",
+          "hanzi": "民族",
+          "pinyin": "mínzú",
+          "pos": "n.",
+          "meaning": "dân tộc"
+        },
+        {
+          "emoji": "🗺️",
+          "hanzi": "导游",
+          "pinyin": "dǎoyóu",
+          "pos": "n./v.",
+          "meaning": "hướng dẫn viên du lịch; dẫn đoàn du lịch"
+        },
+        {
+          "emoji": "💡",
+          "hanzi": "解释",
+          "pinyin": "jiěshì",
+          "pos": "v.",
+          "meaning": "giải thích"
+        },
+        {
+          "emoji": "🌊",
+          "hanzi": "泼",
+          "pinyin": "pō",
+          "pos": "v.",
+          "meaning": "té, vẩy (nước)"
+        },
+        {
+          "emoji": "🗣️",
+          "hanzi": "流利",
+          "pinyin": "liúlì",
+          "pos": "adj.",
+          "meaning": "lưu loát, trôi chảy"
+        }
+      ],
+      "proper_nouns": [
+        {
+          "emoji": "🏙️",
+          "hanzi": "杭州",
+          "pinyin": "Hángzhōu",
+          "meaning": "Hàng Châu"
+        },
+        {
+          "emoji": "🏞️",
+          "hanzi": "西湖",
+          "pinyin": "Xī Hú",
+          "meaning": "Tây Hồ"
+        },
+        {
+          "emoji": "🏯",
+          "hanzi": "苏州",
+          "pinyin": "Sūzhōu",
+          "meaning": "Tô Châu"
+        },
+        {
+          "emoji": "🌿",
+          "hanzi": "苏州园林",
+          "pinyin": "Sūzhōu Yuánlín",
+          "meaning": "Lâm viên Tô Châu"
+        },
+        {
+          "emoji": "👴",
+          "hanzi": "老舍",
+          "pinyin": "Lǎoshě",
+          "meaning": "Lão Xá"
+        },
+        {
+          "emoji": "🏮",
+          "hanzi": "唐诗",
+          "pinyin": "Tángshī",
+          "meaning": "Thơ Đường"
+        },
+        {
+          "emoji": "💦",
+          "hanzi": "泼水节",
+          "pinyin": "Pōshuǐjié",
+          "meaning": "Lễ hội Té nước"
+        },
+        {
+          "emoji": "🌴",
+          "hanzi": "西双版纳",
+          "pinyin": "Xīshuāngbǎnnà",
+          "meaning": "Tây Song Bản Nạp"
+        },
+        {
+          "emoji": "👘",
+          "hanzi": "唐装",
+          "pinyin": "Tángzhuāng",
+          "meaning": "Đường trang (trang phục truyền thống Trung Quốc)"
+        }
+      ]
+    }
+  ]
+}

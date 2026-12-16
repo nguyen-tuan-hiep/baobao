@@ -1,29 +1,30 @@
 import SwiftUI
 import CoreText
 
-// The web app's design tokens (src/index.css), each with its light and dark value, so both modes come from one place.
+// Duolingo's palette (Snow, Polar, Swan, Hare, Wolf, Eel; Feather Green, Macaw, Beetle, Fox, Bee, Cardinal), each with its
+// light and dark value, so both modes come from one place.
 
 enum Ink {
-    static let paper = dyn(0xf2f2f7, 0x000000)
+    static let paper = dyn(0xffffff, 0x131f24)
     /// The layer the slide-out menu lies on, a shade off the page so the page edge reads.
-    static let backdrop = dyn(0xe6e6eb, 0x0d0d0e)
-    static let label = dyn(0x15120f, 0xf5f1e8)
-    static let secondary = dyn(0x5f594f, 0xaeaeb2)
-    static let tertiary = dyn(0x8a8378, 0x6e6e73)
-    static let fill = dyn(0x15120f, 0xf5f1e8, 0.06, 0.08)
-    static let separator = dyn(0x15120f, 0xf5f1e8, 0.1, 0.12)
-    /// glass-card: white paper by day, a faint lit pane on black at night.
-    static let card = dyn(0xffffff, 0x161616)
-    static let cardEdge = dyn(0xffffff, 0xffffff, 0, 0.07)
+    static let backdrop = dyn(0xf0f0f0, 0x0c1518)
+    static let label = dyn(0x4b4b4b, 0xf1f7fb)
+    static let secondary = dyn(0x777777, 0xa9bac4)
+    static let tertiary = dyn(0xafafaf, 0x6f858f)
+    static let fill = dyn(0x4b4b4b, 0xe5f4ff, 0.1, 0.1)
+    static let separator = dyn(0xe5e5e5, 0x37464f)
+    /// A settings group: it has no outline, so it needs a shade (Polar) to show on the white page.
+    static let group = dyn(0xf7f7f7, 0x202f36)
+    /// A card's face, and the thick outline and raised lower edge it sits on.
+    static let card = dyn(0xffffff, 0x202f36)
+    static let cardEdge = dyn(0xe5e5e5, 0x37464f)
     static let cardShadow = dyn(0x000000, 0x000000, 0.05, 0.45)
-    /// ink-pill: the app's one strong button, black by day and cream at night.
-    static let pillBG = dyn(0x15120f, 0xf5f1e8)
-    static let pillFG = dyn(0xffffff, 0x15120f)
+    /// The main button: Feather Green.
+    static let pillBG = Color(hex: Palette.grass)
+    static let pillFG = Color.white
     static let dayOff = dyn(0x15120f, 0xffffff, 0.1, 0.18)
     static let dayRing = dyn(0x15120f, 0xffffff, 0.16, 0.28)
     static let dockBead = dyn(0x15120f, 0xffffff, 0.08, 0.14)
-    /// Laid over painted cards at night, so the bright art doesn't glare on a black page.
-    static let artDim = dyn(0x000000, 0x000000, 0, 0.18)
 
     static func dyn(_ light: UInt32, _ dark: UInt32, _ la: CGFloat = 1, _ da: CGFloat = 1) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark, alpha: da) : UIColor(hex: light, alpha: la) })
@@ -31,38 +32,35 @@ enum Ink {
 }
 
 enum Palette {
-    // Pastels (--pastel-*), the same in both modes: they are tints that glow tiles wash into the card.
-    static let green: UInt32 = 0x9ee8b7, blue: UInt32 = 0xa7daff, lilac: UInt32 = 0xd5cafe, yellow: UInt32 = 0xecd386
-    static let pink: UInt32 = 0xffbfd6, peach: UInt32 = 0xfec7a5, sun: UInt32 = 0xffd27a
+    // Confetti and the streak ring.
+    static let green: UInt32 = 0x89e219, blue: UInt32 = 0x84d8ff, lilac: UInt32 = 0xce82ff
+    static let pink: UInt32 = 0xff86d0, sun: UInt32 = 0xffc800
 
-    static let streak = Color(hex: 0xff9d35)
+    /// Macaw: what is selected, links, small buttons and banners. The main button is green (Ink.pillBG).
+    static let accent: UInt32 = 0x1cb0f6
+    /// The accent as small text: pinyin and text buttons.
+    static let accentInk = Ink.dyn(0x1899d6, 0x49c0f8)
+
+    // Vivid colours. On a page: green for progress and the main action, blue for what is selected, the rest only in small pictures.
+    // shortcut: white on these is under 3:1, as in Duolingo itself; darken them if the text must pass WCAG.
+    static let grass: UInt32 = 0x58cc02, sky: UInt32 = 0x1cb0f6, grape: UInt32 = 0xce82ff
+    static let rose: UInt32 = 0xff86d0, teal: UInt32 = 0x00cd9c, indigo: UInt32 = 0x2b70c9, tangerine: UInt32 = 0xff9600, cherry: UInt32 = 0xff4b4b
+    /// The darker side a vivid face stands on.
+    static func edge(_ face: UInt32) -> Color { Color(uiColor: UIColor(hex: face).shifted(saturation: 1, brightness: 0.83)) }
+
+    static let streak = Color(hex: 0xff9600)
     /// The "on" colour of switches.
-    static let switchOn = Color(hex: 0x4a6fe0)
+    static let switchOn = Color(hex: accent)
     /// Lines, bars and fills of the Stats charts.
-    static let chart = Ink.dyn(0x46b03f, 0x6cd365)
-    static let streakCore = Color(hex: 0xfed756)
-    static let streakGradient = LinearGradient(colors: [streakCore, streak], startPoint: .leading, endPoint: .trailing)
-    static let good = Ink.dyn(0x1e7a3c, 0x7ff0a1)
+    static let chart = Ink.dyn(0x1cb0f6, 0x49c0f8)
+    static let streakCore = Color(hex: 0xffc800)
+    static let good = Ink.dyn(0x58a700, 0x79d933)
     static let ink = Color(hex: 0x15120f)
 
-    /// HSK level pastels 1–6 (--color-level-*).
-    private static let levels: [UInt32] = [0xa8e6cf, 0xa7d8ff, 0xc2c4ff, 0xe0bdfb, 0xffb8d9, 0xffaa9a]
-    static func levelHex(_ n: Int) -> UInt32 { levels[min(max(n, 1), 6) - 1] }
-    static func level(_ n: Int) -> Color { Color(hex: levelHex(n)) }
-
     /// Tone colours (--color-tone1…5): deep by day, bright at night, both readable as text.
-    private static let toneColors = [Ink.dyn(0xc0392b, 0xff9b94), Ink.dyn(0xb45f06, 0xffcb78), Ink.dyn(0x1e7a3c, 0x7ff0a1),
-                                     Ink.dyn(0x1f5fb0, 0x9bd6ff), Ink.dyn(0x5f594f, 0xc4c1ba)]
+    private static let toneColors = [Ink.dyn(0xea2b2b, 0xff7878), Ink.dyn(0xe07b00, 0xffb143), Ink.dyn(0x58a700, 0x79d933),
+                                     Ink.dyn(0x1899d6, 0x49c0f8), Ink.dyn(0x777777, 0xc4ced4)]
     static func tone(_ n: Int) -> Color { toneColors[min(max(n, 1), 5) - 1] }
-
-    /// Each radical group borrows a level pastel, as on the web (RadicalsPage GROUP_TINT).
-    private static let groupLevel = ["people": 5, "body": 6, "mind": 4, "nature": 1, "action": 2, "things": 3]
-    static func radicalHex(_ group: String) -> UInt32 { levelHex(groupLevel[group] ?? 3) }
-    /// The radical drawn in its tint's ink (--rad-ink): deep by day, bright at night.
-    static func radicalInk(_ group: String) -> Color {
-        let t = UIColor(hex: radicalHex(group))
-        return Color(UIColor { $0.userInterfaceStyle == .dark ? t.shifted(saturation: 1.5, brightness: 1.0) : t.shifted(saturation: 1.9, brightness: 0.52) })
-    }
 }
 
 // MARK: - Type
@@ -74,6 +72,10 @@ enum Fonts {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
         }
     }
+    /// Nunito for UIKit (bar titles).
+    static func uiKit(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+        UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "Nunito", .traits: [UIFontDescriptor.TraitKey.weight: weight]]), size: size)
+    }
 }
 
 extension Font {
@@ -81,6 +83,17 @@ extension Font {
     static func display(_ size: CGFloat, _ weight: Font.Weight = .heavy, relativeTo style: Font.TextStyle = .title) -> Font {
         .custom("Nunito", size: size, relativeTo: style).weight(weight)
     }
+    /// Everything else: the same rounded Nunito at the system's text sizes. A step heavier than the system font would be,
+    /// since Nunito draws thinner.
+    static func ui(_ style: Font.TextStyle, _ weight: Font.Weight = .semibold) -> Font {
+        let size: CGFloat = switch style {
+        case .largeTitle: 34; case .title: 28; case .title2: 22; case .title3: 20; case .headline, .body: 17
+        case .callout: 16; case .subheadline: 15; case .footnote: 13.5; case .caption: 12.5; default: 11.5
+        }
+        return .custom("Nunito", size: size, relativeTo: style).weight(weight)
+    }
+    /// Pinyin, in the system's rounded font: Nunito has no ǐ, ǒ or ǖǘǚǜ, which would stand out in another face.
+    static func pinyin(_ style: Font.TextStyle, _ weight: Font.Weight = .bold) -> Font { .system(style, design: .rounded, weight: weight) }
     /// Chinese text (--font-han: LXGW WenKai).
     static func han(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
         .custom("LXGW WenKai GB", size: size, relativeTo: style)

@@ -143,6 +143,15 @@ enum Progress {
         Streak.count(Set(days.filter { $0.seconds >= 60 }.map(\.key)), today: today)
     }
 
+    /// How many of the words learned on `dates` were already in by the end of each of the last `range` study days, today last.
+    static func learnedByDay(_ dates: [Date], range: Int, today: Date = .now) -> [(day: Date, count: Int)] {
+        let cal = Calendar.current, noon = today.studyNoon
+        return (0..<range).reversed().map { i in
+            let day = cal.date(byAdding: .day, value: -i, to: noon)!, end = day.dayEnd
+            return (cal.startOfDay(for: day), dates.count { $0 < end })
+        }
+    }
+
     static func minutes(_ days: [StudyDay], on date: Date = .now) -> Int {
         (days.first { $0.key == date.dayKey }?.seconds ?? 0) / 60
     }
@@ -218,6 +227,8 @@ enum Progress {
         if let row, savedAt == nil, !Sync.on { context.delete(row) }
         else if let row { row.savedAt = savedAt; row.lists = lists; row.updatedAt = now }
         else if savedAt != nil { context.insert(SavedWord(wordId: wordId, savedAt: savedAt, updatedAt: now, lists: lists)) }
+        // Now, not at the next autosave: an app killed before it would lose the word.
+        try? context.save()
         Sync.soon()
     }
 
@@ -225,6 +236,7 @@ enum Progress {
         let list = WordList(name: name)
         list.icon = icon; list.color = color
         context.insert(list)
+        try? context.save()
         Sync.soon()
         return list
     }
@@ -264,7 +276,7 @@ enum Progress {
     /// first (oldest first), then learning steps, then words never answered, up to the day's limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
         // Each card's fields are read once: reading a SwiftData property is slow enough that sorting on them showed.
-        // Words no longer in the course (HSK 4B lessons until hsk4b.json is added) wait, rather than stalling the deck.
+        // Words no longer in the course wait, rather than stalling the deck.
         let mine = cards.compactMap { c -> (card: Card, state: CardState, due: Date)? in
             let id = c.wordId
             return id.hasPrefix(prefix) && Catalog.wordIndex[id] != nil ? (c, c.state, c.due) : nil
@@ -377,6 +389,10 @@ enum Progress {
     #if DEBUG
     /// An answer must reach a remembered queue: same as counting afresh, before and after.
     static func selfCheck() {
+        let noon = Date.now.studyNoon, hour = 3600.0
+        // 2 a.m. still belongs to the study day before.
+        let byDay = Progress.learnedByDay([noon - 72 * hour, noon - 10 * hour, noon], range: 3, today: noon).map(\.count)
+        assert(byDay == [1, 2, 3], "words learned by day: \(byDay)")
         let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let prefix = Catalog.prefix, now = Date.now
         let words = Catalog.books.first!.lessons.first!.words.prefix(3)

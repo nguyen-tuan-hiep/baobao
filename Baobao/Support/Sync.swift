@@ -13,6 +13,7 @@ import UIKit
 ///   review  "flash:<wordId>@<ISO>"     append-only
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
+///   setting "achievement:<id>"         a badge: `{value: ms earned}`; the earlier day wins here. The web skips settings it doesn't know.
 ///   saved   wordId                     `{wordId, savedAt, lists}` (ms; collection ids); newer wins; unsaved: deleted
 ///   saved   "list:<id>"                a collection: `{wordId: id, savedAt: null, list: {name, icon, color, created}}`; newer wins; deleted: deleted
 /// A deleted record has no data on the server, only its hidden id: the row here stays until its delete is pushed, then goes.
@@ -189,7 +190,8 @@ import UIKit
         guard status.key != nil, backgroundTask == .invalid else { return }
         // iOS calls the expiry handler on the main thread.
         backgroundTask = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { endBackgroundTask() } }
-        Task { await run(); endBackgroundTask() }
+        // Waits out a sync already running too: ending the time early could suspend the app before the last answers went up.
+        Task { await refresh(); endBackgroundTask() }
     }
 
     private static var backgroundTask = UIBackgroundTaskIdentifier.invalid
@@ -330,6 +332,10 @@ import UIKit
             if l.removed { gone("saved", id, l.updatedAt); continue }
             add("saved", id, ["wordId": id, "savedAt": NSNull(), "list": ["name": l.name, "icon": l.icon.map { $0 as Any } ?? NSNull(), "color": l.color.map { $0 as Any } ?? NSNull(), "created": ms(l.created)] as [String: Any]], l.updatedAt)
         }
+        // shortcut: badges ride on the "setting" kind, as older Workers accept no new kinds (see collections above).
+        for e in try context.fetch(FetchDescriptor<Earned>()) where first || e.updatedAt > after {
+            add("setting", "achievement:\(e.id)", ["value": ms(e.at)], e.updatedAt)
+        }
         // Settings have no change hook: compare with what was last seen, and stamp a change when it shows up.
         var seen = settingsSeen
         for (key, _) in Settings.synced {
@@ -464,6 +470,12 @@ import UIKit
                 if let row {
                     if row.updatedAt < at { row.savedAt = savedAt; if let lists { row.lists = lists }; row.updatedAt = at }
                 } else { context.insert(SavedWord(wordId: id, savedAt: savedAt, updatedAt: at, lists: lists)) }
+            case "setting" where id.hasPrefix("achievement:"):
+                let badge = String(id.dropFirst(12))
+                guard !badge.isEmpty, let v = (data["value"] as? NSNumber)?.doubleValue, v > 0 else { continue }
+                let day = Date(timeIntervalSince1970: v / 1000)
+                if let row = (try? context.fetch(FetchDescriptor<Earned>(predicate: #Predicate { $0.id == badge })))?.first { row.at = min(row.at, day) }
+                else { context.insert(Earned(id: badge, at: day, updatedAt: at)) }
             case "setting":
                 guard let range = Settings.synced.first(where: { $0.key == id })?.range,
                       let v = (data["value"] as? NSNumber)?.doubleValue, range.contains(v), (settingsSeen[id]?[1] ?? 0) < ts else { continue }

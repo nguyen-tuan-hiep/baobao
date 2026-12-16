@@ -4,9 +4,9 @@ import SwiftData
 // MARK: - Navigation
 
 enum AppTab: String, CaseIterable, Hashable {
-    case home, review, lessons, pronunciation, radicals
-    var title: String { ["Home", "Review", "Lessons", "Pronunciation", "Radicals"][AppTab.allCases.firstIndex(of: self)!] }
-    var icon: String { ["house", "rectangle.on.rectangle", "graduationcap", "speaker.wave.2", "square.grid.2x2"][AppTab.allCases.firstIndex(of: self)!] }
+    /// Search is last: the system sets it apart from the bar, in a circle of its own.
+    case home, review, lessons, pronunciation, search
+    var title: String { ["Home", "Review", "Lessons", "Pronunciation", "Search"][AppTab.allCases.firstIndex(of: self)!] }
 }
 
 /// A callback the root passes down the environment. Always equal to itself: the root makes a new one on every redraw,
@@ -19,42 +19,66 @@ struct Action<Input>: Equatable {
 }
 
 /// Pages reached from the slide-out menu; they open on top of the current tab.
-enum MenuPage: Hashable { case saved, stats, settings }
+enum MenuPage: Hashable { case practice, radicals, saved, stats, achievements, settings }
+
+struct MenuPageView: View {
+    let page: MenuPage
+    var body: some View {
+        switch page {
+        case .practice: PracticeView()
+        case .radicals: RadicalsView()
+        case .saved: SavedView()
+        case .stats: StatsView()
+        case .achievements: AchievementsView()
+        case .settings: SettingsView()
+        }
+    }
+}
 
 extension EnvironmentValues {
     @Entry var menu = MenuControl()
     @Entry var selectTab = Action<AppTab> { _ in }
-    /// A pushed page that acts as a tab's front page (menu button, edge swipe opens the menu) reports +1 on appear, -1 on disappear.
-    @Entry var frontPage = Action<Int> { _ in }
+    /// Shows a level (a book's id) open on Lessons.
+    @Entry var openLevel = Action<String> { _ in }
+    /// Opens a lesson on the Lessons tab, straight over its list, so Back always returns there.
+    @Entry var openLesson = Action<Lesson> { _ in }
     /// Plays Baobao's party for a lesson the learner has just finished.
     @Entry var celebrate = Action<Lesson> { _ in }
     /// The root's queue memo, so Review counts the queue only when the root hasn't already (once per answer, not twice).
     @Entry var queueMemo: QueueMemo? = nil
 }
 
-/// The phone header of the web app: menu button on the left, Baobao in the middle. Titles live in the page.
+/// What a menu is set to, with the app's own arrow.
+struct MenuValue: View {
+    let text: String
+    var body: some View {
+        HStack(spacing: 6) { Text(text).font(.ui(.subheadline, .heavy)); Glyph("chevronDown", size: 13) }
+            .foregroundStyle(Ink.label).contentShape(.rect)
+    }
+}
+
+/// Closes the sheet it sits in.
+struct CloseButton: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Button { dismiss() } label: { IconView(icon: .close, size: 24) }.accessibilityLabel("Close")
+    }
+}
+
+/// The phone header of the web app: the menu button on the left. Titles and Baobao live in the page.
 /// On iPad the sidebar takes the menu's place, so there is no menu button.
 struct RootChrome: ViewModifier {
     @Environment(\.menu) private var menu
     @Environment(\.horizontalSizeClass) private var size
-    @State private var searching = false
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $searching) { SearchView() }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if size != .regular {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Menu", systemImage: "line.3.horizontal") { menu.open() }
+                        Button { menu.open() } label: { IconView(icon: .menu, size: 26) }.accessibilityLabel("Menu")
                     }
-                }
-                ToolbarItem(placement: .principal) {
-                    BaobaoMark().frame(width: 56, height: 56)
-                }
-                .sharedBackgroundVisibility(.hidden)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Search", systemImage: "magnifyingglass") { searching = true }
                 }
             }
     }
@@ -63,18 +87,40 @@ struct RootChrome: ViewModifier {
 /// Every page any tab can push, so links work the same from wherever they are.
 struct AppDestinations: ViewModifier {
     func body(content: Content) -> some View {
-        content
-            .navigationDestination(for: Book.self) { BookView(book: $0) }
-            .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0) }
-            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0) }
-            .navigationDestination(for: MenuPage.self) { page in
-                switch page {
-                case .saved: SavedView()
-                case .stats: StatsView()
-                case .settings: SettingsView()
-                }
-            }
+        content.background(PlainBack())
+            .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0).id($0.id).background(PlainBack()) }
+            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).background(PlainBack()) }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).background(PlainBack()) }
     }
+}
+
+/// Gives the pages pushed from this one a Back button without the system's long-press history: these pages have no
+/// titles in the bar, so it opened as an empty bubble. Still the system's button, so swiping back works.
+private struct PlainBack: UIViewRepresentable {
+    private final class Item: UIBarButtonItem {
+        // The system sets the history here.
+        override var menu: UIMenu? { get { nil } set {} }
+    }
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var next: UIResponder? = self
+            while let r = next {
+                if let page = r as? UIViewController, page.parent is UINavigationController {
+                    if !(page.navigationItem.backBarButtonItem is Item) {
+                        let item = Item(title: "", style: .plain, target: nil, action: nil)
+                        item.accessibilityLabel = "Back"
+                        page.navigationItem.backBarButtonItem = item
+                    }
+                    return
+                }
+                next = r.next
+            }
+        }
+    }
+    func makeUIView(context: Context) -> Probe { let v = Probe(); v.isUserInteractionEnabled = false; return v }
+    func updateUIView(_ view: Probe, context: Context) {}
 }
 
 extension View {
@@ -132,110 +178,35 @@ extension View { func softScroll() -> some View { modifier(SoftScroll()) } }
 
 struct ProgressBar: View {
     var value: Double
-    var fill: AnyShapeStyle = AnyShapeStyle(Palette.streakGradient)
+    var fill: AnyShapeStyle
     var track: Color = Ink.fill
-    var height: CGFloat = 8
+    var height: CGFloat = 14
+    /// Fills up from empty when it first shows.
+    @State private var filled = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
         Capsule().fill(track)
             .overlay(alignment: .leading) {
-                GeometryReader { g in Capsule().fill(fill).frame(width: max(height, g.size.width * min(1, max(0, value)))) }
+                GeometryReader { g in
+                    Capsule().fill(fill)
+                        // The glossy streak along a full bar.
+                        .overlay(alignment: .top) { Capsule().fill(.white.opacity(0.35)).frame(height: height * 0.25).padding(.horizontal, height * 0.5).padding(.top, height * 0.22) }
+                        .frame(width: value <= 0 ? 0 : max(height, g.size.width * (filled || reduce ? min(1, value) : 0)))
+                }
             }
             .frame(height: height)
             .animation(.smooth, value: value)
+            .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.25).delay(0.25)) { filled = true } }
             .accessibilityElement()
             .accessibilityValue("\(Int(min(1, value) * 100)) percent")
     }
 }
 
-/// The streak flame, drawn from the web's two-tone SVG (StreakFlame.tsx) so both apps show the same one.
-/// Unlit, it's a grey silhouette. `size` follows Dynamic Type like the text beside it. It sways like the web's.
+/// The streak flame, flickering; unlit, it's grey and still. `size` follows Dynamic Type like the text beside it.
 struct StreakFlame: View {
     var lit: Bool
-    @ScaledMetric private var side: CGFloat
-    init(lit: Bool, size: CGFloat = 20) { self.lit = lit; _side = ScaledMetric(wrappedValue: size) }
-    var body: some View {
-        LoopingImage(name: "streak-flame", tint: lit ? nil : Ink.dayOff, tilt: 12)
-            .frame(width: side, height: side)
-            .accessibilityHidden(true)
-    }
-}
-
-/// One of the two-tone icons drawn to match the streak flame (Assets: glyph-lessons, glyph-today(-hands), glyph-words;
-/// the web's GlyphIcons.tsx has the same drawings). Each moves as on the web: lessons bobs, words tilts, the clock's hands turn.
-struct Glyph: View {
-    var name: String
-    @ScaledMetric private var side: CGFloat
-    init(_ name: String, size: CGFloat = 20) { self.name = name; _side = ScaledMetric(wrappedValue: size) }
-    var body: some View {
-        LoopingImage(name: "glyph-\(name)", tilt: name == "words" ? 8 : 0, bob: name == "lessons" ? side * 0.07 : 0)
-            .overlay { if name == "today" { LoopingImage(name: "glyph-today-hands", spin: true) } }
-            .frame(width: side, height: side)
-            .accessibilityHidden(true)
-    }
-}
-
-/// The icons' gentle loop on the web's 2.4 s beat (index.css .flame / .glyph-*); still under Reduce Motion.
-/// Core Animation plays it in the render server: as a SwiftUI keyframe animation it redrew the page 120 times a
-/// second for as long as an icon was on screen, so Home kept the CPU busy while it sat still.
-private struct LoopingImage: UIViewRepresentable {
-    let name: String
-    var tint: Color? = nil
-    var tilt = 0.0
-    var bob: CGFloat = 0
-    var spin = false
-    @Environment(\.accessibilityReduceMotion) private var reduce
-
-    final class Box: UIView {
-        let image = UIImageView()
-        /// Where it turns: near the base for a sway, as on the web; the middle for the clock's hands.
-        var pivot = 0.9 { didSet { image.layer.anchorPoint = CGPoint(x: 0.5, y: pivot); setNeedsLayout() } }
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            image.contentMode = .scaleAspectFit
-            image.layer.anchorPoint = CGPoint(x: 0.5, y: pivot)
-            addSubview(image)
-        }
-        required init?(coder: NSCoder) { fatalError() }
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            image.bounds = bounds
-            image.center = CGPoint(x: bounds.midX, y: bounds.minY + bounds.height * pivot)
-        }
-    }
-
-    func makeUIView(context: Context) -> Box {
-        let box = Box()
-        // Take the frame SwiftUI gives, not the image's own size.
-        for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
-            box.setContentHuggingPriority(.defaultLow, for: axis)
-            box.setContentCompressionResistancePriority(.defaultLow, for: axis)
-        }
-        return box
-    }
-
-    func updateUIView(_ box: Box, context: Context) {
-        let image = UIImage(named: name)
-        box.image.image = tint == nil ? image : image?.withRenderingMode(.alwaysTemplate)
-        box.image.tintColor = tint.map(UIColor.init)
-        if box.pivot != (spin ? 0.5 : 0.9) { box.pivot = spin ? 0.5 : 0.9 }
-        let layer = box.image.layer
-        if reduce { layer.removeAllAnimations(); return }
-        // Added once: re-adding on every SwiftUI update would restart the loop.
-        func loop(_ key: String, _ values: [Double], _ times: [NSNumber]) {
-            guard layer.animation(forKey: key) == nil else { return }
-            let a = CAKeyframeAnimation(keyPath: key)
-            a.values = values; a.keyTimes = times
-            a.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: values.count - 1)
-            a.duration = 2.4; a.repeatCount = .infinity
-            a.isRemovedOnCompletion = false  // keeps looping after the app comes back from the background
-            layer.add(a, forKey: key)
-        }
-        // Like the CSS keyframes: tilt left at 25 %, right at 75 %; lift at 50 %; the hands one full turn.
-        let r = tilt * .pi / 180
-        if spin { loop("transform.rotation.z", [0, 2 * .pi], [0, 1]) }
-        else if tilt != 0 { loop("transform.rotation.z", [0, -r, r, 0], [0, 0.25, 0.75, 1]) }
-        if bob != 0 { loop("transform.translation.y", [0, -Double(bob), 0], [0, 0.5, 1]) }
-    }
+    var size: CGFloat = 20
+    var body: some View { MovingIcon(lit ? .flame : .flameOff, size: size) }
 }
 
 /// Today's streak and minutes against the daily goal (the web TodayCard).
@@ -246,8 +217,8 @@ struct TodayCard: View {
         let minutes = Progress.minutes(days), streak = Progress.streak(days)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) { StreakFlame(lit: minutes > 0, size: 24); Text("\(streak)-day streak").font(.display(17, .heavy, relativeTo: .headline)) }
-            Text("\(Text("\(minutes)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(goal) min today").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary))")
-            ProgressBar(value: Double(minutes) / Double(goal)).padding(.top, 4)
+            Text("\(Text("\(minutes)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(goal) min today").font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary))")
+            ProgressBar(value: Double(minutes) / Double(goal), fill: AnyShapeStyle(Palette.streak)).padding(.top, 4)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -267,8 +238,8 @@ struct WeekStreak: View {
         let todayKey = Date.now.dayKey
         HStack(spacing: 12) {
             HStack(spacing: 3) {
-                StreakFlame(lit: studied.contains(todayKey), size: 22)
-                Text("\(Progress.streak(days))").font(.display(22, .heavy)).monospacedDigit()
+                StreakFlame(lit: studied.contains(todayKey), size: 32)
+                Text("\(Progress.streak(days))").font(.display(26, .black)).monospacedDigit()
             }
             HStack(spacing: 2) {
                 ForEach(0..<7, id: \.self) { i in
@@ -280,7 +251,7 @@ struct WeekStreak: View {
                                 Circle().fill(Palette.streak.opacity(0.15)); Circle().strokeBorder(Palette.streak, lineWidth: 2.5)
                                 StreakFlame(lit: done, size: 13)
                             } else if done {
-                                Circle().fill(Palette.streak); Image(systemName: "checkmark").font(.system(size: 11, weight: .black)).foregroundStyle(Palette.ink)
+                                Circle().fill(Palette.streak); CheckTick(size: 13).foregroundStyle(.white)
                             } else if future {
                                 Circle().strokeBorder(Ink.dayRing, lineWidth: 1.5)
                             } else {
@@ -288,7 +259,7 @@ struct WeekStreak: View {
                             }
                         }
                         .frame(width: 26, height: 26)
-                        Text(d.formatted(.dateTime.weekday(.narrow))).font(.system(size: 10, weight: today ? .bold : .regular)).foregroundStyle(today ? Ink.label : Ink.secondary)
+                        Text(d.formatted(.dateTime.weekday(.narrow))).font(.display(11, today ? .black : .bold)).foregroundStyle(today ? Ink.label : Ink.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement()
@@ -301,57 +272,57 @@ struct WeekStreak: View {
     }
 }
 
-/// An HSK level as a glow tile: name, lessons done, a bar, words learned. "Up next" marks the level in progress.
-struct LevelTile: View {
+/// An HSK level as a row: its landmark, name and words learned over a bar in the level's colour. "Up next" marks the level in progress.
+struct LevelRow: View {
     let book: Book
     let learned: Set<String>
     var isNext = false
     var body: some View {
         let words = book.lessons.flatMap(\.words)
         let done = words.filter { learned.contains($0.id) }.count
-        // The painting's own shape sets the size (full column width), so the scene is never cropped away.
-        Color.clear.aspectRatio(1.6, contentMode: .fit)
-        .overlay(alignment: .topLeading) {
-            // Kept to two short lines at the top left: Baobao and the scene fill the rest of every painting.
-            VStack(alignment: .leading, spacing: 2) {
-                Text(book.name).font(.display(22, .heavy, relativeTo: .title3))
-                Text("\(done)/\(words.count) words").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(Ink.label)
-            .padding(14)
-        }
-        .artTile(book.art)
-        .overlay(alignment: .topTrailing) {
-            if isNext {
-                Text("Up next").font(.caption2.weight(.bold)).padding(.horizontal, 9).padding(.vertical, 3)
-                    .foregroundStyle(Ink.pillFG).background(Ink.pillBG, in: .capsule).offset(x: -14, y: -9)
+        HStack(spacing: 14) {
+            Landmark(scene: book.scene, size: 60)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(book.name).font(.display(20, .black, relativeTo: .title3))
+                    if isNext {
+                        Text("Up next").font(.ui(.caption2, .heavy)).foregroundStyle(Palette.accentInk).fixedSize()
+                            .padding(.horizontal, 8).padding(.vertical, 3).background(Ink.dyn(0xddf4ff, 0x20394a), in: .capsule)
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(done)/\(words.count) words").font(.ui(.footnote, .bold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                    if done == words.count { IconView(icon: .star, size: 22) }
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                ProgressBar(value: Double(done) / Double(max(1, words.count)), fill: AnyShapeStyle(Color(hex: book.scene.sky)), height: 12)
             }
         }
+        .padding(14)
+        .glassCard(radius: 26)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A textbook not out yet: its painting, name and a white "Coming soon" tag; not a link.
-struct ComingSoonTile: View {
-    let book: String
+/// The textbooks not out yet, side by side in grey; not links.
+struct ComingSoon: View {
+    let books: [String]
     var body: some View {
-        Color.clear.aspectRatio(1.6, contentMode: .fit)
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("HSK \(book)").font(.display(22, .heavy, relativeTo: .title3))
-                    Text("Lessons on the way").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Coming soon").font(.ui(.footnote, .bold))
+            HStack(spacing: 8) {
+                ForEach(books, id: \.self) { book in
+                    VStack(spacing: 6) {
+                        Landmark(scene: .level(book), size: 60, grey: true)
+                        Text("HSK \(book)").font(.display(16, .black, relativeTo: .headline))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .foregroundStyle(Ink.label)
-                .padding(14)
             }
-            .artTile(Catalog.art(book))
-            .overlay(alignment: .topTrailing) {
-                Text("Coming soon").font(.caption2.weight(.bold)).padding(.horizontal, 9).padding(.vertical, 3)
-                    .foregroundStyle(Color.black).background(.white, in: .capsule).offset(x: -14, y: -9)
-            }
-            .accessibilityElement(children: .combine)
+        }
+        .foregroundStyle(Ink.secondary)
+        .padding(14)
+        .glassCard(radius: 26)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -360,12 +331,16 @@ struct ComingSoonTile: View {
 struct SpeakButton: View {
     let text: String
     var size: CGFloat = 40
+    /// Just the blue speaker, with no key under it: for lists, where a key on every row was too much.
+    var plain = false
     var body: some View {
         Button { Speech.shared.say(text); tapped += 1 } label: {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: size * 0.4, weight: .semibold))
-                .frame(width: size, height: size).background(Ink.fill, in: .circle).foregroundStyle(Ink.label)
+            SpeakerMark(plays: tapped, size: size * (plain ? 0.66 : 0.56))
+                .frame(width: size, height: size).foregroundStyle(plain ? Color(hex: Palette.accent) : .white)
+                .contentShape(.rect)
         }
-        .buttonStyle(.press)
+        .buttonStyle(Chunky(face: plain ? .clear : Color(hex: Palette.accent), edge: plain ? .clear : Palette.edge(Palette.accent),
+                            shape: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous), depth: 3))
         .accessibilityLabel("Play \(text)")
         .sensoryFeedback(.impact(weight: .light), trigger: tapped)
     }
@@ -379,7 +354,7 @@ struct SectionTitle: View {
         HStack(alignment: .firstTextBaseline) {
             Text(text).font(.display(22, .heavy)).accessibilityAddTraits(.isHeader)
             Spacer()
-            if let trailing { Text(trailing).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary) }
+            if let trailing { Text(trailing).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary) }
         }
         .foregroundStyle(Ink.label)
         .padding(.top, 8)
@@ -432,31 +407,57 @@ struct GoalCard: View {
     @AppStorage(Settings.dailyGoal) private var goal = 15
     var body: some View {
         VStack(spacing: 10) {
-            StreakFlame(lit: true, size: 64).padding(.bottom, 4)
+            StreakFlame(lit: true, size: 84).background { Moving(film: .ring(Palette.sun, size: 84), ripple: 0.9, period: 1.8) }.overlay { Burst(reach: 130) }.padding(.bottom, 4)
             Text("Daily goal reached").font(.display(28, .black, relativeTo: .title)).foregroundStyle(Ink.label)
             Text("\(goal) minutes of Chinese today. Your streak is safe.")
-                .font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
             Button("Nice", action: close).buttonStyle(.inkPillFull).padding(.top, 10)
         }
     }
 }
 
-/// Pull down at the top of a page to sync now. Only while sync is on; a failure says so instead of passing for done.
+/// Pull down at the top of a page to sync now: Baobao comes out as the page is pulled, and stays while it syncs. A pull that
+/// can't sync says why instead of passing for done. iOS still does the pulling and holding; its spinner is clear (BaobaoApp).
 private struct SyncRefresh: ViewModifier {
+    @State private var pull: CGFloat = 0
+    @State private var busy = false
     @State private var failed: String?
+    @State private var off = false
     func body(content: Content) -> some View {
-        if Sync.status.key != nil {
-            content
-                .refreshable {
-                    await Sync.refresh()
-                    failed = Sync.status.error
+        let out = busy ? 1 : min(1, pull / 80)
+        content
+            .refreshable {
+                busy = true
+                // A task of its own: the redraws a sync causes would cancel the page's.
+                await Task {
+                    async let least: Void? = try? Task.sleep(for: .seconds(1))
+                    if Sync.on { await Sync.refresh() }
+                    _ = await least
+                }.value
+                withAnimation(.smooth) { busy = false }
+                // Only once the page has slid back: an alert over it stopped it halfway, for good.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if Sync.on { failed = Sync.status.error } else { off = true }
                 }
-                .alert("Couldn't sync", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {
-                    Button("OK", role: .cancel) {}
-                } message: { Text(failed ?? "") }
-        } else {
-            content
-        }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { min(80, max(0, -($0.contentOffset.y + $0.contentInsets.top)).rounded()) } action: { _, y in pull = y }
+            .overlay(alignment: .top) {
+                if out > 0 {
+                    VStack(spacing: -2) {
+                        LiveBaobao(mood: .happy, size: 40)
+                        if busy { Loading(size: 30).transition(.scale.combined(with: .opacity)) }
+                    }
+                    .scaleEffect(0.5 + 0.5 * out, anchor: .top).opacity(out).offset(y: -6)
+                    .allowsHitTesting(false)
+                }
+            }
+            .alert("Sync is off", isPresented: $off) {
+                Button("OK", role: .cancel) {}
+            } message: { Text("Turn it on in Settings › Sync to get your progress from your other devices.") }
+            .alert("Couldn't sync", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(failed ?? "") }
     }
 }
 

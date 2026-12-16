@@ -13,14 +13,14 @@ struct RootView: View {
     @State private var paths: [AppTab: NavigationPath] = [:]
     /// The tab a menu page was pushed onto; leaving that tab pops it, as leaving a web route would.
     @State private var menuTab: AppTab?
-    /// Tabs whose top page is a pushed front page (a lesson), where the left edge opens the menu instead of going back.
-    @State private var fronts: [AppTab: Int] = [:]
     @State private var splash = true
     @State private var celebrating: Lesson?
     /// Counts the times today's study time reaches the daily goal, for the haptic.
     @State private var goalReached = 0
     @State private var goalCard = false
     @State private var streakCard = false
+    /// Badges just earned, shown once nothing else is being celebrated.
+    @State private var earned: [Achievement] = []
     /// The streak card waits while the keyboard is up, so it never covers a field being typed in (the Sync Key alert).
     @State private var keyboardUp = false
     @State private var streakWaiting = false
@@ -30,6 +30,8 @@ struct RootView: View {
     @AppStorage(Settings.reminders) private var reminders = true
     @Query private var cards: [Card]
     @State private var memo = QueueMemo()
+    /// A level tapped on Home, for Lessons to open.
+    @State private var level: String?
     /// A word opened from the Today widget (baobao://word/…).
     @State private var openWord: Word?
     /// The due count as the clock last saw it. Read by the tab bar, so cards coming due with time alone update the badge.
@@ -40,6 +42,8 @@ struct RootView: View {
     var body: some View {
         shell
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
+        .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
+        .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
         .environment(\.queueMemo, memo)
         .environment(\.celebrate, Action { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } })
         .onChange(of: tab) { old, _ in
@@ -48,7 +52,7 @@ struct RootView: View {
         }
         .overlay { if splash { SplashView { splash = false } } }
         // In a window above the app's, so they cover an open sheet (the stroke sheet, a word) too.
-        .background { TopWindow(shown: celebrating != nil || goalCard || streakCard) { celebrations } }
+        .background { TopWindow(shown: celebrating != nil || goalCard || streakCard || !earned.isEmpty) { celebrations } }
         .preferredColorScheme(scheme)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
@@ -64,9 +68,19 @@ struct RootView: View {
                 UNUserNotificationCenter.current().setBadgeCount(0)
                 // Asked once, after the first word is learned; the system remembers the answer.
                 if reminders && !cards.isEmpty { Task { await Reminders.requestPermission() } }
-                LiveStudy.review(answered: false)
-                LiveStudy.planStreak()
-                Task { await Sync.run() }
+                Task {
+                    // Not during the opening, which they held up.
+                    if splash { try? await Task.sleep(for: .seconds(2)) }
+                    // What Search, Radicals and Pronunciation read on first use, ready before they're opened.
+                    Task.detached(priority: .utility) {
+                        SearchView.warm()
+                        _ = (Catalog.radicals.count, Catalog.radicalChars.count, Catalog.sounds.count)
+                    }
+                    LiveStudy.review(answered: false)
+                    LiveStudy.planStreak()
+                    await Sync.run()
+                    checkAchievements()
+                }
             } else if now == .background {
                 Sync.inBackground()
                 let banner = LiveStudy.planDue(enabled: reminders)
@@ -74,12 +88,18 @@ struct RootView: View {
                 if WidgetSnapshot.make(cards: cards, context: context).save() { WidgetCenter.shared.reloadAllTimelines() }
             }
         }
+        // A moment later, so a lesson's own party starts first.
+        .task(id: cards.count) {
+            guard !splash else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { checkAchievements() }
+        }
         .onOpenURL(perform: open)
         // Held back until the opening ends: a sheet would cover Baobao's leap.
         .sheet(item: splash ? .constant(nil) : $openWord) { WordSheet(word: $0) }
         .sensoryFeedback(.success, trigger: goalReached)
         // Only with a window: a widget button's background launch has no use for sound.
-        .onAppear { AudioSession.ambient(); Sfx.prepare() }
+        .task { await Sfx.prepare() }
         #if DEBUG
         .onAppear { BaobaoApp.selfChecks(); debugHooks() }
         #endif
@@ -93,14 +113,7 @@ struct RootView: View {
                 Sidebar(selection: side, due: dueCount())
             } detail: {
                 if let menuPage {
-                    NavigationStack {
-                        switch menuPage {
-                        case .saved: SavedView()
-                        case .stats: StatsView()
-                        case .settings: SettingsView()
-                        }
-                    }
-                    .appDestinations()
+                    NavigationStack { MenuPageView(page: menuPage).appDestinations() }
                     .id(menuPage)
                 } else {
                     tabView(tab).id(tab)
@@ -108,7 +121,7 @@ struct RootView: View {
             }
         } else {
             // Review swipes its card right to grade it, so there only the left edge opens the menu.
-            MenuShell(edge: (paths[tab]?.isEmpty ?? true) || fronts[tab, default: 0] > 0, anywhere: tab != .review) { page in
+            MenuShell(edge: (paths[tab]?.isEmpty ?? true), anywhere: tab != .review) { page in
                 paths[tab, default: NavigationPath()].append(page)
                 menuTab = tab
             } content: {
@@ -145,6 +158,9 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.2), value: celebrating?.id)
         .animation(.easeOut(duration: 0.2), value: streakCard)
         .floatingCard(isPresented: $goalCard) { GoalCard { goalCard = false } }
+        .floatingCard(isPresented: Binding(get: { !earned.isEmpty && celebrating == nil && !streakCard && !goalCard }, set: { if !$0 { earned = [] } })) {
+            AchievementCard(earned: earned) { earned = [] }
+        }
         .modelContainer(context.container)
         .preferredColorScheme(scheme)
     }
@@ -157,7 +173,7 @@ struct RootView: View {
             ForEach(AppTab.allCases, id: \.self) { t in
                 // No soft scroll-edge blur under the tab bar (it frosted too much); a light paper wash instead, so the
                 // glass shows what's behind it without being see-through. Raise the opacity to frost more.
-                Tab(value: t) {
+                Tab(value: t, role: t == .search ? .search : nil) {
                     tabView(t)
                         .scrollEdgeEffectHidden(true, for: .bottom)
                         // The page stops at the tab bar's top: the wash hangs below it, behind the bar, past the screen's edge.
@@ -169,7 +185,7 @@ struct RootView: View {
                     .badge(t == .review ? due : 0)
             }
         }
-        .task(id: tab) { await TabBarIcons.apply() }
+        .task(id: tab) { await TabBarIcons.apply(); TabBarIcons.hop(tab) }
         .tint(Ink.label)
         .sensoryFeedback(.selection, trigger: tab)
     }
@@ -189,12 +205,11 @@ struct RootView: View {
             switch t {
             case .home: HomeView(path: path, cards: shown)
             case .review: ReviewView(path: path, cards: shown)
-            case .lessons: LessonsView(path: path, cards: shown)
+            case .lessons: LessonsView(path: path, cards: shown, level: $level)
             case .pronunciation: PronunciationView(path: path)
-            case .radicals: RadicalsView(path: path)
+            case .search: SearchView(path: path)
             }
         }
-        .environment(\.frontPage, Action { fronts[t, default: 0] += $0 })
     }
 
     private func dueCount() -> Int {
@@ -257,7 +272,14 @@ struct RootView: View {
             let due = dueCount()
             if due != dueSeen { dueSeen = due }
             LiveStudy.minutesChanged()
+            checkAchievements()
         }
+    }
+
+    private func checkAchievements() {
+        // Not over a field being typed in; the next minute asks again.
+        guard !keyboardUp else { return }
+        earned += Achievements.check(context)
     }
 
     #if DEBUG
@@ -267,6 +289,7 @@ struct RootView: View {
         let d = UserDefaults.standard
         if d.bool(forKey: "goalCard") { Task { try? await Task.sleep(for: .seconds(2.5)); goalCard = true } }
         if d.bool(forKey: "streakCard") { Task { try? await Task.sleep(for: .seconds(2.5)); streakCard = true } }
+        if d.bool(forKey: "badgeCard") { Task { try? await Task.sleep(for: .seconds(4)); earned = Array(Achievements.all.suffix(3)) } }
         if d.bool(forKey: "celebrate") { Task { try? await Task.sleep(for: .seconds(4)); celebrating = Catalog.books.first?.lessons.first } }
         if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
         if let f = d.string(forKey: "restore") {
@@ -309,9 +332,11 @@ private struct PageShadow: View {
                 let d = CGFloat(i) + 0.5
                 let outline = Path(roundedRect: page.insetBy(dx: -d, dy: -d), cornerRadius: corner + d, style: .continuous)
                 let fade = pow(1 - d / Self.reach, 2.2)
-                ctx.stroke(outline, with: .color(.black.opacity(0.04 * strength * fade)), lineWidth: 1.4)
+                ctx.stroke(outline, with: .color(.black.opacity(0.04 * fade)), lineWidth: 1.4)
             }
         }
+        // Outside the drawing, so sliding the menu fades one picture rather than drawing the whole page's edge each frame.
+        .opacity(strength)
         .ignoresSafeArea()
         .padding(-Self.reach)
         .allowsHitTesting(false)
@@ -486,8 +511,8 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: $selection) {
             HStack(spacing: 12) {
-                BaobaoMark(live: true).frame(width: 44, height: 44)
-                Text("Hànyǔ").font(.display(24, .black))
+                LiveBaobao(size: 44)
+                Text("Baobao").font(.display(24, .black))
             }
             .listRowBackground(Color.clear)
             .selectionDisabled()
@@ -500,9 +525,12 @@ private struct Sidebar: View {
                 }
             }
             Section("Library") {
-                Label("Saved", systemImage: "bookmark").tag(Item.page(.saved))
-                Label("Stats", systemImage: "chart.pie").tag(Item.page(.stats))
-                Label("Settings", systemImage: "gearshape").tag(Item.page(.settings))
+                Label("Practice", icon: .practice).tag(Item.page(.practice))
+                Label("Radicals", icon: .radicals).tag(Item.page(.radicals))
+                Label("Saved", icon: .bookmark).tag(Item.page(.saved))
+                Label("Stats", icon: .chart).tag(Item.page(.stats))
+                Label("Achievements", icon: .trophy).tag(Item.page(.achievements))
+                Label("Settings", icon: .gear).tag(Item.page(.settings))
             }
         }
         .listStyle(.sidebar)
@@ -512,7 +540,7 @@ private struct Sidebar: View {
     }
 }
 
-/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak, Saved, Stats and Settings.
+/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak and the pages outside the tabs.
 private struct MenuPanel: View {
     let close: () -> Void
     let open: (MenuPage) -> Void
@@ -521,18 +549,24 @@ private struct MenuPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    BaobaoMark(live: true).frame(width: 50, height: 50)
-                    Text("Hànyǔ").font(.display(28, .black))
+                    LiveBaobao(mood: .happy, size: 60, waves: true)
+                    Text("Baobao").font(.display(28, .black))
                 }
                 .padding(.horizontal, 4)
                 TodayCard().padding(.top, 24)
                 LearnedCard().padding(.top, 12)
                 VStack(spacing: 0) {
-                    row("Saved", "Words you saved to come back to", "bookmark", .saved)
-                    Divider().overlay(Ink.separator).padding(.leading, 52)
-                    row("Stats", "Study time and progress", "chart.pie", .stats)
-                    Divider().overlay(Ink.separator).padding(.leading, 52)
-                    row("Settings", "Daily goal, review scheduling, speech", "gearshape", .settings)
+                    row("Practice", "Quick games with your words", .practice, .practice)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Radicals", "Building blocks of characters", .radicals, .radicals)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Saved", "Words you saved to come back to", .bookmark, .saved)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Stats", "Study time and progress", .chart, .stats)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Achievements", "Badges you have earned", .trophy, .achievements)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Settings", "Daily goal, review scheduling, speech", .gear, .settings)
                 }
                 .glassCard()
                 .padding(.top, 24)
@@ -548,22 +582,22 @@ private struct MenuPanel: View {
         .accessibilityAction(.escape, close)
     }
 
-    private func row(_ title: String, _ sub: String, _ icon: String, _ page: MenuPage) -> some View {
+    private func row(_ title: String, _ sub: String, _ icon: Icon, _ page: MenuPage) -> some View {
         Button { open(page) } label: {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 20, weight: .medium)).frame(width: 24)
+                IconView(icon: icon, size: 34)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.headline)
-                    Text(sub).font(.caption).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(title).font(.ui(.headline, .heavy))
+                    Text(sub).font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Ink.tertiary)
+                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 64)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
     }
 }
 
@@ -575,11 +609,11 @@ private struct LearnedCard: View {
         let total = Catalog.books.reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Glyph("words", size: 24)
+                MovingIcon(.words, size: 26)
                 Text("Words learned").font(.display(17, .heavy, relativeTo: .headline))
             }
-            Text("\(Text("\(learned)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(total) words").font(.subheadline.weight(.semibold)).foregroundStyle(Ink.secondary))")
-            ProgressBar(value: Double(learned) / Double(max(total, 1))).padding(.top, 4)
+            Text("\(Text("\(learned)").font(.display(28, .bold)).monospacedDigit())\(Text(" / \(total) words").font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary))")
+            ProgressBar(value: Double(learned) / Double(max(total, 1)), fill: AnyShapeStyle(Color(hex: Palette.sky))).padding(.top, 4)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)

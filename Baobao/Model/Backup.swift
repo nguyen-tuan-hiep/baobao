@@ -20,6 +20,8 @@ enum Backup {
         /// The collections each saved word is in, and the collections' names (this app's addition; the web ignores both).
         var savedLists: [String: [String]] = [:]
         var collections: [(id: String, name: String, icon: String?, color: String?)] = []
+        /// Badges and when each was earned (this app's addition; older backups have none).
+        var achievements: [String: Date] = [:]
         /// Words the web marks learned (`lessons` rows keyed by word id with `done.vocab`, in ms), which may have no review card yet.
         var learned: [String: Date]
         var wordCount: Int { Set(cards.compactMap { $0["ref"] as? String }).union(learned.keys).count }
@@ -46,6 +48,7 @@ enum Backup {
         }
         let collections = try context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { !$0.removed }, sortBy: [SortDescriptor(\.created)]))
             .map { ["id": $0.id, "name": $0.name, "icon": $0.icon.map { $0 as Any } ?? NSNull(), "color": $0.color.map { $0 as Any } ?? NSNull()] as [String: Any] }
+        let earned = try context.fetch(FetchDescriptor<Earned>()).map { ["id": $0.id, "at": string($0.at)] }
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
         let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
         let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
@@ -56,7 +59,7 @@ enum Backup {
             "format": "learn-chinese", "version": 0, "exportedAt": string(.now),
             "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
-            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved, "collections": collections,
+            "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved, "collections": collections, "achievements": earned,
             "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
                             "maximumInterval": Int(FSRS.maxDays), "learnAheadMinutes": d.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead],
         ]
@@ -155,8 +158,12 @@ enum Backup {
             guard let id = c["id"] as? String, !id.isEmpty, id != WordList.defaultID, let name = c["name"] as? String, !name.isEmpty else { return nil }
             return (id, name, c["icon"] as? String, c["color"] as? String)
         }
+        var achievements: [String: Date] = [:]
+        for a in root["achievements"] as? [[String: Any]] ?? [] {
+            if let id = a["id"] as? String, !id.isEmpty, let at = try? date(a["at"]) { achievements[id] = at }
+        }
         return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved,
-                        savedLists: savedLists, collections: collections, learned: learned)
+                        savedLists: savedLists, collections: collections, achievements: achievements, learned: learned)
     }
 
     /// Replaces all progress with the backup's.
@@ -175,6 +182,7 @@ enum Backup {
             let list = WordList(id: c.id, name: c.name, created: .now.addingTimeInterval(Double(i))); list.icon = c.icon; list.color = c.color
             context.insert(list)
         }
+        for (id, at) in b.achievements { context.insert(Earned(id: id, at: at)) }
         let carded = Set(b.cards.compactMap { $0["ref"] as? String })
         for (id, when) in b.learned where !carded.contains(id) {
             if let e = Catalog.wordIndex[id] { let c = Card(wordId: id, lessonId: e.lesson.id, now: when); c.updatedAt = .now; context.insert(c) }
@@ -202,6 +210,8 @@ enum Backup {
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
         for s in try context.fetch(FetchDescriptor<SavedWord>()) { context.delete(s) }
         for l in try context.fetch(FetchDescriptor<WordList>()) { context.delete(l) }
+        for e in try context.fetch(FetchDescriptor<Earned>()) { context.delete(e) }
+        Achievements.startOver()
         if save {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.

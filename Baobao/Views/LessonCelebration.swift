@@ -71,7 +71,7 @@ struct LessonCelebration: View {
             VStack(spacing: 6) {
                 Text("Lesson complete!").font(.display(32, .black, relativeTo: .largeTitle))
                 Text(lesson.title).font(.han(22)).lineLimit(1).minimumScaleFactor(0.6)
-                Text("\(lesson.words.count) words learned").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
+                Text("\(lesson.words.count) words learned").font(.ui(.subheadline, .bold)).foregroundStyle(.white.opacity(0.75))
             }
             .padding(.horizontal, 24)
             .opacity(rise)

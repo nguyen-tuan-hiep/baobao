@@ -2,52 +2,65 @@ import SwiftUI
 
 /// Find any word in the current course by hanzi, pinyin or its Vietnamese meaning (tone marks and diacritics optional).
 struct SearchView: View {
-    @Environment(\.dismiss) private var dismiss
+    @Binding var path: NavigationPath
     @State private var query = ""
     @State private var open: Word?
     @FocusState private var focused: Bool
+    @State private var onScreen = false
 
     var body: some View {
         let prefix = Catalog.prefix
         let q = query.trimmingCharacters(in: .whitespaces)
         let hits = Self.search(q, prefix: prefix)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if q.isEmpty {
-                    Prompt(mood: .thinking, title: "Find any word", detail: "Search by hanzi, pinyin or Vietnamese.\nTone marks and diacritics are optional.") {
-                        HStack(spacing: 8) {
-                            ForEach(["你好", "xie xie", "cam on"], id: \.self) { s in
-                                Button(s) { query = s }.buttonStyle(Chip())
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if q.isEmpty {
+                        Prompt(mood: .thinking, title: "Find any word", detail: "Search by hanzi, pinyin or Vietnamese.\nTone marks and diacritics are optional.") {
+                            HStack(spacing: 8) {
+                                ForEach(["你好", "xie xie", "cam on"], id: \.self) { s in
+                                    Button(s) { query = s }.buttonStyle(Chip())
+                                }
                             }
                         }
-                    }
-                } else if hits.isEmpty {
-                    Prompt(mood: .sad, title: "No match for “\(q)”", detail: "Check the spelling, or try the Vietnamese meaning.") { EmptyView() }
-                } else {
-                    Text(hits.count == 80 ? "Top 80 words" : hits.count == 1 ? "1 word" : "\(hits.count) words")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(Ink.tertiary)
-                        .padding(.leading, 6)
-                    LazyVStack(spacing: 0) {
-                        ForEach(hits, id: \.word.id) { hit in
-                            Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name, lesson: hit.lesson.number) }
-                                .buttonStyle(.plain)
-                            if hit.word.id != hits.last?.word.id { Divider().padding(.leading, 86) }
+                    } else if hits.isEmpty {
+                        Prompt(mood: .sad, title: "No match for “\(q)”", detail: "Check the spelling, or try the Vietnamese meaning.") { EmptyView() }
+                    } else {
+                        Text(hits.count == 80 ? "Top 80 words" : hits.count == 1 ? "1 word" : "\(hits.count) words")
+                            .font(.ui(.footnote, .bold)).foregroundStyle(Ink.tertiary)
+                            .padding(.leading, 6)
+                        LazyVStack(spacing: 0) {
+                            ForEach(hits, id: \.word.id) { hit in
+                                Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name, lesson: hit.lesson.number) }
+                                    .buttonStyle(.press)
+                                if hit.word.id != hits.last?.word.id { Divider().padding(.leading, 86).padding(.trailing, 2) }
+                            }
                         }
+                        .glassCard(radius: 26)
                     }
-                    .glassCard(radius: 26)
                 }
+                .foregroundStyle(Ink.label)
+                .frame(maxWidth: readableWidth).frame(maxWidth: .infinity)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .foregroundStyle(Ink.label)
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .scrollDismissesKeyboard(.immediately)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SearchField(text: $query, focused: $focused)
+                    .frame(maxWidth: readableWidth)
+                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 12)
+                    .background(Ink.paper)
+            }
+            .background(Ink.paper)
+            .rootChrome()
+            .appDestinations()
         }
-        .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            SearchField(text: $query, focused: $focused) { dismiss() }
-                .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 12)
-                .background(Ink.paper)
+        // Each time the tab opens: ready to type, unless a page is open on it.
+        // After the tab's own transition: the keyboard coming up in the middle of it dropped frames.
+        .onAppear {
+            Task { try? await Task.sleep(for: .milliseconds(350)); if path.isEmpty && onScreen { focused = true } }
+            onScreen = true
         }
-        .background(Ink.paper)
-        .task { focused = true }
+        .onDisappear { onScreen = false }
         .sheet(item: $open) { WordSheet(word: $0) }
     }
 
@@ -60,16 +73,19 @@ struct SearchView: View {
         let length: Int
     }
 
-    private static func fold(_ s: String) -> String { plain(s).replacingOccurrences(of: " ", with: "") }
+    private nonisolated static func fold(_ s: String) -> String { plain(s).replacingOccurrences(of: " ", with: "") }
 
     /// Without case or diacritics, so "may tinh" finds "máy tính". Đ is a letter of its own, not a d with a mark, so
     /// folding leaves it: it is mapped by hand.
-    private static func plain(_ s: String) -> String {
+    private nonisolated static func plain(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "d")
     }
 
-    private static let index: [SearchEntry] = Catalog.wordIndex.values.map {
+    /// Builds the index ahead, off the main thread: folding every word held up the first letter typed.
+    nonisolated static func warm() { _ = index.count }
+
+    private nonisolated static let index: [SearchEntry] = Catalog.wordIndex.values.map {
         SearchEntry(
             word: $0.word,
             lesson: $0.lesson,
@@ -111,15 +127,15 @@ private struct HitRow: View {
             Text(word.hanzi).font(.han(word.hanzi.count > 2 ? 20 : 26)).lineLimit(1).minimumScaleFactor(0.6)
                 .padding(4)
                 .frame(width: 56, height: 56)
-                .background(Palette.level(level).opacity(0.4), in: .rect(cornerRadius: 16, style: .continuous))
+                .background(Ink.fill, in: .rect(cornerRadius: 16, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(word.pinyin).font(.display(17, .bold, relativeTo: .headline))
-                Text(word.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(1)
+                Text(word.pinyin).font(.pinyin(.headline, .heavy))
+                Text(word.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(name).font(.caption.weight(.semibold))
-                Text("Lesson \(lesson)").font(.caption)
+                Text(name).font(.ui(.caption, .bold))
+                Text("Lesson \(lesson)").font(.ui(.caption, .semibold))
             }
             .monospacedDigit().foregroundStyle(Ink.tertiary)
         }
@@ -133,15 +149,12 @@ private struct HitRow: View {
 private struct SearchField: View {
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
-    let cancel: () -> Void
 
     var body: some View {
         let on = focused.wrappedValue
         HStack(spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(on ? Ink.label : Ink.tertiary)
+                IconView(icon: .search, size: 24)
                 TextField("Search", text: $text, prompt: Text("你好, ni hao, xin chào").foregroundStyle(Ink.tertiary))
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Ink.label)
@@ -150,23 +163,27 @@ private struct SearchField: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 if !text.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 18))
+                    Button { text = "" } label: { Glyph("clear", size: 22) }.buttonStyle(.press)
+                        .accessibilityLabel("Clear")
                         .foregroundStyle(Ink.tertiary)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
-            .background(Ink.card, in: .rect(cornerRadius: 26, style: .continuous))
-            .shadow(color: Ink.cardShadow, radius: on ? 16 : 10, y: 4)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                shape.fill(Ink.card).overlay { shape.strokeBorder(on ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
+            }
             .contentShape(.rect)
             .onTapGesture { focused.wrappedValue = true }
 
-            Button("Cancel", action: cancel)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Ink.label)
+            // Puts the keyboard away, which covers the tab bar.
+            if on {
+                Button("Cancel") { text = ""; focused.wrappedValue = false }
+                    .font(.ui(.headline)).foregroundStyle(Palette.accentInk)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
         .animation(.snappy(duration: 0.22), value: text.isEmpty)
         .animation(.snappy(duration: 0.22), value: on)
@@ -181,10 +198,10 @@ private struct Prompt<Extra: View>: View {
     @ViewBuilder let extra: Extra
     var body: some View {
         VStack(spacing: 16) {
-            BaobaoMark(mood: mood, live: true).frame(width: 96, height: 96)
+            LiveBaobao(mood: mood, size: 104)
             VStack(spacing: 6) {
                 Text(title).font(.display(22)).multilineTextAlignment(.center)
-                Text(detail).font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                Text(detail).font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
             }
             extra.padding(.top, 4)
         }
@@ -196,9 +213,8 @@ private struct Prompt<Extra: View>: View {
 private struct Chip: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Ink.fill, in: .capsule)
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .font(.ui(.headline)).foregroundStyle(Palette.accentInk)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .modifier(GlassCard(radius: 16, pressed: configuration.isPressed))
     }
 }

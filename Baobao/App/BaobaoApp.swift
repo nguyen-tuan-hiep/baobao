@@ -6,12 +6,21 @@ struct BaobaoApp: App {
     /// One container for the scene and for the Live Activity buttons, which run in this process without a window.
     static let container: ModelContainer = {
         adoptPreGroupStore()
-        return try! ModelContainer(for: Card.self, ReviewLog.self, StudyDay.self, RemoteDay.self, Forgotten.self, SavedWord.self, WordList.self)
+        return try! ModelContainer(for: Card.self, ReviewLog.self, StudyDay.self, RemoteDay.self, Forgotten.self, SavedWord.self, WordList.self, Earned.self)
     }()
 
     init() {
         Settings.migrate()
         Fonts.register()
+        UINavigationBar.appearance().titleTextAttributes = [.font: Fonts.uiKit(18, .heavy), .foregroundColor: UIColor(Ink.label)]
+        // The drawn arrow on the system's own Back button, so its swipe stays.
+        let arrow = ImageRenderer(content: IconView(icon: .back, size: 24))
+        arrow.scale = 3
+        let back = arrow.uiImage?.withRenderingMode(.alwaysOriginal)
+        UINavigationBar.appearance().backIndicatorImage = back
+        UINavigationBar.appearance().backIndicatorTransitionMaskImage = back
+        // Pulling to refresh shows Baobao instead (see SyncRefresh).
+        UIRefreshControl.appearance().tintColor = .clear
         // Sound is set up when the window appears (RootView), not here: a widget or Lock Screen button launches the app
         // in the background, and every millisecond here is spent before its answer shows.
         LiveActions.handle = LiveStudy.handle
@@ -27,7 +36,8 @@ struct BaobaoApp: App {
         Reminders.selfCheck()
         QueueMemo.selfCheck()
         WidgetSnapshot.selfCheck()
-        WordCloud.selfCheck()
+        Question.selfCheck()
+        Achievements.selfCheck()
     }
     #endif
 

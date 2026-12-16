@@ -49,29 +49,16 @@ struct ReviewView: View {
         let due = queue(mine, prefix: prefix)
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
-                if !keyboard { HStack(alignment: .bottom) {
-                    PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title)
-                    // How the card looks only; the schedule and ratings stay the same.
-                    Menu {
-                        Picker("Card front", selection: $cardFront) {
-                            Label("Chinese", systemImage: "character.zh").tag("hanzi")
-                            Label("Meaning", systemImage: "text.quote").tag("meaning")
-                        }
-                        .pickerStyle(.inline)
-                        Toggle(isOn: $typePinyin) { Label("Type pinyin", systemImage: "keyboard") }
-                    } label: {
-                        Image(systemName: "slider.horizontal.3").font(.body.weight(.semibold)).foregroundStyle(Ink.label)
-                            .frame(width: 44, height: 44).glassCard(radius: 22)
-                    }
-                    .accessibilityLabel("Card options")
+                if !keyboard {
+                    PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title, pose: .hello)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                .transition(.move(edge: .top).combined(with: .opacity)) }
                 HStack(spacing: 8) {
                     if let custom {
-                        Self.chip("\(min(custom.index + 1, custom.ids.count)) of \(custom.ids.count)", "rectangle.stack")
+                        Self.chip("\(min(custom.index + 1, custom.ids.count)) of \(custom.ids.count)", "stack")
                         Spacer()
                         Button { withAnimation(.smooth) { self.custom = nil; flipped = false } } label: {
-                            Label("End", systemImage: "xmark").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 32)
+                            Label("End", glyph: "cross", size: 12).font(.ui(.footnote, .bold)).padding(.horizontal, 12).frame(minHeight: 32)
                         }
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.label)
                     } else {
@@ -86,7 +73,7 @@ struct ReviewView: View {
                         // In a ZStack, as the review card: the old card leaves on top of the new one, not below it in the column.
                         ZStack { card(entry.word, id: "custom-\(deck.index)", rated: false) { _ in } }
                         if flipped {
-                            Button { nextCustom() } label: { Text("Next").frame(minHeight: 62) }
+                            Button { nextCustom() } label: { Text("Next").frame(minHeight: 58) }
                                 .buttonStyle(.inkPillFull)
                                 .keyboardShortcut(.space, modifiers: [])
                                 .transition(.blurReplace)
@@ -94,9 +81,9 @@ struct ReviewView: View {
                             showAnswer
                         }
                     } else {
-                        empty(mood: .happy, art: "baobao-cheer", title: "Deck done", text: "You went through \(deck.ids.count) words. Your review schedule is unchanged.") {
+                        empty(.cheer, title: "Deck done", text: "You went through \(deck.ids.count) words. Your review schedule is unchanged.") {
                             HStack(spacing: 10) {
-                                Button { withAnimation(.smooth) { custom?.ids.shuffle(); custom?.index = 0 } } label: { Label("Again", systemImage: "shuffle") }.buttonStyle(.inkPill)
+                                Button { withAnimation(.smooth) { custom?.ids.shuffle(); custom?.index = 0 } } label: { Label("Again", glyph: "shuffle", size: 20) }.buttonStyle(.inkPill)
                                 Button("End") { withAnimation(.smooth) { custom = nil } }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.label)
                             }
                         }
@@ -104,26 +91,27 @@ struct ReviewView: View {
                 } else if let card = due.first, let entry = Catalog.wordIndex[card.wordId] {
                     // In a ZStack that outlives each card, so Baobao isn't re-inserted (blurring in again) with the next card.
                     ZStack { self.card(entry.word, id: card.wordId) { r in grade(card, r, last: due.count == 1) } }
-                        // Under the buttons so he never covers a card: the answer being swiped toward, then the one given.
+                        // Under the buttons so he never covers a card: his reaction to the answer just given.
                         // An overlay, so he takes no room from the card; it hangs below the card by the buttons' height.
                         // shortcut: assumes the 62pt button row; at the largest text sizes he may touch it.
                         .overlay(alignment: .bottom) {
-                            ReactionSlot(swipe: swipe, flipped: flipped)
+                            ReactionSlot(swipe: swipe)
                             .frame(height: 130)
-                            .offset(y: 130 + 14 + 62 + 24)
+                            .scaleEffect(0.76, anchor: .bottom)
+                            .offset(y: 14 + 62 + 8 + 100)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                         }
                     answerBar(card, last: due.count == 1)
                 } else if mine.isEmpty {
-                    empty(mood: .idle, art: "baobao-empty", title: "No words yet", text: "Learn words in a lesson and they come here for review at the right time.") {
-                        Button { selectTab(.lessons) } label: { Label("Open Lessons", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
+                    empty(.searching, title: "No words yet", text: "Learn words in a lesson and they come here for review at the right time.") {
+                        Button { selectTab(.lessons) } label: { Label("Open Lessons", glyph: "arrow").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
                     }
                 } else {
                     // New words past today's limit have a due time already gone, so only scheduled cards say when.
                     let next = mine.filter { $0.state != .new && $0.due > now }.map(\.due).min()
-                    empty(mood: .happy, art: "baobao-sleep", title: "All caught up", text: next.map { "Next card \($0.formatted(.relative(presentation: .named)))." } ?? "More new words tomorrow.") {
-                        Button { picking = true } label: { Label("Custom study", systemImage: "rectangle.stack") }.buttonStyle(.inkPill)
+                    empty(.asleep, title: "All caught up", text: next.map { "Next card \($0.formatted(.relative(presentation: .named)))." } ?? "More new words tomorrow.") {
+                        Button { picking = true } label: { Label("Custom study", glyph: "stack", size: 20) }.buttonStyle(.inkPill)
                     }
                 }
             }
@@ -150,7 +138,7 @@ struct ReviewView: View {
                                     ToneMark(tone: t).stroke(Palette.tone(t), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                                         .frame(width: 17, height: 11).frame(maxWidth: .infinity, minHeight: 44).contentShape(.capsule)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.press)
                                 .glassEffect(.regular.tint(Palette.tone(t).opacity(0.12)).interactive(), in: .capsule)
                                 .accessibilityLabel("Tone \(t)")
                             }
@@ -158,10 +146,10 @@ struct ReviewView: View {
                             Button {
                                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                             } label: {
-                                Image(systemName: "keyboard.chevron.compact.down").font(.body.weight(.semibold)).foregroundStyle(Ink.secondary)
+                                Glyph("keyboardDown", size: 24).foregroundStyle(Ink.secondary)
                                     .frame(width: 52, height: 44).contentShape(.capsule)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .glassEffect(.regular.interactive(), in: .capsule)
                             .accessibilityLabel("Hide keyboard")
                         }
@@ -178,9 +166,27 @@ struct ReviewView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.smooth) { keyboard = false } }
             .background(Ink.paper)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // How the card looks only; the schedule and ratings stay the same.
+                    Menu {
+                        Picker("Card front", selection: $cardFront) {
+                            Label("Chinese", menuGlyph: "wen").tag("hanzi")
+                            Label("Meaning", menuGlyph: "lines").tag("meaning")
+                        }
+                        .pickerStyle(.inline)
+                        Toggle(isOn: $typePinyin) { Label("Type pinyin", menuGlyph: "keyboard") }
+                    } label: {
+                        IconView(icon: .sliders, size: 26)
+                    }
+                    .accessibilityLabel("Card options")
+                }
+            }
             .rootChrome()
             .appDestinations()
             .sensoryFeedback(.impact(weight: .light), trigger: graded)
+            // The field is on the front: turned on with the answer showing, the card turns back to it.
+            .onChange(of: typePinyin) { _, on in if on && flipped { withAnimation(.smooth(duration: 0.35)) { flipped = false } } }
             .onChange(of: flipped) { _, up in if up && custom == nil { back = due.first.map { ($0.wordId, $0.lastReview) } } }
             #if DEBUG
             // Screenshot hook: `-reaction 3` holds Baobao's Good reaction on screen.
@@ -253,19 +259,18 @@ struct ReviewView: View {
     }
 
     fileprivate static func chip(_ text: String, _ icon: String) -> some View {
-        Label(text, systemImage: icon).font(.footnote.weight(.semibold)).monospacedDigit()
+        Label(text, glyph: icon, size: 16).font(.ui(.footnote, .bold)).monospacedDigit()
             .padding(.horizontal, 12).frame(minHeight: 32).glassCard(radius: 16)
     }
 
-    private func empty<A: View>(mood: Mood, art: String? = nil, title: String, text: String, @ViewBuilder action: () -> A) -> some View {
+    private func empty<A: View>(_ pose: Pose, title: String, text: String, @ViewBuilder action: () -> A) -> some View {
         // Same size as the flashcard it stands in for; grows only if large text needs the room.
         ZStack {
             Color.clear.aspectRatio(1.12, contentMode: .fit)
             VStack(spacing: 10) {
-                if let art { Image(art).resizable().scaledToFit().frame(width: 120).accessibilityHidden(true) }
-                else { BaobaoMark(mood: mood, live: true).frame(width: 100, height: 100) }
+                LiveBaobao(pose, size: 112)
                 Text(title).font(.display(24, .heavy))
-                Text(text).font(.callout).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                Text(text).font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                 action().padding(.top, 4)
             }
             .padding(24)
@@ -282,12 +287,15 @@ struct ReviewView: View {
                 ForEach(Rating.allCases) { r in
                     Button { fly(r, id: card.wordId) { grade(card, r, last: last) } } label: {
                         VStack(spacing: 2) {
-                            Text(r.label).font(.headline).foregroundStyle(Self.color(r))
-                            Text(wait(card, r)).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                            Text(r.label).font(.display(17, .black, relativeTo: .headline))
+                            Text(wait(card, r)).font(.ui(.caption, .bold)).monospacedDigit()
                         }
-                        .frame(maxWidth: .infinity, minHeight: 62)
+                        // Again, Hard, Good, Easy: red, orange, green, blue, as the first four tones.
+                        .foregroundStyle(Palette.tone(r.rawValue))
+                        .frame(maxWidth: .infinity, minHeight: 58)
                     }
-                    .buttonStyle(SoftStyle(radius: 22))
+                    .buttonStyle(SoftStyle(radius: 18, tint: [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1]))
+                    .padding(.bottom, GlassCard.depth)
                     // 1 to 4 on a hardware keyboard (iPad), as in Anki; held back with the taps until the buttons settle.
                     .keyboardShortcut(armed ? KeyboardShortcut(KeyEquivalent(Character("\(r.rawValue)")), modifiers: []) : nil)
                 }
@@ -304,7 +312,7 @@ struct ReviewView: View {
     private var showAnswer: some View {
         // Animated so the buttons under the card swap in place, the old blurring out as the new blur in.
         Button { withAnimation(.smooth(duration: 0.35)) { flipped = true } } label: {
-            Label("Show answer", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").frame(minHeight: 62)
+            Label("Show answer", glyph: "flip", size: 20).frame(minHeight: 58)
         }
         .buttonStyle(.inkPillFull)
         // Space on a hardware keyboard, unless pinyin is being typed (there the return key turns the card).
@@ -314,7 +322,7 @@ struct ReviewView: View {
         .transition(.blurReplace)
     }
 
-    fileprivate static func color(_ r: Rating) -> Color { [Palette.tone(1), Palette.tone(2), Palette.tone(3), Palette.tone(4)][r.rawValue - 1] }
+    fileprivate static func color(_ r: Rating) -> Color { Color(hex: [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1]) }
 
     /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
@@ -336,7 +344,7 @@ struct ReviewView: View {
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
         if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
         // After the next card has settled, so updating the Live Activity doesn't stall the animation.
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, cards: cards) }
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, due: memo.queue(cards, prefix: Catalog.prefix, now: .now)) }
     }
 
     /// Answers today in this course. A count, not a @Query: that refetched every review of the day several times per answer
@@ -373,7 +381,7 @@ struct ReviewView: View {
             now = .now
             graded += 1
         }
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, cards: cards) }
+        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, due: memo.queue(cards, prefix: Catalog.prefix, now: .now)) }
     }
 
     /// When the card would come back after this answer: "1m", "10m", "3d", "2mo".
@@ -407,44 +415,47 @@ private struct SessionProgress: View {
     var body: some View {
         // Hidden while a card flies off; read here, not by the Review screen, so a throw doesn't rebuild the whole page.
         let undo = swipe.flying ? nil : undo
-        HStack(spacing: 16) {
+        VStack(spacing: 12) {
+        HStack(spacing: 8) {
             stat(learning, "Learning", Palette.tone(1))
-            stat(review, "Due", Palette.tone(4))
-            stat(done, "Done", Palette.tone(3))
-            Spacer(minLength: 0)
-            if let undo {
-                Button(action: undo) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.footnote.weight(.bold)).foregroundStyle(Ink.label)
-                        .frame(width: 44, height: 44).background(Ink.paper, in: .circle)
+            stat(review, "Due", Palette.accentInk)
+            stat(done, "Done", Palette.good)
+            if custom != nil {
+                // Always there, dim until there is an answer to take back, so the counts never move.
+                Button { undo?() } label: {
+                    Glyph("undo", size: 24)
+                        .foregroundStyle(Ink.label)
+                        .opacity(self.undo == nil ? 0.25 : 1)
+                        .frame(width: 46, height: 46)
                 }
-                .buttonStyle(.press)
+                .buttonStyle(SoftStyle(radius: 16))
+                .disabled(undo == nil)
                 .accessibilityLabel("Undo last answer")
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
             if let custom {
                 Button(action: custom) {
-                    // Short, so the Undo button can appear beside it without the label changing.
-                    Label("Custom", systemImage: "rectangle.stack")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Ink.label).lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 14).frame(minHeight: 44).background(Ink.paper, in: .capsule)
+                    IconView(icon: .study, size: 30).frame(width: 46, height: 46)
                 }
-                .buttonStyle(.press)
+                .buttonStyle(SoftStyle(radius: 16))
                 .accessibilityLabel("Custom study")
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .glassCard(radius: 22)
+        // How far through today's cards.
+        ProgressBar(value: Double(done) / Double(max(1, done + learning + review)), fill: AnyShapeStyle(Color(hex: Palette.grass)), height: 16)
+        }
         .animation(.snappy, value: [learning, review, done])
         .animation(.snappy, value: undo == nil)
     }
 
+    /// A small card, its number in the count's colour.
     private func stat(_ n: Int, _ label: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("\(n)").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(color).contentTransition(.numericText())
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(Ink.secondary)
+        VStack(spacing: -2) {
+            Text("\(n)").font(.display(20, .black, relativeTo: .title3)).monospacedDigit().foregroundStyle(color).contentTransition(.numericText())
+            Text(label).font(.ui(.caption, .heavy)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .glassCard(radius: 16)
         .accessibilityElement(children: .combine)
     }
 }
@@ -460,12 +471,11 @@ private struct SessionProgress: View {
     var reaction: Rating?
 }
 
-/// Baobao under the buttons: the answer being swiped toward, then the one given.
+/// Baobao under the buttons, only for a moment after an answer.
 private struct ReactionSlot: View {
     let swipe: Swipe
-    let flipped: Bool
     var body: some View {
-        let shown = (flipped ? swipe.rating : nil) ?? swipe.reaction
+        let shown = swipe.reaction
         ZStack {
             if let shown {
                 RatingReaction(rating: shown).frame(width: 130, height: 130)
@@ -487,21 +497,22 @@ private struct SwipeCard: View {
     let rated: Bool
     let swipe: Swipe
     let release: (CGSize) -> Void
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         let drag = swipe.drag
         let r = ReviewView.rating(drag)
         let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
         Flashcard(word: word, flipped: $flipped, typed: $typed)
-            .aspectRatio(1.25, contentMode: .fit)
-            .frame(maxWidth: .infinity)
+            // Always the full width; on a short screen it gives up height instead. 280 clears the tone keys above the keyboard.
+            .frame(maxWidth: .infinity, maxHeight: size == .regular ? 490 : 280)
             // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
             .overlay {
                 if let r, flipped {
                     ZStack {
                         RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Ink.card.opacity(0.88))
                         VStack(spacing: 10) {
-                            Text(r.label).font(.headline).foregroundStyle(.white)
+                            Text(r.label).font(.ui(.headline, .heavy)).foregroundStyle(.white)
                                 .padding(.horizontal, 18).frame(minHeight: 38)
                                 .background(ReviewView.color(r), in: .capsule)
                         }
@@ -564,7 +575,7 @@ private struct Flashcard: View {
                 Spacer(minLength: 0)
                 if typing {
                     TextField("Type pinyin", text: $typed)
-                        .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                        .font(.pinyin(.title3)).multilineTextAlignment(.center)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
                         // ASCII keyboards only, so a Vietnamese Telex keyboard doesn't turn "xue" into "xuê".
                         .keyboardType(.asciiCapable)
@@ -573,33 +584,35 @@ private struct Flashcard: View {
                         .onSubmit { withAnimation(.smooth(duration: 0.35)) { flipped = true } }
                         .padding(.horizontal, 16).frame(minHeight: 48)
                         .background(Ink.fill, in: .capsule)
+                        .overlay { Capsule().strokeBorder(focused ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
                 }
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))
             .onAppear { typed = "" }
             // Each new card opens the keyboard, so typing starts without tapping the field; after a beat, once it's on screen.
-            .task { if typing && !flipped { try? await Task.sleep(for: .milliseconds(350)); focused = true } }
+            // Turned on from the options menu, it opens for the card already showing.
+            .task(id: typing && !flipped) { if typing && !flipped { try? await Task.sleep(for: .milliseconds(350)); focused = true } }
             face {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
                 // The speak button beside the pinyin, so a long meaning keeps its room.
                 HStack(spacing: 10) {
-                    Text(word.pinyin).font(.title2.weight(.semibold)).foregroundStyle(Palette.good)
+                    Text(word.pinyin).font(.pinyin(.title2, .bold)).foregroundStyle(Palette.accentInk)
                     SpeakButton(text: word.hanzi, size: 40)
                 }
                 if !typed.isEmpty {
                     let right = Pinyin.same(typed, word.pinyin)
                     HStack(spacing: 6) {
                         Text("You typed: \(typed)").foregroundStyle(Ink.tertiary)
-                        Image(systemName: right ? "checkmark" : "xmark").fontWeight(.bold).foregroundStyle(right ? Palette.good : Palette.tone(1))
+                        Glyph(right ? "tick" : "cross", size: 15).foregroundStyle(right ? Palette.good : Palette.tone(1))
                     }
-                    .font(.callout).lineLimit(1)
+                    .font(.pinyin(.callout, .semibold)).lineLimit(1)
                     .accessibilityLabel("You typed \(typed), \(right ? "correct" : "wrong")")
                 }
                 Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 4)
                 HStack(spacing: 8) {
-                    Text(word.meaning).font(.title3).multilineTextAlignment(.center).foregroundStyle(Ink.secondary).minimumScaleFactor(0.7)
-                    if let e = word.emoji { Text(e).font(.title2) }
+                    Text(word.meaning).font(.ui(.title3, .semibold)).multilineTextAlignment(.center).foregroundStyle(Ink.secondary).minimumScaleFactor(0.7)
+                    if let e = word.emoji { Text(e).font(.ui(.title2, .semibold)) }
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -638,7 +651,6 @@ private struct FaceVisibility: ViewModifier, Animatable {
 private struct CustomStudySheet: View {
     let cards: [Card]
     let start: (CustomDeck) -> Void
-    @Environment(\.dismiss) private var dismiss
     @State private var picked: String?
     /// 0 by level, 1 by lesson.
     @State private var mode = 0
@@ -651,44 +663,62 @@ private struct CustomStudySheet: View {
             List {
                 Section {
                     Button { start(CustomDeck(title: "All learned", ids: ids.sorted().shuffled())) } label: {
-                        LabeledContent { Text("\(ids.count) words") } label: { Label("All learned words", systemImage: "rectangle.stack") }
+                        HStack(spacing: 14) {
+                            MovingIcon(.cards, size: 40)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("All learned words").font(.ui(.headline, .heavy))
+                                Text("\(ids.count) words").font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary)
+                            }
+                            Spacer()
+                            Glyph("play", size: 24).foregroundStyle(Color(hex: Palette.grass))
+                        }
+                        .foregroundStyle(Ink.label)
+                        .padding(16)
                     }
-                } footer: { Text("Flip through words you have learned. It does not change your review schedule.") }
+                    .buttonStyle(SoftStyle(radius: 28))
+                    .padding(.bottom, GlassCard.depth)
+                    .listRowBackground(Color.clear)
+                    // Clear of the section's own rounder corners, which would clip the cards'.
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                } footer: { Text("Flip through words you have learned. It does not change your review schedule.").font(.ui(.footnote)) }
 
                 // Every word of a level, learned or not, in random order: a run-through that saves nothing.
-                // Painted tiles, as on Lessons, two to a row.
+                // Two to a row.
                 if mode == 0 { Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                         // One tile per textbook (HSK 4A, 4B), as the course has them.
                         ForEach(books) { book in
                             let words = Array(Set(book.lessons.flatMap(\.words).map(\.id)))
                             Button { start(CustomDeck(title: book.name, ids: words.shuffled())) } label: {
-                                Color.clear.aspectRatio(1.6, contentMode: .fit)
-                                    .overlay(alignment: .topLeading) {
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(book.name).font(.display(19, .heavy, relativeTo: .headline))
-                                            Text("\(words.count) words").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
-                                        }
-                                        .foregroundStyle(Ink.label).padding(12)
+                                HStack(spacing: 10) {
+                                    Landmark(scene: book.scene, size: 44)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(book.name).font(.display(18, .black, relativeTo: .headline))
+                                        Text("\(words.count) words").font(.ui(.caption, .bold)).monospacedDigit().foregroundStyle(Ink.secondary)
                                     }
-                                    .artTile(book.art, radius: 22)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                }
+                                .foregroundStyle(Ink.label)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .buttonStyle(.press)
+                            .buttonStyle(SoftStyle())
+                            .padding(.bottom, GlassCard.depth)
                             .accessibilityLabel("\(book.name), \(words.count) words, \(words.filter(ids.contains).count) learned")
                         }
                     }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                } header: { Text("By level") } footer: { Text("Every word of the level, learned or not, shuffled.") } }
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                } header: { Text("By level").font(.ui(.headline, .heavy)) } footer: { Text("Every word of the level, learned or not, shuffled.").font(.ui(.footnote)) } }
 
                 if mode == 1, let shown {
                     Section {
-                        Picker("HSK book", selection: Binding(get: { shown.id }, set: { picked = $0 })) {
-                            ForEach(books) { Text("\($0.level)\($0.volume)").tag($0.id) }
-                        }
-                        .pickerStyle(.segmented)
+                        Segmented(options: books.map { ($0.id, "\($0.level)\($0.volume)") }, selection: Binding(get: { shown.id }, set: { picked = $0 }))
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                    } header: { Text("By lesson").font(.ui(.headline, .heavy)) }
+                    // A section of its own, so its card keeps its round top.
+                    Section {
                         let lessons = shown.lessons.filter { $0.words.contains { ids.contains($0.id) } }
                         if lessons.isEmpty {
                             Text("No \(shown.name) words learned yet.").foregroundStyle(Ink.secondary)
@@ -697,31 +727,32 @@ private struct CustomStudySheet: View {
                             let mine = lesson.words.filter { ids.contains($0.id) }
                             Button { start(CustomDeck(title: lesson.title, ids: mine.map(\.id).shuffled())) } label: {
                                 HStack(spacing: 12) {
-                                    Text("\(lesson.number)").font(.footnote.weight(.bold)).monospacedDigit()
-                                        .frame(width: 30, height: 30).background(Palette.level(shown.level), in: .circle).foregroundStyle(Color(hex: 0x15120f))
+                                    Text("\(lesson.number)").font(.ui(.footnote, .heavy)).monospacedDigit()
+                                        .frame(width: 30, height: 30).background(Color(hex: Palette.accent), in: .circle).foregroundStyle(.white)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(lesson.title).font(.han(17)).lineLimit(1)
-                                        Text("\(mine.count)/\(lesson.words.count) words learned").font(.footnote).foregroundStyle(Ink.secondary)
+                                        Text("\(mine.count)/\(lesson.words.count) words learned").font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
                                     }
                                 }
                             }
+                            .listRowBackground(Ink.group)
                         }
-                    } header: { Text("By lesson") }
+                    }
                 }
             }
             .tint(Ink.label)
             .foregroundStyle(Ink.label)
-            // By level or by lesson along the bottom, as the writing sheet picks a character: only the chosen icon on grey.
+            .scrollContentBackground(.hidden)
+            .background(Ink.paper)
             .safeAreaBar(edge: .bottom) {
-                IconSwitch(icons: [("square.grid.2x2", "By level"), ("list.bullet", "By lesson")], pick: $mode.animation(.snappy))
-                    .frame(width: 152, height: 48)
-                    .padding(.bottom, -14)
+                Segmented(options: [(0, "By level"), (1, "By lesson")], selection: $mode).background(Ink.paper, in: .rect(cornerRadius: 16, style: .continuous)).frame(width: 240).padding(.bottom, 4)
             }
             .navigationTitle("Custom study")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton() } }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Ink.paper)
     }
 }
 
@@ -738,29 +769,4 @@ private struct ToneMark: Shape {
             }
         }
     }
-}
-
-/// A row of SF Symbols in the system segmented control without its track (see Trackless), as the writing sheet's characters.
-private struct IconSwitch: UIViewRepresentable {
-    let icons: [(symbol: String, label: String)]
-    @Binding var pick: Int
-
-    func makeUIView(context: Context) -> UISegmentedControl {
-        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
-        let c = Trackless(items: icons.map { i in
-            let image = UIImage(systemName: i.symbol, withConfiguration: config)!
-            image.accessibilityLabel = i.label
-            return image
-        })
-        c.setContentHuggingPriority(.defaultLow, for: .vertical)
-        c.selectedSegmentTintColor = .systemGray5
-        c.setTitleTextAttributes([.foregroundColor: UIColor.secondaryLabel], for: .normal)
-        c.setTitleTextAttributes([.foregroundColor: UIColor.label], for: .selected)
-        c.addAction(UIAction { [binding = $pick] action in
-            if let c = action.sender as? UISegmentedControl { binding.wrappedValue = c.selectedSegmentIndex }
-        }, for: .valueChanged)
-        return c
-    }
-
-    func updateUIView(_ c: UISegmentedControl, context: Context) { c.selectedSegmentIndex = pick }
 }

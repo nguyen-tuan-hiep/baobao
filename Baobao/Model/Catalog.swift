@@ -31,7 +31,7 @@ struct Book: Codable, Identifiable, Hashable {
     var id: String { "3.0-\(level)\(volume)" }
     /// "HSK 1", "HSK 4A".
     var name: String { "HSK \(level)\(volume)" }
-    var art: String { Catalog.art("\(level)\(volume)") }
+    var scene: Landscape { .level("\(level)\(volume)") }
 }
 
 struct RadicalGroup: Codable, Identifiable, Hashable { let id, label: String }
@@ -54,12 +54,6 @@ struct ToneGuide: Codable, Identifiable, Hashable {
     var id: Int { tone }
 }
 
-struct TonePair: Codable, Identifiable, Hashable {
-    let tones: [Int]
-    let hanzi, pinyin, meaning: String
-    var id: String { hanzi }
-}
-
 struct Sound: Codable, Identifiable, Hashable {
     let id, group, kind, label, pinyin, say, approximate, mouth, caution: String
 }
@@ -71,13 +65,8 @@ enum Catalog {
     static let prefix = "hsk3-"
     static let books: [Book] = loadBooks()
     /// The textbooks of the course as they come out; those without their hsk*.json yet show as "Coming soon".
-    static let planned = ["1", "2", "3", "4A", "4B", "5", "6"]
+    static let planned = ["1", "2", "3", "4A", "4B", "5A", "5B", "6A", "6B"]
     static var comingSoon: [String] { planned.filter { p in !books.contains { "\($0.level)\($0.volume)" == p } } }
-    /// A book's picture ("4A" → level-4a); one without its own picture yet shows the path.
-    static func art(_ book: String) -> String {
-        let n = "level-\(book.lowercased())"
-        return UIImage(named: n) == nil ? "path-hero" : n
-    }
     static let radicalGroups: [RadicalGroup] = radicalFile.groups
     static let radicals: [Radical] = radicalFile.radicals
     static let radicalChars: [String: [RadicalChar]] = {
@@ -88,7 +77,6 @@ enum Catalog {
         return rows.mapValues { $0.filter { inCourse.contains($0[0]) }.map { RadicalChar(char: $0[0], pinyin: $0[1], meaning: $0[2], other: $0[3]) } }
     }()
     static let tones = pronunciation.tones
-    static let tonePairs = pronunciation.tonePairs
     static let sounds = pronunciation.sounds
     static let soundGroups = pronunciation.groups
 
@@ -138,7 +126,7 @@ enum Catalog {
     }
 
     private struct RadicalFile: Codable { let groups: [RadicalGroup]; let radicals: [Radical] }
-    private struct PronunciationFile: Codable { let tones: [ToneGuide]; let tonePairs: [TonePair]; let sounds: [Sound]; let groups: [SoundGroup] }
+    private struct PronunciationFile: Codable { let tones: [ToneGuide]; let sounds: [Sound]; let groups: [SoundGroup] }
     private static let radicalFile: RadicalFile = load("radicals")
     private static let pronunciation: PronunciationFile = load("pronunciation")
 

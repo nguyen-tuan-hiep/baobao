@@ -2,12 +2,11 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
-    @Environment(\.horizontalSizeClass) private var size
     @Binding var path: NavigationPath
     let cards: [Card]
     /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
     @State private var day = Date.now.dayKey
-
+    @Environment(\.openLevel) private var openLevel
 
     var body: some View {
         let learned = Set(cards.map(\.wordId))
@@ -18,23 +17,32 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                        Text(greeting).font(.display(30, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
-                        Text("\(learned.filter { $0.hasPrefix(Catalog.prefix) }.count) words learned.").font(.subheadline).foregroundStyle(Ink.secondary)
-                    }
-                    WordsOfDay(words: Course.wordsOfDay(books))
-                    WeekStreak()
-                    if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned) } else { FinishedHero() }
-                    SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
-                    LazyVGrid(columns: columns(size == .regular ? 3 : 2, spacing: 14), spacing: 18) {
-                        ForEach(books) { book in
-                            NavigationLink(value: book) { LevelTile(book: book, learned: learned, isNext: book.id == next?.book.id) }
-                                .buttonStyle(.press)
+                    // Baobao says hello.
+                    HStack(spacing: 14) {
+                        LiveBaobao(mood: .happy, size: 96, waves: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                            Text(greeting).font(.display(25, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
+                            Text("\(learned.filter { $0.hasPrefix(Catalog.prefix) }.count) words learned.").font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary)
                         }
-                        ForEach(Catalog.comingSoon, id: \.self) { ComingSoonTile(book: $0) }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background { SpeechBubble().fill(Ink.card).overlay { SpeechBubble().stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
+                    }
+                    .popIn(0)
+                    WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)
+                    WeekStreak().popIn(2)
+                    if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(3) } else { FinishedHero().popIn(3) }
+                    SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
+                    VStack(spacing: 14) {
+                        ForEach(Array(books.enumerated()), id: \.element.id) { i, book in
+                            Button { openLevel(book.id) } label: { LevelRow(book: book, learned: learned, isNext: book.id == next?.book.id) }
+                                .buttonStyle(.press)
+                                .popIn(i)
+                        }
                     }
                     .padding(.top, 4)
+                    if !Catalog.comingSoon.isEmpty { ComingSoon(books: Catalog.comingSoon).popIn() }
                 }
                 .foregroundStyle(Ink.label)
                 .page()
@@ -73,58 +81,55 @@ enum Course {
     }
 }
 
-/// The lesson to continue: the hero of Home, on a sun-yellow glow with Baobao sitting in the light.
+/// The lesson to continue.
 struct LessonHero: View {
     let lesson: Lesson
     let book: Book
     let learned: Set<String>
-    private let tint = Palette.sun
+    @Environment(\.openLesson) private var openLesson
 
     var body: some View {
         let done = lesson.words.filter { learned.contains($0.id) }.count
         let pct = Int((Double(done) / Double(max(1, lesson.words.count)) * 100).rounded())
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
-                    Circle().fill(Glow.deep(tint)).frame(width: 8, height: 8)
-                    Text("\(book.name) · Lesson \(lesson.number)")
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(book.name) · Lesson \(lesson.number)").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                    Text(lesson.title).font(.han(30)).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.6)
+                    if !lesson.translation.isEmpty { Text(lesson.translation).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(2) }
                 }
-                .font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-                Text(lesson.title).font(.han(44)).fontWeight(.bold).lineLimit(2).minimumScaleFactor(0.5)
-                if !lesson.translation.isEmpty { Text(lesson.translation).font(.callout.weight(.medium)).foregroundStyle(Ink.secondary) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                LiveBaobao(.reading, size: 76).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Clear of Baobao, who reads on the right half of the painting.
-            .padding(.trailing, 120)
-            Spacer(minLength: 0)
             HStack(spacing: 10) {
-                ProgressBar(value: Double(pct) / 100, fill: AnyShapeStyle(Glow.deep(tint)), track: Glow.track(tint), height: 6).frame(maxWidth: 170)
-                Text("\(pct)%").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                ProgressBar(value: Double(pct) / 100, fill: AnyShapeStyle(Color(hex: Palette.grass)))
+                Text("\(pct)%").font(.ui(.footnote, .heavy)).monospacedDigit().foregroundStyle(Ink.secondary)
+                Button { openLesson(lesson) } label: { Label(done == 0 ? "Start" : "Continue", glyph: "arrow").labelStyle(TrailingIcon()) }
+                    .buttonStyle(.inkPill).fixedSize().padding(.leading, 6)
             }
-            NavigationLink(value: lesson) { Label(done == 0 ? "Start" : "Continue", systemImage: "arrow.right").labelStyle(TrailingIcon()) }
-                .buttonStyle(.inkPill)
         }
-        .foregroundStyle(Ink.label)
-        .padding(24)
-        .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
-        .artTile("home-hero", radius: 36)
+        .padding(16)
+        .glassCard(radius: 26)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Current lesson")
     }
 }
 
-private struct FinishedHero: View {
+/// Every lesson done.
+struct FinishedHero: View {
     @Environment(\.selectTab) private var selectTab
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image("baobao-cheer").resizable().scaledToFit().frame(width: 110).accessibilityHidden(true)
-            Text("You have finished the whole path").font(.display(26, .heavy))
-            Text("Keep reviewing your word cards so they stay fresh.").font(.callout).foregroundStyle(Ink.secondary)
-            Button { selectTab(.review) } label: { Label("Review", systemImage: "arrow.right").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill).padding(.top, 6)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Path complete!").font(.display(22, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Review to keep every word fresh.").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+                Button { selectTab(.review) } label: { Label("Review", glyph: "arrow").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill).padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            LiveBaobao(.cheer, size: 96).accessibilityHidden(true)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glowTile(Palette.yellow, radius: 36)
+        .padding(16)
+        .glassCard(radius: 26)
     }
 }
 
@@ -138,27 +143,21 @@ private struct WordsOfDay: View {
             let w = words[pick]
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Words of the day").font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
+                    Text("Words of the day").font(.display(17, .black, relativeTo: .headline))
                     Spacer()
-                    Picker("Word", selection: $pick.animation(.snappy)) {
-                        ForEach(words.indices, id: \.self) { Text(words[$0].hanzi).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .sensoryFeedback(.selection, trigger: pick)
+                    Segmented(options: words.indices.map { ($0, words[$0].hanzi) }, selection: $pick).fixedSize()
                 }
                 HStack(spacing: 12) {
                     Text(w.hanzi).font(.han(44)).lineLimit(1).minimumScaleFactor(0.6)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(w.pinyin).font(.headline).foregroundStyle(Palette.good)
-                        Text(w.meaning).font(.subheadline).foregroundStyle(Ink.secondary).lineLimit(2)
+                        Text(w.pinyin).font(.pinyin(.headline, .bold)).foregroundStyle(Palette.accentInk)
+                        Text(w.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 0)
                     if let e = w.emoji { Text(e).font(.largeTitle) }
                     SpeakButton(text: w.hanzi, size: 44)
                 }
                 .id(pick)
-                .transition(.opacity)
                 // Tapping the word opens how to write it; the speaker button keeps its own tap.
                 .contentShape(.rect)
                 .onTapGesture { open = w }
@@ -172,9 +171,20 @@ private struct WordsOfDay: View {
     }
 }
 
+/// A rounded box with a tail on its left side, pointing at whoever is speaking.
+private struct SpeechBubble: Shape {
+    func path(in r: CGRect) -> Path {
+        let tail = Path { p in
+            p.move(to: CGPoint(x: r.minX + 2, y: r.midY - 10)); p.addLine(to: CGPoint(x: r.minX - 10, y: r.midY)); p.addLine(to: CGPoint(x: r.minX + 2, y: r.midY + 10))
+            p.closeSubpath()
+        }
+        return Path(roundedRect: r, cornerRadius: 20, style: .continuous).union(tail)
+    }
+}
+
 /// "Continue →": text first, icon after.
 struct TrailingIcon: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) { configuration.title; configuration.icon.font(.footnote.weight(.bold)) }
+        HStack(spacing: 8) { configuration.title; configuration.icon }
     }
 }

@@ -103,22 +103,21 @@ struct WorksheetPreview: View {
     let make: @Sendable () -> Data
     init(lesson: Lesson, book: Book) { name = "\(book.name) Lesson \(lesson.number) writing"; make = { Worksheet.pdf(lesson, level: book.level) } }
     init(book: Book) { name = "\(book.name) all words writing"; make = { Worksheet.pdf(book) } }
-    @Environment(\.dismiss) private var dismiss
     @State private var file: URL?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let file { PDFPreview(url: file).ignoresSafeArea(edges: .bottom) } else { ProgressView() }
+                if let file { PDFPreview(url: file).ignoresSafeArea(edges: .bottom) } else { Loading().frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
             .background(Color(uiColor: .secondarySystemBackground))
             .navigationTitle("Writing practice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) { CloseButton() }
                 if let file {
-                    ToolbarItem(placement: .topBarTrailing) { ShareLink(item: file) }
-                    ToolbarItem(placement: .topBarTrailing) { Button("Print", systemImage: "printer") { print(file) } }
+                    ToolbarItem(placement: .topBarTrailing) { ShareLink(item: file) { IconView(icon: .upload, size: 26) }.accessibilityLabel("Share") }
+                    ToolbarItem(placement: .topBarTrailing) { Button { print(file) } label: { IconView(icon: .printer, size: 27) }.accessibilityLabel("Print") }
                 }
             }
         }

@@ -2,170 +2,31 @@ import SwiftUI
 import CoreImage
 import CoreText
 
-// MARK: - Surfaces
-
-/// .glass-card: the paper every list and panel sits on.
-struct GlassCard: ViewModifier {
-    var radius: CGFloat = 28
-    func body(content: Content) -> some View {
-        content.background {
-            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Ink.card)
-                .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 1) }
-                .shadow(color: Ink.cardShadow, radius: 2, y: 1)
-        }
-    }
-}
-
-/// .glow-tiles: the tint washed into the card, a pastel sun rising from one corner under a grid of small glass squares.
-struct GlowArt: View {
-    let tint: UInt32
-    /// Sun centre and radii as fractions of the tile (CSS: 85% 150% at 96% 125%).
-    var center = CGPoint(x: 0.96, y: 1.25)
-    var radii = CGSize(width: 0.85, height: 1.5)
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Canvas { ctx, size in
-            let dark = scheme == .dark
-            let t = UIColor(hex: tint)
-            let base = (dark ? UIColor(hex: 0x1c1c1e) : .white).mixed(with: t, dark ? 0.14 : 0.22)
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(uiColor: base)))
-            let core = Color(uiColor: t.mixed(with: .white, 0.45)), deep = Color(uiColor: t.shifted(saturation: 1.45, brightness: 0.92))
-            let cx = center.x * size.width, cy = center.y * size.height, rx = radii.width * size.width, ry = radii.height * size.height
-            var sun = ctx
-            sun.translateBy(x: cx, y: cy); sun.scaleBy(x: rx, y: ry)
-            sun.fill(Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2)), with: .radialGradient(
-                Gradient(stops: [.init(color: core, location: 0), .init(color: Color(uiColor: t), location: 0.3),
-                                 .init(color: deep, location: 0.5), .init(color: deep.opacity(0), location: 0.76)]),
-                center: .zero, startRadius: 0, endRadius: 1))
-            // The glass grid, anchored to the bottom-right corner and fading out with the sun.
-            let cell: CGFloat = 22
-            var y = size.height - cell
-            while y > -cell {
-                var x = size.width - cell
-                while x > -cell {
-                    let dx = (x + cell / 2 - cx) / rx, dy = (y + cell / 2 - cy) / ry
-                    let m = max(0, min(1, (0.7 - (dx * dx + dy * dy).squareRoot()) / 0.4))
-                    if m > 0.02 {
-                        let r = Path(roundedRect: CGRect(x: x + 1.5, y: y + 1.5, width: 19, height: 19), cornerRadius: 6)
-                        ctx.fill(r, with: .color(.white.opacity(0.22 * m)))
-                        ctx.stroke(r, with: .color(.white.opacity(0.45 * m)), lineWidth: 0.6)
-                    }
-                    x -= cell
-                }
-                y -= cell
-            }
-        }
-        .drawingGroup()
-    }
-}
-
-struct GlowTile: ViewModifier {
-    let tint: UInt32
-    var radius: CGFloat = 28
-    var center = CGPoint(x: 0.96, y: 1.25)
-    var radii = CGSize(width: 0.85, height: 1.5)
-    func body(content: Content) -> some View {
-        content.background {
-            GlowArt(tint: tint, center: center, radii: radii)
-                .clipShape(.rect(cornerRadius: radius, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 1) }
-                .shadow(color: Ink.cardShadow, radius: 2, y: 1)
-        }
-    }
-}
-
-/// A painted card: the illustration fills it, its scene on the right and calm sky on the left for the text.
-/// The text keeps its day ink on the bright art in both modes; at night the art dims a little instead.
-struct ArtTile: ViewModifier {
-    let art: String
-    var radius: CGFloat = 28
-
-    /// The painting blurred once, small, and kept: a live 24pt blur of the full image redrew on every scrolled frame.
-    @MainActor private static var blurCache: [String: UIImage] = [:]
-    @MainActor static func blurred(_ art: String) -> UIImage {
-        if let hit = blurCache[art] { return hit }
-        guard let source = UIImage(named: art) else { return UIImage() }
-        // 96px wide with a 6px blur matches a 24pt blur on a ~380pt-wide card.
-        let w: CGFloat = 96, size = CGSize(width: w, height: (w * source.size.height / source.size.width).rounded())
-        let small = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { _ in
-            source.draw(in: CGRect(origin: .zero, size: size))
-        }
-        var out = small
-        if let ci = CIImage(image: small) {
-            let blur = ci.clampedToExtent().applyingGaussianBlur(sigma: 6).cropped(to: ci.extent)
-            if let cg = CIContext().createCGImage(blur, from: ci.extent) { out = UIImage(cgImage: cg) }
-        }
-        blurCache[art] = out
-        return out
-    }
-    func body(content: Content) -> some View {
-        content
-            .environment(\.colorScheme, .light)
-            .background {
-                // The whole painting, pinned bottom right so its scene stays put however tall the card grows;
-                // a blurred copy fills any sky left over.
-                Color.clear
-                    .overlay { Image(uiImage: Self.blurred(art)).resizable().scaledToFill() }
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(art).resizable().scaledToFit()
-                    }
-                    .overlay(Ink.artDim)
-                    .clipShape(.rect(cornerRadius: radius, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 1) }
-                    .shadow(color: Ink.cardShadow, radius: 2, y: 1)
-            }
-    }
-}
-
-enum Glow {
-    /// The tint's deep shade (--deep): progress fills and dots on a glow tile.
-    static func deep(_ tint: UInt32) -> Color { Color(uiColor: UIColor(hex: tint).shifted(saturation: 1.6, brightness: 0.8)) }
-    /// A bar's track on a glow tile (--tile-track).
-    static func track(_ tint: UInt32) -> Color {
-        let t = UIColor(hex: tint)
-        return Color(UIColor { $0.userInterfaceStyle == .dark ? t.withAlphaComponent(0.22) : t.mixed(with: .white, 0.45) })
-    }
-}
-
-extension View {
-    func glassCard(radius: CGFloat = 28) -> some View { modifier(GlassCard(radius: radius)) }
-    func artTile(_ art: String, radius: CGFloat = 28) -> some View { modifier(ArtTile(art: art, radius: radius)) }
-    func glowTile(_ tint: UInt32, radius: CGFloat = 28, center: CGPoint = CGPoint(x: 0.96, y: 1.25), radii: CGSize = CGSize(width: 0.85, height: 1.5)) -> some View {
-        modifier(GlowTile(tint: tint, radius: radius, center: center, radii: radii))
-    }
-}
-
 // MARK: - Controls
 
-/// .ink-pill: the one strong action on a screen ("Continue →").
+/// The one strong action on a screen ("Continue →"): a chunky green button.
 struct InkPillStyle: ButtonStyle {
     var full = false
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         configuration.label
-            .font(.callout.weight(.bold))
+            .font(.display(17, .black, relativeTo: .callout))
+            .textCase(.uppercase)
+            .labelStyle(HeavyIcon())
             .padding(.horizontal, 22)
-            .frame(maxWidth: full ? .infinity : nil, minHeight: 50)
+            .frame(maxWidth: full ? .infinity : nil, minHeight: 48)
             .foregroundStyle(Ink.pillFG)
-            // The shadow under the capsule only: on the whole label it was one more offscreen pass a frame.
-            .background { Capsule().fill(Ink.pillBG).shadow(color: .black.opacity(0.22), radius: 10, y: 6) }
-            // A trackpad or mouse pointer (iPad) lifts the pill; touch never shows it.
+            .modifier(Raised(face: Ink.pillBG, edge: Palette.edge(Palette.grass), shape: shape, depth: 4, pressed: configuration.isPressed))
+            .contentShape(.hoverEffect, shape)
+            // A trackpad or mouse pointer (iPad) lifts the button; touch never shows it.
             .hoverEffect(.lift)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
-/// A quiet button on paper: card fill, label ink.
-struct SoftStyle: ButtonStyle {
-    var radius: CGFloat = 22
+/// A button's mark and its text, a little apart.
+private struct HeavyIcon: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .glassCard(radius: radius)
-            .contentShape(.hoverEffect, .rect(cornerRadius: radius, style: .continuous))
-            .hoverEffect(.highlight)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+        HStack(spacing: 8) { configuration.icon; configuration.title }
     }
 }
 
@@ -185,58 +46,80 @@ extension ButtonStyle where Self == InkPillStyle {
 }
 extension ButtonStyle where Self == PressStyle { static var press: PressStyle { PressStyle() } }
 
-/// A raised, chunky button: a face sitting on a darker edge, which it presses down into.
-struct Chunky<S: Shape>: ButtonStyle {
-    var face: Color
-    var edge: Color
-    var shape: S
-    var depth: CGFloat = 5
-
-    func makeBody(configuration: Configuration) -> some View {
-        let down = configuration.isPressed ? depth - 1 : 0
-        configuration.label
-            .background(shape.fill(face))
-            .offset(y: down)
-            .background(shape.fill(edge).offset(y: depth))
-            .padding(.bottom, depth)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
-/// The web Segmented control: a fill track with an ink pill that slides to the choice.
-/// The system segmented control.
+/// A choice of a few: an outlined track with a pale blue tile that slides to the one chosen. Only the tile is animated:
+/// what the choice shows just changes, or the old and new content would fade through each other.
 struct Segmented<T: Hashable>: View {
     let options: [(T, String)]
     @Binding var selection: T
+    var font = Font.ui(.subheadline, .heavy)
+    @Namespace private var slot
+    private let slide = Animation.snappy(duration: 0.3, extraBounce: 0.12)
 
     var body: some View {
-        Picker("", selection: $selection.animation(.snappy)) {
-            ForEach(options, id: \.0) { value, label in Text(label).tag(value) }
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, label in
+                let on = value == selection
+                Button { selection = value } label: {
+                    Text(label).font(font).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                .matchedGeometryEffect(id: value, in: slot)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        // One tile that moves to the chosen label's frame: a tile under each label would fade out and in as it slides.
+        .background {
+            if options.contains(where: { $0.0 == selection }) {
+                let tile = RoundedRectangle(cornerRadius: 12, style: .continuous)
+                tile.fill(Ink.dyn(0xddf4ff, 0x20394a)).overlay { tile.strokeBorder(Ink.dyn(0x84d8ff, 0x3f85a7), lineWidth: 2) }
+                    .matchedGeometryEffect(id: selection, in: slot, isSource: false)
+            }
+        }
+        .animation(slide, value: selection)
+        .padding(4)
+        .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 2) }
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
-/// The eyebrow and large title every tab opens with.
+/// What every page opens with: its name on the plain page, Baobao beside it.
 struct PageHeader: View {
     let eyebrow: String
     let title: String
+    let pose: Pose
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(eyebrow).font(.footnote.weight(.semibold)).foregroundStyle(Ink.secondary)
-            Text(title).font(.display(34, .black, relativeTo: .largeTitle)).foregroundStyle(Ink.label).accessibilityAddTraits(.isHeader)
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(eyebrow).font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(.display(32, .black, relativeTo: .largeTitle)).foregroundStyle(Ink.label).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
+            LiveBaobao(pose, size: 84)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// Runs when the view is held, in place of the tap. Not a context menu: iOS leaves its lifted picture standing for a
+    /// second after the menu closes, so a scroll then tore it off the page.
+    func onHold(_ action: @escaping () -> Void) -> some View {
+        highPriorityGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            action()
+        })
     }
 }
 
 /// Asks before a destructive action with iOS's bottom action sheet (title, red action, separate Cancel).
 /// SwiftUI's confirmationDialog shows as a popover beside its button on iOS 26.
-@MainActor func confirmDestructive(_ title: String, message: String, action: String, perform: @escaping () -> Void) {
+@MainActor func confirmDestructive(_ title: String, message: String, action: String, style: UIAlertAction.Style = .destructive, perform: @escaping () -> Void) {
     let sheet = UIAlertController(title: title, message: message, preferredStyle: .actionSheet)
-    sheet.addAction(UIAlertAction(title: action, style: .destructive) { _ in perform() })
+    sheet.addAction(UIAlertAction(title: action, style: style) { _ in perform() })
     sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
     let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
     guard var top = scene?.keyWindow?.rootViewController else { return }

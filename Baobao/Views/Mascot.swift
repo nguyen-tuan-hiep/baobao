@@ -22,13 +22,14 @@ struct RatingReaction: View {
                     ZStack {
                         ForEach(0..<3) { i in
                             let a = t * 2.2 + Double(i) * 2.09
-                            Image(systemName: "sparkle").font(.system(size: 14 + CGFloat(i) * 3, weight: .bold)).foregroundStyle(Palette.streakCore)
+                            Glyph("sparkle", size: 14 + CGFloat(i) * 3).foregroundStyle(Palette.streakCore)
                                 .offset(x: cos(a) * 52, y: sin(a) * 30 - 18)
                                 .opacity(0.6 + 0.4 * sin(t * 6 + Double(i)))
                         }
                     }
                 }
             }
+            if !reduceMotion && (rating == .easy || rating == .good) { Burst(reach: rating == .easy ? 110 : 80).frame(width: 60, height: 60) }
             Animated(content: BaobaoMark(mood: rating.mood), motion: reduceMotion ? nil : rating)
         }
         .accessibilityHidden(true)

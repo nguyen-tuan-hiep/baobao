@@ -1,0 +1,276 @@
+import SwiftUI
+import WidgetKit
+
+/// Shorthand for flat drawings: each call paints one solid shape.
+extension GraphicsContext {
+    func shape(_ d: String, _ hex: UInt32) { fill(SVGPath.parse(d), with: .color(Color(hex: hex))) }
+    func line(_ d: String, _ hex: UInt32, _ width: CGFloat) {
+        stroke(SVGPath.parse(d), with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+    func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ hex: UInt32) { oval(x, y, r, r, hex) }
+    func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ hex: UInt32) {
+        fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(Color(hex: hex)))
+    }
+    func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ hex: UInt32) {
+        fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous), with: .color(Color(hex: hex)))
+    }
+    /// A copy turned and scaled about a point.
+    func about(_ x: CGFloat, _ y: CGFloat, turn degrees: Double = 0, sx: CGFloat = 1, sy: CGFloat = 1) -> GraphicsContext {
+        var c = self
+        c.translateBy(x: x, y: y); c.rotate(by: .degrees(degrees)); c.scaleBy(x: sx, y: sy); c.translateBy(x: -x, y: -y)
+        return c
+    }
+}
+
+/// The app's icons: chunky, flat and many-coloured, drawn on a 48-point grid. Most stand on a darker lower edge, like the cards.
+enum Icon: String, CaseIterable {
+    case home, cards, lessons, speaker, radicals
+    case menu, back, close, check, save, study, search, bookmark, chart, gear
+    case flame, flameOff, book, clock, words, star
+    case target, bell, brain, calendar, forward, speed, note, theme, appIcon, cloud, sync, upload, download, reset, trash, key, qr, copy, plus
+    case ear, mouth, warning
+    case printer, eye, eyeOff, sliders
+    case practice, trophy
+
+    /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
+    func draw(_ c: GraphicsContext, t: Double = 0) {
+        let w = sin(2 * .pi * t)
+        switch self {
+        case .home:
+            c.box(32, 8, 6, 12, 2, 0xe07b00)
+            c.box(9, 20, 30, 24, 5, 0xe8b678); c.box(9, 20, 30, 21, 5, 0xffe2b8)
+            c.shape("M20 41V32Q20 27 24 27Q28 27 28 32V41Z", 0xb45309)
+            c.dot(26, 35, 1.2, 0xffd900)
+            c.line("M7 23L24 9L41 23", 0xe07b00, 7); c.line("M7 21L24 7L41 21", 0xff9600, 7)
+        case .cards:
+            let b = c.about(24, 40, turn: 10 + 3 * w)
+            b.box(15, 5, 24, 34, 6, 0x1899d6); b.box(15, 5, 24, 31, 6, 0x84d8ff)
+            let f = c.about(24, 42, turn: -8 - 2 * w)
+            f.box(9, 10, 25, 34, 6, 0x1899d6); f.box(9, 10, 25, 31, 6, 0x1cb0f6)
+            f.line("M15 20H28M21.5 17V20M17 20Q18 29 28 32M26 20Q25 29 15 32", 0xffffff, 3)
+        case .lessons:
+            c.shape("M12 22V35Q12 41 24 41Q36 41 36 35V22Z", 0x58a700)
+            c.shape("M12 22V32Q12 38 24 38Q36 38 36 32V22Z", 0x58cc02)
+            c.shape("M24 10L46 21L24 33L2 21Z", 0x58a700); c.shape("M24 7L46 18L24 29L2 18Z", 0x89e219)
+            let s = c.about(41, 20, turn: 10 * w)
+            s.line("M41 20V33", 0xffb81f, 3); s.oval(41, 36, 3.5, 4.5, 0xffc800)
+            c.oval(24, 17.5, 4, 2, 0x58cc02)
+        case .speaker:
+            c.shape("M4 19Q4 16 7 16H14L26 7V41L14 34H7Q4 34 4 31Z", 0xa568cc)
+            c.shape("M4 19Q4 16 7 16H14L26 7V37L14 30H7Q4 30 4 27Z", 0xce82ff)
+            c.shape("M14 16L26 7V37L14 30Z", 0xe5b8ff)
+            var a = c; a.opacity = 0.65 + 0.35 * w; a.line("M32 17Q37 23 32 30", 0xffb100, 4.5)
+            var b = c; b.opacity = 0.65 + 0.35 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xffb100, 4.5)
+        case .radicals:
+            c.box(5, 5, 16, 39, 5, 0xd9559f); c.box(5, 5, 16, 36, 5, 0xff86d0)
+            let r = c.about(34, 14, turn: 6 * w)
+            r.box(25, 5, 18, 18, 5, 0xc98500); r.box(25, 5, 18, 15, 5, 0xffc800)
+            c.box(25, 26, 18, 18, 5, 0x1899d6); c.box(25, 26, 18, 15, 5, 0x49c0f8)
+            c.line("M10 14H16M13 14V32", 0xffffff, 3); c.line("M30 12.5H38M30 33.5H38", 0xffffff, 3)
+        case .menu:
+            c.box(5, 8, 38, 10, 5, 0x1899d6); c.box(5, 8, 38, 7.5, 3.75, 0x1cb0f6)
+            c.box(5, 20, 26, 10, 5, 0xe07b00); c.box(5, 20, 26, 7.5, 3.75, 0xff9600)
+            c.box(5, 32, 38, 10, 5, 0x1899d6); c.box(5, 32, 38, 7.5, 3.75, 0x1cb0f6)
+        case .back:
+            c.line("M40 26H12M23 13.5L10 26L23 38.5", 0x1899d6, 9.5); c.line("M40 23H12M23 10.5L10 23L23 35.5", 0x1cb0f6, 9.5)
+        case .close:
+            c.line("M12 14L36 38M36 14L12 38", 0xea2b2b, 10); c.line("M12 11L36 35M36 11L12 35", 0xff4b4b, 10)
+        case .check:
+            c.line("M9 27L19 37L39 14", 0x58a700, 10); c.line("M9 24L19 34L39 11", 0x58cc02, 10)
+        case .save:
+            // The saved bookmark still grey, asking to be added.
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0x8e9ba5); c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xb4c0c9)
+            c.line("M24 11V25M17 18H31", 0xffffff, 5)
+        case .study:
+            // A hand of cards to play through.
+            let b = c.about(24, 42, turn: 13)
+            b.box(13, 4, 25, 35, 6, 0x1899d6); b.box(13, 4, 25, 32, 6, 0x84d8ff)
+            let f = c.about(24, 42, turn: -7)
+            f.box(8, 8, 27, 36, 6, 0x1899d6); f.box(8, 8, 27, 33, 6, 0x1cb0f6)
+            f.shape("M16 18Q16 14.5 19 16.2L29 22.3Q31.5 24 29 25.7L19 31.8Q16 33.500 16 30Z", 0xffffff)
+        case .search:
+            c.line("M31 31L41 41", 0xb45309, 8); c.line("M31 30L41 40", 0xff9600, 7)
+            c.dot(20, 20, 16, 0x1899d6); c.dot(20, 19, 15, 0x1cb0f6); c.dot(20, 19, 10, 0xd9f2ff)
+            c.line("M14 18Q15 14 19 13", 0xffffff, 3)
+        case .bookmark:
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0xea2b2b)
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xff4b4b)
+            c.fill(Icon.starPath(24, 17, 8), with: .color(Color(hex: 0xffd900)))
+        case .chart:
+            for (i, (x, h, hi, lo)) in ([(6, 16, 0xffc800, 0xc98500), (19, 25, 0x58cc02, 0x58a700), (32, 34, 0x1cb0f6, 0x1899d6)] as [(CGFloat, CGFloat, UInt32, UInt32)]).enumerated() {
+                let k = h + 3 * sin(2 * .pi * (t - Double(i) * 0.2))
+                c.box(x, 43 - k, 10, k, 3.5, lo); c.box(x, 43 - k, 10, k - 3, 3.5, hi)
+            }
+        case .gear:
+            let g = c.about(24, 24, turn: 45 * t)
+            for i in 0..<8 { g.about(24, 24, turn: Double(i) * 45).box(20, 3, 8, 12, 3, 0xa568cc) }
+            c.dot(24, 25, 15, 0xa568cc); c.dot(24, 24, 15, 0xce82ff); c.dot(24, 24, 6.5, 0xffffff)
+        case .flame: Icon.flamePaint(c, t, outer: 0xff9600, side: 0xff9600, core: 0xffd900)
+        case .flameOff: Icon.flamePaint(c, 0, outer: 0xaebbc4, side: 0x9aa8b2, core: 0xd5dee4)
+        case .book:
+            c.shape("M4 11Q14 8 24 13Q34 8 44 11V41Q34 38 24 43Q14 38 4 41Z", 0x58a700)
+            c.shape("M4 9Q14 6 24 11Q34 6 44 9V38Q34 35 24 40Q14 35 4 38Z", 0x58cc02)
+            c.shape("M8 12Q16 10 22.5 14V35Q16 31 8 33Z", 0xffffff); c.shape("M40 12Q32 10 25.5 14V35Q32 31 40 33Z", 0xe9f7e2)
+            c.line("M12 18Q16 17 19 19M12 24Q16 23 19 25M36 18Q32 17 29 19M36 24Q32 23 29 25", 0xa5ed6e, 2.5)
+        case .clock:
+            c.dot(24, 26, 19, 0xa568cc); c.dot(24, 23.5, 19, 0xce82ff); c.dot(24, 23.5, 13.5, 0xffffff)
+            c.about(24, 23.5, turn: 360 * t).line("M24 23.5V14.5", 0xa568cc, 3.5)
+            c.line("M24 23.5L29 26", 0xff9600, 3.5); c.dot(24, 23.5, 2.4, 0xa568cc)
+        case .words:
+            c.box(8, 4, 33, 41, 6, 0x1899d6); c.box(8, 4, 33, 37, 6, 0x1cb0f6); c.box(12, 34, 29, 5, 2, 0xffffff)
+            c.box(15, 10, 19, 16, 4, 0xd9f2ff)
+            c.line("M20 22L24.5 13.5L29 22M21.8 19H27.2", 0x1899d6, 2.6)
+        case .star:
+            let s = c.about(24, 24, sx: 1 + 0.06 * w, sy: 1 + 0.06 * w)
+            s.fill(Icon.starPath(24, 27, 21), with: .color(Color(hex: 0xe6a800))); s.fill(Icon.starPath(24, 24, 21), with: .color(Color(hex: 0xffc800)))
+        case .target:
+            c.dot(23, 26, 19, 0xea2b2b); c.dot(23, 24, 19, 0xff4b4b); c.dot(23, 24, 13, 0xffffff); c.dot(23, 24, 7, 0xff4b4b)
+            c.line("M23 24L37 10", 0x8a4b2a, 3.5); c.shape("M35 12L36 5L42 1L43 6L47 8L42 13Z", 0xffc800)
+        case .bell:
+            let b = c.about(24, 6, turn: 10 * w)
+            b.dot(24, 39, 5, 0xe07b00); b.dot(24, 7, 3.5, 0xe6a800)
+            b.shape("M24 7Q36 7 36 21Q36 30 41 35Q41 38 38 38H10Q7 38 7 35Q12 30 12 21Q12 7 24 7Z", 0xe6a800)
+            b.shape("M24 7Q36 7 36 20Q36 28 41 32Q41 35 38 35H10Q7 35 7 32Q12 28 12 20Q12 7 24 7Z", 0xffc800)
+            b.line("M18 14Q16 17 16 22", 0xffe89a, 3)
+        case .brain:
+            c.oval(24, 27, 20, 17, 0xd9559f)
+            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xff8cc3) }
+            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xd9549a, 2.6)
+        case .calendar:
+            c.box(6, 8, 36, 36, 7, 0xb9c6cf); c.box(6, 8, 36, 33, 7, 0xffffff)
+            c.shape("M6 18V14Q6 8 12 8H36Q42 8 42 14V18Z", 0xff4b4b)
+            c.line("M15 5V11M33 5V11", 0x9c332c, 4)
+            for (i, hex) in ([0xffc800, 0x58cc02, 0x1cb0f6, 0xce82ff, 0xff86d0, 0xd5dee4] as [UInt32]).enumerated() { c.box(11 + CGFloat(i % 3) * 9.5, 22 + CGFloat(i / 3) * 8.5, 7, 6, 2, hex) }
+        case .forward:
+            c.shape("M5 13Q5 8 9.5 11L23 21V13Q23 8 27.5 11L43 22.5Q46 25.5 43 28.5L27.5 40Q23 43 23 38V30L9.5 40Q5 43 5 38Z", 0x58a700)
+            c.shape("M5 10Q5 5 9.5 8L23 18V10Q23 5 27.5 8L43 19.5Q46 22.5 43 25.5L27.5 37Q23 40 23 35V27L9.5 37Q5 40 5 35Z", 0x89e219)
+        case .speed:
+            c.dot(24, 26, 19, 0x1899d6); c.dot(24, 24, 19, 0x1cb0f6); c.dot(24, 24, 14, 0xffffff)
+            c.line("M13.5 28Q12 17 20 13.5", 0x58cc02, 3.5); c.line("M28 13.5Q36 17 34.5 28", 0xff4b4b, 3.5)
+            c.line("M24 26L31 18", 0x37464f, 4); c.dot(24, 26, 3.5, 0x37464f)
+        case .note:
+            c.line("M18 37V12L38 8V33", 0xd9559f, 5); c.line("M18 34V11L38 7V30", 0xff86d0, 5); c.line("M18 14L38 10", 0xff86d0, 7)
+            c.oval(13, 37, 7, 5.5, 0xd9559f); c.oval(13, 35.5, 7, 5.5, 0xff86d0); c.oval(33, 33, 7, 5.5, 0xd9559f); c.oval(33, 31.5, 7, 5.5, 0xff86d0)
+        case .theme:
+            c.dot(24, 26, 19, 0x2258a5); c.dot(24, 24, 19, 0xffc800)
+            c.shape("M24 5Q43 5 43 24Q43 43 24 43Z", 0x2b70c9)
+            c.dot(32, 17, 2.2, 0xffffff); c.dot(36, 27, 1.6, 0xffffff); c.dot(30, 32, 2, 0xffffff)
+        case .appIcon:
+            c.box(5, 5, 38, 39, 11, 0xe07b00); c.box(5, 5, 38, 36, 11, 0xff9600)
+            c.shape("M11 33Q11 17 24 15Q37 17 37 33Q37 37 24 37Q11 37 11 33Z", 0xfff2de)
+            c.dot(24, 14, 4, 0xdc8a35); c.oval(19, 27, 2.2, 3, 0x3a2418); c.oval(29, 27, 2.2, 3, 0x3a2418); c.line("M22 31.5Q24 33 26 31.5", 0x3a2418, 1.8)
+        case .cloud:
+            c.shape("M13 41Q3 41 3 31Q3 23 11 22Q13 10 25 10Q36 10 38 21Q46 22 46 31Q46 41 36 41Z", 0x1899d6)
+            c.shape("M13 38Q3 38 3 28Q3 20 11 19Q13 7 25 7Q36 7 38 18Q46 19 46 28Q46 38 36 38Z", 0x84d8ff)
+            c.line("M16 18Q18 13 24 13", 0xffffff, 3)
+        case .sync:
+            c.line("M40 21Q36 9 24 9Q14 9 10 17", 0x1cb0f6, 6); c.shape("M4 14L17 13L10 25Z", 0x1cb0f6)
+            c.line("M8 27Q12 39 24 39Q34 39 38 31", 0x58cc02, 6); c.shape("M44 34L31 35L38 23Z", 0x58cc02)
+        case .upload, .download:
+            c.line("M8 30V40H40V30", 0x7d8c96, 6)
+            let a = self == .upload ? c : c.about(24, 18, sy: -1)
+            a.line("M24 32V14", 0x58cc02, 7); a.shape("M11 18Q9 16 11 14L22 3Q24 1 26 3L37 14Q39 16 37 18Q36 19 34 19H14Q12 19 11 18Z", 0x58cc02)
+        case .reset:
+            c.line("M13 14Q20 6 30 10Q41 15 39 27Q36 39 24 39Q14 39 10 30", 0xff9600, 6); c.shape("M5 6L7 21L21 17Z", 0xff9600)
+        case .trash:
+            c.shape("M9 15H39L36 41Q36 44 32 44H16Q12 44 12 41Z", 0xea2b2b); c.shape("M9 15H39L36.500 38Q36 41 32 41H16Q12 41 11.500 38Z", 0xff4b4b)
+            c.line("M19 22V34M29 22V34", 0xffd0cd, 3.5); c.line("M18 9Q18 5 22 5H26Q30 5 30 9", 0xea2b2b, 4); c.box(5, 9, 38, 8, 4, 0xff7b74)
+        case .key:
+            c.line("M24 24L40 40M34 34L39 29", 0xe6a800, 6); c.line("M24 23L40 38.500M34 32.500L39 27.500", 0xffc800, 5.5)
+            c.dot(16, 17, 12, 0xe6a800); c.dot(16, 15.5, 12, 0xffc800); c.dot(14.5, 14, 4.5, 0xffffff)
+        case .qr:
+            for (x, y, hex) in [(5, 5, 0x1cb0f6), (26, 5, 0x58cc02), (5, 26, 0xff86d0)] as [(CGFloat, CGFloat, UInt32)] { c.box(x, y, 17, 17, 5, hex); c.box(x + 5, y + 5, 7, 7, 2, 0xffffff) }
+            c.box(27, 27, 7, 7, 2, 0xce82ff); c.box(37, 27, 6, 7, 2, 0xffc800); c.box(27, 37, 7, 6, 2, 0xffc800); c.box(37, 37, 6, 6, 2, 0xce82ff)
+        case .copy:
+            c.box(16, 5, 26, 31, 6, 0x1899d6); c.box(6, 13, 26, 31, 6, 0x1899d6); c.box(6, 13, 26, 28, 6, 0x84d8ff); c.line("M12 22H26M12 29H22", 0xffffff, 3.5)
+        case .plus:
+            c.dot(24, 26, 19, 0x58a700); c.dot(24, 23.5, 19, 0x58cc02); c.line("M24 14.500V32.500M15 23.500H33", 0xffffff, 6)
+        case .ear:
+            c.shape("M12 22Q10 5 25 5Q40 5 39 20Q38 28 31 32Q29 43 20 43Q13 43 13 36Z", 0xdc8a5a)
+            c.shape("M12 20Q10 4 25 4Q40 4 39 18Q38 26 31 30Q29 41 20 41Q13 41 13 34Z", 0xffc9a3)
+            c.line("M18 19Q18 10 25 10Q33 10 32 18Q31 22 26 24Q27 29 22 31", 0xdc8a5a, 3.5)
+        case .mouth:
+            c.shape("M3 23Q12 9 19 13Q24 16 29 13Q36 9 45 23Q36 42 24 42Q12 42 3 23Z", 0xea2b2b)
+            c.shape("M3 21Q12 7 19 11Q24 14 29 11Q36 7 45 21Q36 39 24 39Q12 39 3 21Z", 0xff4b4b)
+            c.shape("M10 21Q24 17 38 21Q33 31 24 31Q15 31 10 21Z", 0x7a1c18); c.shape("M12 20.800Q24 17 36 20.800Q34 24 24 24Q14 24 12 20.800Z", 0xffffff)
+        case .printer:
+            c.box(12, 4, 24, 16, 3, 0xb9c6cf); c.box(12, 4, 24, 14, 3, 0xffffff)
+            c.box(4, 15, 40, 22, 6, 0x1899d6); c.box(4, 15, 40, 19, 6, 0x1cb0f6); c.dot(37, 21, 2.2, 0xffd900)
+            c.box(11, 27, 26, 18, 3, 0xb9c6cf); c.box(11, 27, 26, 16, 3, 0xffffff); c.line("M16 33H32M16 38H27", 0x84d8ff, 2.6)
+        case .eye, .eyeOff:
+            c.shape("M2 26Q12 10 24 10Q36 10 46 26Q36 42 24 42Q12 42 2 26Z", 0x7d8c96); c.shape("M2 24Q12 8 24 8Q36 8 46 24Q36 40 24 40Q12 40 2 24Z", 0xa9b6be)
+            c.shape("M8 24Q15 13 24 13Q33 13 40 24Q33 35 24 35Q15 35 8 24Z", 0xffffff); c.dot(24, 24, 8.5, 0x1cb0f6); c.dot(24, 24, 4.5, 0x3a2418); c.dot(27, 21, 2.2, 0xffffff)
+            if self == .eyeOff { c.line("M8 42L40 6", 0xffffff, 10); c.line("M8 42L40 6", 0xff4b4b, 5.5) }
+        case .sliders:
+            for (y, x) in [(11, 32), (24, 16), (37, 29)] as [(CGFloat, CGFloat)] {
+                c.line("M7 \(y)H41", 0xc2ccd3, 5); c.dot(x, y + 1.5, 6.5, 0x1899d6); c.dot(x, y, 6.5, 0x1cb0f6)
+            }
+        case .practice:
+            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0x00a57e)
+            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0x00cd9c)
+            c.line("M16 16V26M11 21H21", 0xffffff, 4.5); c.dot(30, 24, 3, 0xffc800); c.dot(36, 18, 3, 0xff86d0)
+        case .trophy:
+            c.line("M12 11H5Q5 23 14 24M36 11H43Q43 23 34 24", 0xe6a800, 4.5)
+            c.box(13, 38, 22, 8, 3, 0x8a4b2a); c.box(20, 28, 8, 12, 2, 0xe6a800)
+            c.shape("M11 8Q11 5 14 5H34Q37 5 37 8V19Q37 33 24 33Q11 33 11 19Z", 0xe6a800)
+            c.shape("M11 6Q11 3 14 3H34Q37 3 37 6V17Q37 30 24 30Q11 30 11 17Z", 0xffc800)
+            c.fill(Icon.starPath(24, 15, 7.5), with: .color(Color(hex: 0xffffff)))
+        case .warning:
+            c.shape("M20 8Q24 2 28 8L45 37Q48 44 41 44H7Q0 44 3 37Z", 0xe6a800); c.shape("M20 6Q24 0 28 6L45 34Q48 41 41 41H7Q0 41 3 34Z", 0xffc800)
+            c.line("M24 15V26", 0x7a4a00, 5.5); c.dot(24, 34, 3.2, 0x7a4a00)
+        }
+    }
+
+    private static func flamePaint(_ c: GraphicsContext, _ t: Double, outer: UInt32, side: UInt32, core: UInt32) {
+        let w = sin(2 * .pi * t)
+        var f = c.about(24, 46, turn: 2.5 * w, sx: 1 - 0.03 * w, sy: 1 + 0.04 * w)
+        f.translateBy(x: 4.5, y: 1); f.scaleBy(x: 1.5, y: 1.5)
+        let body = "M13 1C14.6 6.4 20.6 9.6 22.7 15.6C25.2 22.3 20.2 29 13 29C5.8 29 .8 23 2.8 16.3C3.9 12.9 6.3 10.9 7.6 9.7C7.9 12.3 9 14 10.4 14.6C10 9.6 11.2 4.8 13 1Z"
+        f.shape(body, side)
+        var lit = f; lit.clip(to: SVGPath.parse(body)); lit.translateBy(x: -2.4, y: -0.8); lit.shape(body, outer)
+        f.about(13, 28, turn: -4 * w, sy: 1 + 0.12 * sin(2 * .pi * (t + 0.3)))
+            .shape("M13 14C14.3 17.2 17.9 18.6 17.9 22.6C17.9 25.4 15.7 27.4 13 27.4C10.3 27.4 8.1 25.4 8.1 22.6C8.1 19.7 10.8 17.8 13 14Z", core)
+    }
+
+    /// A plump five-point star.
+    static func starPath(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+        var p = Path()
+        for i in 0..<10 {
+            let a = Double(i) * .pi / 5 - .pi / 2, k = i.isMultiple(of: 2) ? r * 0.86 : r * 0.5
+            let q = CGPoint(x: x + k * cos(a), y: y + k * sin(a))
+            i == 0 ? p.move(to: q) : p.addLine(to: q)
+        }
+        p.closeSubpath()
+        return p.union(p.strokedPath(StrokeStyle(lineWidth: r * 0.26, lineJoin: .round)))
+    }
+}
+
+/// Small drawings kept as pictures. A Canvas is a GPU layer of its own, set up each time it comes on screen: a page
+/// with a dozen of them dropped frames as it opened.
+@MainActor enum Drawn {
+    private static var kept: [String: UIImage] = [:]
+    static func image(_ key: String, size: CGFloat, template: Bool = false, draw: @escaping (GraphicsContext, CGSize) -> Void) -> Image {
+        let id = "\(key) \(size)"
+        let picture = kept[id] ?? {
+            let r = ImageRenderer(content: Canvas { c, s in draw(c, s) }.frame(width: size, height: size))
+            r.scale = 3
+            let i = r.uiImage ?? UIImage()
+            kept[id] = i
+            return i
+        }()
+        return Image(uiImage: picture).renderingMode(template ? .template : .original)
+    }
+}
+
+/// An icon standing still. `Moving` plays those that move.
+struct IconView: View {
+    let icon: Icon
+    var size: CGFloat = 28
+    var body: some View {
+        Drawn.image(icon.rawValue, size: size) { c, s in var c = c; c.scaleBy(x: s.width / 48, y: s.height / 48); icon.draw(c) }
+            // On a tinted Home Screen a widget's picture turns into one flat blob; desaturated, it keeps its parts.
+            .widgetAccentedRenderingMode(.desaturated)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
