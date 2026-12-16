@@ -30,23 +30,51 @@ import UIKit
         synth.delegate = self
     }
 
-    func say(_ text: String) {
-        synth.stopSpeaking(at: .immediate)
+    /// What is being read in turn, and who wants to know which one is heard (nil once all are).
+    private var queue: [AVSpeechUtterance] = []
+    private var heard: ((Int?) -> Void)?
+
+    func say(_ text: String) { say([text]) }
+
+    /// Reads several texts with a short pause between, telling `heard` the index of each as it starts and nil at the end.
+    func say(_ texts: [String], heard: ((Int?) -> Void)? = nil) {
+        stop()
         AudioSession.speech()
-        let u = AVSpeechUtterance(string: text)
-        u.voice = AVSpeechSynthesisVoice(language: "zh-CN")
+        let voice = AVSpeechSynthesisVoice(language: "zh-CN")
         let rate = UserDefaults.standard.object(forKey: Settings.speechRate) as? Double ?? Settings.defaultRate
-        u.rate = Float(rate)
-        synth.speak(u)
+        queue = texts.enumerated().map { i, text in
+            let u = AVSpeechUtterance(string: text)
+            u.voice = voice
+            u.rate = Float(rate)
+            if i > 0 { u.preUtteranceDelay = 0.25 }
+            return u
+        }
+        self.heard = heard
+        queue.forEach(synth.speak)
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { done() }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { done() }
+    func stop() {
+        heard = nil
+        queue = []
+        synth.stopSpeaking(at: .immediate)
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            if let i = self.queue.firstIndex(where: { ObjectIdentifier($0) == id }) { self.heard?(i) }
+        }
+    }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { done(utterance) }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { done(utterance) }
 
     /// Back to ambient once nothing is being read (a cancel also fires when the next word starts).
-    private nonisolated func done() {
+    private nonisolated func done(_ utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
         Task { @MainActor in
-            if !self.synth.isSpeaking { AudioSession.ambient() }
+            // Between two texts read in turn nothing is being said either: only the last one ends it.
+            guard self.queue.last.map({ ObjectIdentifier($0) == id }) ?? true else { return }
+            if !self.synth.isSpeaking { AudioSession.ambient(); self.heard?(nil) }
         }
     }
 }

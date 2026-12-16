@@ -26,6 +26,22 @@ struct PronunciationView: View {
                         }
                     }
 
+                    NavigationLink { PinyinChartView() } label: {
+                        HStack(spacing: 14) {
+                            Text("pīn").font(.pinyin(.headline, .heavy)).foregroundStyle(.white)
+                                .frame(width: 48, height: 48).background(Color(hex: Palette.accent), in: .rect(cornerRadius: 14, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Pinyin chart").font(.display(19, .black, relativeTo: .headline))
+                                Text("Every syllable, in each of its tones").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                        }
+                        .padding(14)
+                    }
+                    .buttonStyle(SoftStyle())
+                    .padding(.top, 8)
+
                     SectionTitle(text: "Sounds")
                     Segmented(options: [("initials", "Initials"), ("finals", "Finals")], selection: $kind)
                     ForEach(Catalog.soundGroups) { group in

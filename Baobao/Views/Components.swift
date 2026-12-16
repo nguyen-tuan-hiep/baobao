@@ -303,7 +303,7 @@ struct LevelRow: View {
     }
 }
 
-/// The textbooks not out yet, side by side in grey; not links.
+/// The textbooks not out yet, side by side; not links.
 struct ComingSoon: View {
     let books: [String]
     var body: some View {
@@ -312,7 +312,7 @@ struct ComingSoon: View {
             HStack(spacing: 8) {
                 ForEach(books, id: \.self) { book in
                     VStack(spacing: 6) {
-                        Landmark(scene: .level(book), size: 60, grey: true)
+                        Landmark(scene: .level(book), size: 60)
                         Text("HSK \(book)").font(.display(16, .black, relativeTo: .headline))
                     }
                     .frame(maxWidth: .infinity)

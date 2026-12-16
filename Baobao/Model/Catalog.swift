@@ -58,6 +58,37 @@ struct Sound: Codable, Identifiable, Hashable {
     let id, group, kind, label, pinyin, say, approximate, mouth, caution: String
 }
 
+/// A syllable of the pinyin chart (syllables.json, made by tools/make-syllables.swift).
+struct Syllable: Codable, Identifiable, Hashable {
+    /// The syllable as written, without its tone; `initial` is "" when it starts with the final.
+    let id, initial, final: String
+    /// Up to three characters for each of the four tones, then the neutral one; "" where no character has that tone.
+    let tones: [String]
+    /// The syllable with a tone's mark; 5 is the neutral tone.
+    func marked(_ tone: Int) -> String { Pinyin.marked("\(id)\(tone)") }
+
+    /// Whether typed text finds it: the start of its letters ("zh", "lv"), with a tone if one is typed ("zhang3", "zhǎng"), or a character.
+    func matches(_ text: String) -> Bool {
+        let t = text.lowercased().filter { !$0.isWhitespace }.replacingOccurrences(of: "v", with: "ü").precomposedStringWithCanonicalMapping
+        if tones.contains(where: { $0.contains(t) }) { return true }
+        if t.allSatisfy({ "abcdefghijklmnopqrstuvwxyzü".contains($0) }) { return id.hasPrefix(t) }
+        // A finished syllable when typed with a digit; with a mark it may still be growing.
+        let digit = t.last?.isNumber == true, q = Pinyin.marked(t)
+        return (1...5).contains { tone in
+            !tones[tone - 1].isEmpty && (digit ? t == "\(id)\(tone)" : tone < 5 && marked(tone).hasPrefix(q))
+        }
+    }
+
+    #if DEBUG
+    static func selfCheck() {
+        func found(_ q: String) -> [String] { Catalog.syllables.filter { $0.matches(q) }.map(\.id) }
+        assert(found("zhang3") == ["zhang"] && found("zhǎng") == ["zhang"] && found("lv") == ["lü", "lüe"] && found("梦") == ["meng"])
+        assert(found("me4").isEmpty && found("me5") == ["me"] && found("xyz").isEmpty)
+        assert(Catalog.syllables.allSatisfy { $0.tones.count == 5 && $0.tones.contains { !$0.isEmpty } })
+    }
+    #endif
+}
+
 struct SoundGroup: Codable, Identifiable, Hashable { let id, title: String }
 
 enum Catalog {
@@ -79,6 +110,9 @@ enum Catalog {
     static let tones = pronunciation.tones
     static let sounds = pronunciation.sounds
     static let soundGroups = pronunciation.groups
+    static let initials = syllableFile.initials
+    static let finals = syllableFile.finals
+    static let syllables = syllableFile.syllables
 
     /// Every word with the lesson and book it belongs to, for the review deck and search.
     static let wordIndex: [String: (word: Word, lesson: Lesson, book: Book)] = {
@@ -127,6 +161,8 @@ enum Catalog {
 
     private struct RadicalFile: Codable { let groups: [RadicalGroup]; let radicals: [Radical] }
     private struct PronunciationFile: Codable { let tones: [ToneGuide]; let sounds: [Sound]; let groups: [SoundGroup] }
+    private struct SyllableFile: Codable { let initials, finals: [String]; let syllables: [Syllable] }
+    private static let syllableFile: SyllableFile = load("syllables")
     private static let radicalFile: RadicalFile = load("radicals")
     private static let pronunciation: PronunciationFile = load("pronunciation")
 

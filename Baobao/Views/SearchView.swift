@@ -146,8 +146,9 @@ private struct HitRow: View {
 }
 
 /// The search field: a soft white pill, no outline, that lifts a little while typing; with a clear button and Cancel.
-private struct SearchField: View {
+struct SearchField: View {
     @Binding var text: String
+    var prompt = "你好, ni hao, xin chào"
     var focused: FocusState<Bool>.Binding
 
     var body: some View {
@@ -155,7 +156,7 @@ private struct SearchField: View {
         HStack(spacing: 14) {
             HStack(spacing: 10) {
                 IconView(icon: .search, size: 24)
-                TextField("Search", text: $text, prompt: Text("你好, ni hao, xin chào").foregroundStyle(Ink.tertiary))
+                TextField("Search", text: $text, prompt: Text(prompt).foregroundStyle(Ink.tertiary))
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Ink.label)
                     .focused(focused)

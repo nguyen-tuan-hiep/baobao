@@ -9,15 +9,19 @@ enum Landscape: String {
         ["1": .temple, "2": .wall, "3": .garden, "4A": .palace, "4B": .pillars, "5A": .river, "5B": .dunes, "6A": .pearl, "6B": .gate][book] ?? .temple
     }
 
+    /// The level's colour: one even run from teal round to amber, so the nine books read as a set. In OKLCH all have about the
+    /// same lightness (0.73) and strength, 31° of hue apart. The run leaves out green: that means done.
     var sky: UInt32 {
         switch self {
-        case .temple: Palette.tangerine
-        case .garden, .pearl: Palette.grape
-        case .palace: Palette.teal
-        case .pillars: Palette.rose
-        case .river: Palette.indigo
-        case .dunes: Palette.cherry
-        case .wall, .gate: Palette.sky
+        case .temple: 0x03c3a8
+        case .wall: 0x08bdd2
+        case .garden: 0x29b2ff
+        case .palace: 0x88a1ff
+        case .pillars: 0xbc8bff
+        case .river: 0xe877d7
+        case .dunes: 0xff719b
+        case .pearl: 0xff7b5a
+        case .gate: 0xf7981a
         }
     }
 
@@ -45,7 +49,7 @@ enum Landscape: String {
         switch self {
         case .temple:
             // The Temple of Heaven.
-            c.dot(50, 46, 39, 0xffb340)
+            c.dot(50, 46, 39, 0x7ff0d2)
             c.oval(50, 106, 86, 26, 0x58cc02); tree(6, 82, 1, 0xff9cc8); tree(94, 82, 1, 0xff9cc8)
             c.box(10, 84, 80, 10, 4, 0xe3cdbb); c.box(10, 82, 80, 9, 4, 0xffffff); c.box(20, 75, 60, 9, 3, 0xe3cdbb); c.box(20, 73, 60, 8, 3, 0xffffff)
             c.box(27, 56, 46, 17, 2, 0xff4b4b); for x in [30, 39.5, 56.5, 66] as [CGFloat] { c.box(x, 56, 4, 17, 1, 0xffc800) }
@@ -71,18 +75,18 @@ enum Landscape: String {
             c.oval(50, 106, 80, 25, 0x58cc02); tree(12, 92, 1); tree(90, 94, 0.9)
         case .garden:
             // A garden's moon gate, with a pavilion beyond.
-            c.box(-2, 28, 104, 74, 0, 0xf0dcff); c.box(-2, 88, 104, 14, 0, 0x58cc02)
-            for i in 0..<11 { c.dot(CGFloat(i) * 10, 31, 5.5, 0x5b3a94) }
-            c.box(-2, 17, 104, 13, 0, 0x7a52bd); c.box(-2, 13, 104, 6, 3, 0x5b3a94)
+            c.box(-2, 28, 104, 74, 0, 0xdcf1ff); c.box(-2, 88, 104, 14, 0, 0x58cc02)
+            for i in 0..<11 { c.dot(CGFloat(i) * 10, 31, 5.5, 0x1261a8) }
+            c.box(-2, 17, 104, 13, 0, 0x1c86dd); c.box(-2, 13, 104, 6, 3, 0x1261a8)
             c.dot(50, 64, 31, 0xffffff); c.dot(50, 64, 26, 0x9fe0ff)
             var view = c; view.clip(to: Path(ellipseIn: CGRect(x: 24, y: 38, width: 52, height: 52)))
             view.dot(64, 48, 5, 0xffd900); view.oval(50, 92, 38, 16, 0x58cc02); view.shape("M44 92L47 78H53L56 92Z", 0xffe9c9)
             c.box(38, 63, 4, 15, 1, 0xea2b2b); c.box(58, 63, 4, 15, 1, 0xea2b2b); roof(50, 64, 34, 14, 0xff9600, 0xe07b00); c.dot(50, 48.5, 2.6, 0xffd900)
             c.line("M9 100V40M18 100V52", 0x58a700, 4); c.line("M9 58L18 50M9 74L1 66M18 68L26 61", 0x58cc02, 5)
-            c.line("M88 34V42", 0x5b3a94, 2); c.oval(88, 51, 8.5, 9, 0xff4b4b); c.box(83, 41, 10, 3.5, 1.5, 0xffc800); c.box(83, 58, 10, 3.5, 1.5, 0xffc800); c.line("M88 62V70", 0xffc800, 2.5)
+            c.line("M88 34V42", 0x1261a8, 2); c.oval(88, 51, 8.5, 9, 0xff4b4b); c.box(83, 41, 10, 3.5, 1.5, 0xffc800); c.box(83, 58, 10, 3.5, 1.5, 0xffc800); c.line("M88 62V70", 0xffc800, 2.5)
         case .palace:
             // The Potala Palace under snow peaks.
-            c.shape("M-12 88L20 24L44 62L66 12L114 88Z", 0x6f8df0); c.shape("M20 24L32 43L25 40L19 47L10 44Z", 0xffffff); c.shape("M66 12L81 36L73 33L65 41L54 38Z", 0xffffff)
+            c.shape("M-12 88L20 24L44 62L66 12L114 88Z", 0x5f78dc); c.shape("M20 24L32 43L25 40L19 47L10 44Z", 0xffffff); c.shape("M66 12L81 36L73 33L65 41L54 38Z", 0xffffff)
             c.oval(50, 104, 84, 30, 0x58cc02)
             c.shape("M8 89L17 58H83L92 89Z", 0xd3c3d6); c.shape("M8 86L17 57H83L92 86Z", 0xffffff); c.box(15, 55, 70, 5, 2, 0xea2b2b)
             c.shape("M33 86L37 37H63L67 86Z", 0xb3261e); c.shape("M33 83L37 37H63L67 83Z", 0xff4b4b)
@@ -113,7 +117,7 @@ enum Landscape: String {
             c.dot(49, 65, 5, 0xffd9b8); c.shape("M37 64Q49 50 61 64Q49 68 37 64Z", 0xffc800)
         case .dunes:
             // The singing sands of Dunhuang: a tower by the crescent lake, and a camel.
-            c.dot(66, 36, 25, 0xff8a5c); c.dot(66, 36, 18, 0xffd900)
+            c.dot(66, 36, 25, 0xffa1a6); c.dot(66, 36, 18, 0xffd900)
             c.shape("M-6 76L30 40Q52 66 108 60V104H-6Z", 0xffb340); c.shape("M30 40Q34 60 18 78L-6 84V76Z", 0xffd27a)
             for (y, w) in [(70, 26), (57, 21), (44, 16)] as [(CGFloat, CGFloat)] { c.box(29 - w / 2, y - 2, w, 13, 1, 0xfff0d6); arch(29, y + 11, 5, 8, 0x7a1c18); roof(29, y, w + 14, 9, 0x2a9d86, 0x1c7563) }
             c.line("M29 34V29", 0xffd900, 3)
@@ -123,7 +127,7 @@ enum Landscape: String {
             c.line("M69 74Q62 74 62 63", 0xc47a30, 4.5); c.line("M62 62H57", 0xc47a30, 5); c.box(75, 66, 9, 10, 2, 0xff4b4b)
         case .pearl:
             // Shanghai's Oriental Pearl by the river.
-            c.dot(50, 46, 39, 0xe3b5ff)
+            c.dot(50, 46, 39, 0xffcdb8)
             c.box(4, 50, 17, 40, 3, 0x7a52bd); c.box(4, 50, 11, 40, 3, 0x9a72dd)
             c.shape("M76 90V30Q78 22 94 18V90Z", 0x1899d6); c.shape("M76 90V30Q78 22 87 20V90Z", 0x5fd0ff)
             for y in [58, 67, 76] as [CGFloat] { c.line("M8 \(y)H16", 0xffe27a, 3) }
@@ -136,7 +140,7 @@ enum Landscape: String {
             c.box(-2, 88, 104, 16, 0, 0x1cb0f6); c.box(-2, 86, 104, 5, 0, 0x58cc02); c.line("M8 96H24M70 96H90", 0xbfe9ff, 3)
         case .gate:
             // The Gate of Heavenly Peace.
-            c.dot(50, 44, 38, 0x7ad3ff)
+            c.dot(50, 44, 38, 0xffe3ad)
             c.box(-2, 80, 104, 24, 0, 0x58cc02); c.box(5, 58, 90, 32, 3, 0xb3261e); c.box(5, 58, 90, 28, 3, 0xff4b4b)
             arch(50, 88, 17, 22, 0x7a1c18); arch(25, 88, 10, 15, 0x7a1c18); arch(75, 88, 10, 15, 0x7a1c18)
             c.box(1, 86, 98, 8, 2, 0xd9c3b0); c.box(1, 86, 98, 5.5, 2, 0xffffff)
@@ -147,11 +151,10 @@ enum Landscape: String {
     }
 }
 
-/// A level's landmark as a small picture: the one colourful thing on its row or card. Grey while the level isn't out.
+/// A level's landmark as a small picture: the one colourful thing on its row or card.
 struct Landmark: View {
     let scene: Landscape
     var size: CGFloat = 48
-    var grey = false
     var body: some View {
         Drawn.image("scene-\(scene.rawValue)", size: size) { c, area in
             var c = c
@@ -161,7 +164,6 @@ struct Landmark: View {
         }
         .frame(width: size, height: size)
         .clipShape(.rect(cornerRadius: size * 0.27, style: .continuous))
-        .saturation(grey ? 0 : 1).opacity(grey ? 0.6 : 1)
         .accessibilityHidden(true)
     }
 }

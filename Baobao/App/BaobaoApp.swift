@@ -37,6 +37,7 @@ struct BaobaoApp: App {
         QueueMemo.selfCheck()
         WidgetSnapshot.selfCheck()
         Question.selfCheck()
+        Syllable.selfCheck()
         Achievements.selfCheck()
     }
     #endif
