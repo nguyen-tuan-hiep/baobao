@@ -48,6 +48,8 @@ import UIKit
     private static var deletesPushed: Bool { get { d.bool(forKey: "syncDeletesPushed") } set { d.set(newValue, forKey: "syncDeletesPushed") } }
     /// Whether a delete must wait to be pushed: with sync off, there is nobody to tell.
     static var on: Bool { status.key != nil }
+    /// Set once everything has been pulled again: earlier builds worked out the web's due dates anew, some days off.
+    private static var dueRepulled: Bool { get { d.bool(forKey: "syncDueRepulled") } set { d.set(newValue, forKey: "syncDueRepulled") } }
 
     // MARK: Key
 
@@ -226,7 +228,8 @@ import UIKit
             let started = Date.now
             let keys = Self.keys(key)
             let changes = try collect(since: lastPush, in: context).map { try lock(keys, $0) }
-            var at = 0, more = true, pulledAny = false
+            var at = 0, more = true, next = dueRepulled ? cursor : 0
+            var pulled: [[String: Any]] = []
             while at < changes.count || more {
                 // Past the last change while the server still has more to send, the page is empty.
                 let page = Array(changes.dropFirst(at).prefix(500))
@@ -234,24 +237,26 @@ import UIKit
                 req.httpMethod = "POST"
                 req.setValue("Bearer \(keys.auth)", forHTTPHeaderField: "Authorization")
                 req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                req.httpBody = try JSONSerialization.data(withJSONObject: ["since": cursor, "device": device, "changes": page])
+                req.httpBody = try JSONSerialization.data(withJSONObject: ["since": next, "device": device, "changes": page])
                 let (data, response) = try await URLSession.shared.data(for: req)
                 // Sync was turned off or moved to another key meanwhile (or progress erased): this answer is for the old one.
                 guard status.key == key else { return }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 { throw Failure("This Sync Key is not valid.") }
                 guard code == 200, let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let pulled = body["changes"] as? [[String: Any]], let next = (body["cursor"] as? NSNumber)?.intValue else {
+                      let changes = body["changes"] as? [[String: Any]], let newer = (body["cursor"] as? NSNumber)?.intValue else {
                     throw Failure("Sync failed (\(code)).")
                 }
                 // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
                 if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
-                pulledAny = pulledAny || !pulled.isEmpty
-                try forget(pulled.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }, keys: keys, in: context)
-                try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
-                try context.save()
-                cursor = next; more = body["more"] as? Bool ?? false; at += 500
+                pulled += changes
+                next = newer; more = body["more"] as? Bool ?? false; at += 500
             }
+            // All pages at once: a card's reviews can come a page after it.
+            try forget(pulled.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }, keys: keys, in: context)
+            try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
+            try context.save()
+            cursor = next; dueRepulled = true
             lastPush = started.timeIntervalSince1970
             // Their deletes are on the server now: the rows go here too.
             for l in try context.fetch(FetchDescriptor<WordList>(predicate: #Predicate { $0.removed && $0.updatedAt < started })) { context.delete(l) }
@@ -262,7 +267,7 @@ import UIKit
             undoneQueue.removeAll { (Double($0[2]) ?? 0) < ms(started) }
             status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
             // Reviews pulled in (from the web, often after the app left the screen) move the widgets' due counts.
-            if pulledAny, WidgetSnapshot.make(cards: (try? context.fetch(FetchDescriptor<Card>())) ?? [], context: context).save() {
+            if !pulled.isEmpty, WidgetSnapshot.make(cards: (try? context.fetch(FetchDescriptor<Card>())) ?? [], context: context).save() {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         } catch let e as Failure {
@@ -378,6 +383,8 @@ import UIKit
         var touchedDays = Set<String>()
         // Words whose card or reviews changed here: their cards are rebuilt from the merged review log at the end.
         var touchedWords = Set<String>()
+        // The pulled cards' answer counts, to tell which already count every review (see the end).
+        var reps: [String: Int] = [:]
         // The histories of every word in this page, read once: a fetch per pulled review stalled a large first sync.
         let words = Array(Set(changes.compactMap { c -> String? in
             let data = c["data"] as? [String: Any]
@@ -394,13 +401,14 @@ import UIKit
                 guard let ref = data["ref"] as? String, id == "flash:\(ref)", let entry = Catalog.wordIndex[ref], let m = Backup.memory(data) else { continue }
                 if let local = card(ref) {
                     let stamp = local.updatedAt > .distantPast ? local.updatedAt : local.lastReview ?? local.created
-                    if at > stamp { local.memory = m; local.updatedAt = at; touchedWords.insert(ref) }
+                    // As new as the one here: the same answer, with the schedule the device that gave it showed.
+                    if at >= stamp { local.memory = m; local.updatedAt = at; touchedWords.insert(ref); reps[ref] = (data["reps"] as? NSNumber)?.intValue }
                 } else if (forgotten(ref)?.at ?? .distantPast) < at {
                     // The other device answered it after this one took it out: it is learned again.
                     let new = Card(wordId: ref, lessonId: entry.lesson.id, now: (try? Backup.date(data["createdAt"])) ?? at)
                     new.memory = m; new.updatedAt = at
                     context.insert(new)
-                    touchedWords.insert(ref)
+                    touchedWords.insert(ref); reps[ref] = (data["reps"] as? NSNumber)?.intValue
                     if let f = forgotten(ref) { context.delete(f) }
                 }
             case "lesson":
@@ -492,8 +500,11 @@ import UIKit
         for word in touchedWords {
             guard let c = card(word) else { continue }
             let logs = history[word] ?? []
-            guard !logs.isEmpty else { continue }
-            c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created)
+            guard let last = logs.map(\.date).max() else { continue }
+            // A pulled card that counts every review is kept as it is: each app spreads its due dates in its own way, so
+            // replaying it here would move the word to another day than on the device that answered it.
+            let covers = reps[word] == logs.count && c.lastReview.map { abs($0.timeIntervalSince(last)) < 0.001 } == true
+            if !covers { c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created) }
             if let first = logs.map(\.date).min(), (c.firstReview ?? .distantFuture) > first { c.firstReview = first }
         }
 
