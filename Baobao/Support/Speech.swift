@@ -4,7 +4,11 @@ import UIKit
 /// The app's audio session. Normally ambient, so interface sounds mix with the learner's music, follow the volume
 /// buttons and stay quiet with the silent switch. Chinese being read is playback instead: it plays even with the silent
 /// switch on, like a dictionary app, and lowers other audio meanwhile.
-@MainActor enum AudioSession {
+enum AudioSession {
+    /// Where speech starts and stops: switching the session and interrupting a word hold up whichever thread asks,
+    /// which on the main one delayed the tap that asked for it.
+    static let queue = DispatchQueue(label: "baobao.speech", qos: .userInitiated)
+
     static func ambient() {
         let s = AVAudioSession.sharedInstance()
         guard s.category != .ambient else { return }
@@ -23,7 +27,9 @@ import UIKit
 /// Speaks Chinese with the system zh-CN voice, at the rate set in Settings.
 @MainActor final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Speech()
-    private let synth = AVSpeechSynthesizer()
+    /// Used on `AudioSession.queue` only, once set up.
+    private nonisolated(unsafe) let synth = AVSpeechSynthesizer()
+    private var starting: DispatchWorkItem?
 
     private override init() {
         super.init()
@@ -38,25 +44,35 @@ import UIKit
 
     /// Reads several texts with a short pause between, telling `heard` the index of each as it starts and nil at the end.
     func say(_ texts: [String], heard: ((Int?) -> Void)? = nil) {
-        stop()
-        AudioSession.speech()
-        let voice = AVSpeechSynthesisVoice(language: "zh-CN")
         let rate = UserDefaults.standard.object(forKey: Settings.speechRate) as? Double ?? Settings.defaultRate
         queue = texts.enumerated().map { i, text in
             let u = AVSpeechUtterance(string: text)
-            u.voice = voice
             u.rate = Float(rate)
             if i > 0 { u.preUtteranceDelay = 0.25 }
             return u
         }
         self.heard = heard
-        queue.forEach(synth.speak)
+        let (synth, texts) = (synth, queue)
+        run {
+            synth.stopSpeaking(at: .immediate)
+            AudioSession.speech()
+            let voice = AVSpeechSynthesisVoice(language: "zh-CN")
+            for u in texts { u.voice = voice; synth.speak(u) }
+        }
+    }
+
+    /// Only the latest request matters: one still waiting is dropped.
+    private func run(_ work: @escaping () -> Void) {
+        starting?.cancel()
+        let item = DispatchWorkItem(block: work)
+        starting = item
+        AudioSession.queue.async(execute: item)
     }
 
     func stop() {
         heard = nil
         queue = []
-        synth.stopSpeaking(at: .immediate)
+        run { [synth] in synth.stopSpeaking(at: .immediate) }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
@@ -74,7 +90,8 @@ import UIKit
         Task { @MainActor in
             // Between two texts read in turn nothing is being said either: only the last one ends it.
             guard self.queue.last.map({ ObjectIdentifier($0) == id }) ?? true else { return }
-            if !self.synth.isSpeaking { AudioSession.ambient(); self.heard?(nil) }
+            self.heard?(nil)
+            AudioSession.queue.async { [synth = self.synth] in if !synth.isSpeaking { AudioSession.ambient() } }
         }
     }
 }
@@ -165,6 +182,11 @@ enum Settings {
 /// Haptics SwiftUI's sensoryFeedback can't time exactly. Not tied to the Sound effects setting.
 @MainActor enum Haptics {
     private static let impact = UIImpactFeedbackGenerator(style: .medium)
+    private static let pick = UISelectionFeedbackGenerator()
+    private static let verdict = UINotificationFeedbackGenerator()
+
+    static func picked() { pick.selectionChanged(); pick.prepare() }
+    static func answered(_ right: Bool) { verdict.notificationOccurred(right ? .success : .error); verdict.prepare() }
 
     /// A word marked learned: the same medium knock as holding a card for its menu, fired with the chime.
     static func learned() {

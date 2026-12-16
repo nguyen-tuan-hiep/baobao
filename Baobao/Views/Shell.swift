@@ -177,7 +177,7 @@ struct RootView: View {
                     tabView(t)
                         .scrollEdgeEffectHidden(true, for: .bottom)
                         // The page stops at the tab bar's top: the wash hangs below it, behind the bar, past the screen's edge.
-                        .overlay(alignment: .bottom) { wash([0, 0.5, 0.5], height: 110).offset(y: 110) }
+                        .overlay(alignment: .bottom) { wash([0, 0.2, 0.2], height: 110).offset(y: 110) }
                 } label: {
                     // Icon only; VoiceOver still reads the tab's name.
                     Image(uiImage: DockIcon.image(t, active: false)).accessibilityLabel(t.title)

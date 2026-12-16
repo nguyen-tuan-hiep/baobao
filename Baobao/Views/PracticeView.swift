@@ -277,7 +277,7 @@ private struct QuizGame: View {
         let right = i == q.answer
         if !right { missed.append(q.word) }
         Sfx.answer(right ? .good : .again)
-        UINotificationFeedbackGenerator().notificationOccurred(right ? .success : .error)
+        Haptics.answered(right)
         withAnimation(.spring(duration: 0.35, bounce: 0.2)) { chosen = i; done = Double(at + 1) / Double(questions.count) }
         AccessibilityNotification.Announcement("\(right ? "Correct" : "Wrong"). \(q.word.hanzi), \(q.word.meaning)").post()
     }
@@ -360,14 +360,15 @@ private struct MatchGame: View {
 
     private func tap(_ me: Pick, _ word: Word) {
         guard let first = picked, first.hanzi != me.hanzi else {
-            UISelectionFeedbackGenerator().selectionChanged()
+            // At once, with no fade: the tile must answer the finger.
+            picked = picked == me ? nil : me; wrong = []
+            Haptics.picked()
             if me.hanzi { Speech.shared.say(word.hanzi) }
-            withAnimation(.snappy(duration: 0.2)) { picked = picked == me ? nil : me; wrong = [] }
             return
         }
         picked = nil
         let ok = first.id == me.id
-        UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
+        Haptics.answered(ok)
         Sfx.answer(ok ? .good : .again)
         guard ok else {
             // The word they were asked about is the hanzi's.

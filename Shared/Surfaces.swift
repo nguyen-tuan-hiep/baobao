@@ -16,7 +16,8 @@ struct GlassCard: ViewModifier {
         let edge = tint.map { Self.pastel($0, 0.5, 0.5) } ?? Ink.cardEdge
         content
             .background { shape.fill(face).overlay { shape.strokeBorder(edge, lineWidth: 2) } }
-            .offset(y: pressed ? Self.depth - 1 : 0)
+            // Only the press springs: a tile's new colour shows at once.
+            .animation(.spring(response: 0.2, dampingFraction: 0.7)) { $0.offset(y: pressed ? Self.depth - 1 : 0) }
             .background { shape.fill(edge).offset(y: Self.depth) }
     }
 
@@ -55,9 +56,10 @@ struct SoftStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .modifier(GlassCard(radius: radius, tint: tint, pressed: configuration.isPressed))
+            // SwiftUI fades whatever changes as a button is let go: a new colour took 0.4 s to show.
+            .transaction(value: tint) { $0.animation = nil; $0.disablesAnimations = true }
             .contentShape(.hoverEffect, .rect(cornerRadius: radius, style: .continuous))
             .hoverEffect(.highlight)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
