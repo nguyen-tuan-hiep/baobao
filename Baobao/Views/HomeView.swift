@@ -36,7 +36,8 @@ struct HomeView: View {
                     WeekStreak().popIn(2)
                     if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(3) } else { FinishedHero().popIn(3) }
                     SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
-                    VStack(spacing: 14) {
+                    // One column, or two where an iPad has the room.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14)], spacing: 14) {
                         ForEach(Array(books.enumerated()), id: \.element.id) { i, book in
                             Button { openLevel(book.id) } label: { LevelRow(book: book, learned: learned, isNext: book.id == next?.book.id) }
                                 .buttonStyle(.press)

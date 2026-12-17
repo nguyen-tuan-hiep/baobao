@@ -130,12 +130,10 @@ struct ReviewView: View {
                 }
             }
             .foregroundStyle(Ink.label)
-            .padding(.horizontal, 16)
             // Room for the dock, which the keyboard covers while it's up.
             .padding(.bottom, keyboard ? 0 : size == .regular ? 24 : 96)
-            // A card the width of an iPad is too big to take in at a glance.
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .readable()
+            .frame(maxHeight: .infinity, alignment: .top)
             // The card would shrink to fit above the keyboard; the header makes the room instead.
             .ignoresSafeArea(.keyboard)
             // Tone keys just above the keyboard, under the thumb, so marking a tone doesn't mean switching to the digit keys.
@@ -447,7 +445,7 @@ private struct SessionProgress: View {
                     Glyph("undo", size: 24)
                         .foregroundStyle(Ink.label)
                         .opacity(self.undo == nil ? 0.25 : 1)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 48, height: 56)
                 }
                 .buttonStyle(SoftStyle(radius: 16))
                 .disabled(undo == nil)
@@ -455,7 +453,7 @@ private struct SessionProgress: View {
             }
             if let custom {
                 Button(action: custom) {
-                    IconView(icon: .study, size: 30).frame(width: 46, height: 46)
+                    IconView(icon: .study, size: 30).frame(width: 48, height: 56)
                 }
                 .buttonStyle(SoftStyle(radius: 16))
                 .accessibilityLabel("Custom study")
@@ -475,7 +473,7 @@ private struct SessionProgress: View {
             Text(label).font(.ui(.caption, .heavy)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 54)
         .glassCard(radius: 16)
         .accessibilityElement(children: .combine)
     }
@@ -526,7 +524,7 @@ private struct SwipeCard: View {
         let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
         Flashcard(word: word, flipped: $flipped, typed: $typed)
             // Always the full width; on a short screen it gives up height instead. 280 clears the tone keys above the keyboard.
-            .frame(maxWidth: .infinity, maxHeight: size == .regular ? 490 : 280)
+            .frame(maxWidth: .infinity, maxHeight: size == .regular ? 640 : 280)
             // While dragging, the card turns into the button of the answer it's heading for, firming up as it nears the threshold.
             .overlay {
                 if let r, flipped {

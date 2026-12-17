@@ -412,6 +412,8 @@ private struct MemoryStrength: View {
 
 /// Native grouped settings, one section per topic, as in the system Settings app.
 struct SettingsView: View {
+    /// The window is wider than tall: the theme's pictures turn with it.
+    @State private var wide = false
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @AppStorage(Settings.speechRate) private var rate = Settings.defaultRate
     @AppStorage(Settings.theme) private var theme = "system"
@@ -510,7 +512,7 @@ struct SettingsView: View {
                 }.font(.ui(.footnote)) }
 
                 Section("Appearance") {
-                    ThemePicker(theme: $theme)
+                    ThemePicker(theme: $theme, wide: wide)
                     AppIconPicker()
                 }
 
@@ -541,6 +543,7 @@ struct SettingsView: View {
         .toggleStyle(SwitchToggleStyle(tint: Palette.switchOn))
         .contentMargins(.bottom, 90, for: .scrollContent)
         .modifier(ReadableList())
+        .onGeometryChange(for: Bool.self) { $0.size.width + $0.safeAreaInsets.leading > $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { wide = $0 }
         .scrollContentBackground(.hidden)
         .background(Ink.paper)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -720,10 +723,14 @@ private struct PairingCode: View {
 }
 
 /// The themes as small pictures of Home, each in its own colours; System is half and half.
+/// The picture is the device in hand: a phone, or an iPad held upright or sideways (`wide`).
 private struct ThemePicker: View {
     @Binding var theme: String
+    let wide: Bool
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
+        let frame: MiniHome.Frame = size != .regular ? .phone : wide ? .padWide : .padTall
         VStack(alignment: .leading, spacing: 12) {
             Label("Theme", icon: .theme)
             HStack(spacing: 0) {
@@ -732,10 +739,10 @@ private struct ThemePicker: View {
                     Button { theme = t } label: {
                         VStack(spacing: 8) {
                             ZStack {
-                                if t != "dark" { MiniHome().environment(\.colorScheme, .light) }
+                                if t != "dark" { MiniHome(frame: frame).environment(\.colorScheme, .light) }
                                 if t != "light" {
-                                    MiniHome().environment(\.colorScheme, .dark)
-                                        .mask(alignment: .trailing) { Rectangle().frame(width: t == "system" ? MiniHome.size.width / 2 : nil) }
+                                    MiniHome(frame: frame).environment(\.colorScheme, .dark)
+                                        .mask(alignment: .trailing) { Rectangle().frame(width: t == "system" ? frame.shown.width / 2 : nil) }
                                 }
                             }
                             .clipShape(screen)
@@ -763,49 +770,115 @@ private struct ThemePicker: View {
 
 /// Home in miniature, from the app's own colours, Baobao and icons, so a change to those shows here too.
 private struct MiniHome: View {
-    static let size = CGSize(width: 90, height: 180)
+    enum Frame {
+        case phone, padTall, padWide
+        /// The size it is laid out at, then shrunk by `scale`: an iPad has more on it.
+        var size: CGSize {
+            switch self {
+            case .phone: CGSize(width: 90, height: 180)
+            case .padTall: CGSize(width: 152, height: 218)
+            case .padWide: CGSize(width: 250, height: 174)
+            }
+        }
+        var scale: CGFloat { self == .phone ? 1 : self == .padTall ? 0.69 : 0.8 }
+        var shown: CGSize { CGSize(width: size.width * scale, height: size.height * scale) }
+    }
+    let frame: Frame
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                BaobaoMark().frame(width: 24, height: 24)
-                card { VStack(alignment: .leading, spacing: 3) { line(20, Ink.tertiary); line(34, Ink.label, 4) }.frame(maxWidth: .infinity, alignment: .leading) }
-            }
-            card {
-                HStack(spacing: 5) {
-                    Text("学").font(.han(15)).foregroundStyle(Ink.label)
-                    VStack(alignment: .leading, spacing: 3) { line(14, Palette.accentInk); line(22, Ink.tertiary) }
+        Group {
+            if frame == .phone {
+                VStack(spacing: 6) {
+                    home
                     Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: Palette.accent)).frame(width: 12, height: 12)
-                }
-            }
-            card {
-                HStack(spacing: 4) {
-                    ForEach(0..<6) { i in Circle().fill(i < 3 ? Palette.streak : Ink.fill).frame(maxWidth: .infinity).frame(height: 8) }
-                }
-            }
-            card {
-                VStack(alignment: .leading, spacing: 5) {
-                    line(44, Ink.label, 4)
-                    line(30, Ink.tertiary)
-                    HStack(spacing: 6) {
-                        Capsule().fill(Ink.fill).overlay(alignment: .leading) { Capsule().fill(Color(hex: Palette.grass)).frame(width: 16) }.frame(height: 4)
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Ink.pillBG).frame(width: 28, height: 11)
+                    HStack(spacing: 0) {
+                        ForEach(AppTab.allCases, id: \.self) { IconView(icon: $0.drawing, size: 11).frame(maxWidth: .infinity) }
                     }
+                    .padding(.vertical, 4)
+                    .background { Capsule().fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 1) }
+                }
+                .padding(.horizontal, 7).padding(.top, 12).padding(.bottom, 7)
+            } else {
+                HStack(spacing: 0) {
+                    sidebar
+                    VStack(spacing: 6) {
+                        home
+                        if frame == .padTall {
+                            ForEach([Palette.grass, Palette.sky, Palette.tangerine], id: \.self) { color in
+                                card {
+                                    HStack(spacing: 5) {
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color(hex: color)).frame(width: 12, height: 12)
+                                        line(26, Ink.label)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                        .padding(.horizontal, frame == .padWide ? 14 : 6).padding(.top, 10)
                 }
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                ForEach(AppTab.allCases, id: \.self) { IconView(icon: $0.drawing, size: 11).frame(maxWidth: .infinity) }
-            }
-            .padding(.vertical, 4)
-            .background { Capsule().fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 1) }
         }
-        .padding(.horizontal, 7).padding(.top, 12).padding(.bottom, 7)
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: frame.size.width, height: frame.size.height, alignment: .top)
         .background(Ink.paper)
         // A picture: it doesn't grow with the text size.
         .dynamicTypeSize(.large)
+        .scaleEffect(frame.scale)
+        .frame(width: frame.shown.width, height: frame.shown.height)
+    }
+
+    private var sidebar: some View {
+        let panel = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 3) { BaobaoMark().frame(width: 12, height: 12); line(22, Ink.label) }
+            card { Capsule().fill(Ink.fill).overlay(alignment: .leading) { Capsule().fill(Palette.streak).frame(width: 18) }.frame(height: 4) }
+                .padding(.vertical, 4)
+            ForEach(AppTab.allCases, id: \.self) { row($0.drawing, on: $0 == .home) }
+            Color.clear.frame(height: 4)
+            ForEach([Icon.practice, .radicals, .bookmark, .chart, .trophy, .gear], id: \.self) { row($0) }
+            Spacer(minLength: 0)
+        }
+        .padding(5)
+        .frame(width: 54)
+        .background { panel.fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 1) }
+        .padding(4)
+    }
+
+    private func row(_ icon: Icon, on: Bool = false) -> some View {
+        HStack(spacing: 4) { IconView(icon: icon, size: 8); line(20, Ink.secondary, 2.5) }
+            .padding(.horizontal, 2).frame(maxWidth: .infinity, minHeight: 10, alignment: .leading)
+            .background { if on { Capsule().fill(Ink.fill) } }
+    }
+
+    @ViewBuilder private var home: some View {
+        HStack(spacing: 4) {
+            BaobaoMark().frame(width: 24, height: 24)
+            card { VStack(alignment: .leading, spacing: 3) { line(20, Ink.tertiary); line(34, Ink.label, 4) }.frame(maxWidth: .infinity, alignment: .leading) }
+        }
+        card {
+            HStack(spacing: 5) {
+                Text("学").font(.han(15)).foregroundStyle(Ink.label)
+                VStack(alignment: .leading, spacing: 3) { line(14, Palette.accentInk); line(22, Ink.tertiary) }
+                Spacer(minLength: 0)
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: Palette.accent)).frame(width: 12, height: 12)
+            }
+        }
+        card {
+            HStack(spacing: 4) {
+                ForEach(0..<6) { i in Circle().fill(i < 3 ? Palette.streak : Ink.fill).frame(maxWidth: .infinity).frame(height: 8) }
+            }
+        }
+        card {
+            VStack(alignment: .leading, spacing: 5) {
+                line(44, Ink.label, 4)
+                line(30, Ink.tertiary)
+                HStack(spacing: 6) {
+                    Capsule().fill(Ink.fill).overlay(alignment: .leading) { Capsule().fill(Color(hex: Palette.grass)).frame(width: 16) }.frame(height: 4)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Ink.pillBG).frame(width: 28, height: 11)
+                }
+            }
+        }
     }
 
     private func line(_ width: CGFloat, _ color: Color, _ height: CGFloat = 3) -> some View {

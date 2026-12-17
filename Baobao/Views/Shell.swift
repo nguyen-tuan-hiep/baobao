@@ -63,7 +63,6 @@ struct RootView: View {
         .task(id: phase == .active) { await dueWatch() }
         // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
         .onChange(of: phase, initial: true) { _, now in
-            let prefix = Catalog.prefix
             if now == .active {
                 LiveStudy.takeWidgetAnswers()
                 UNUserNotificationCenter.current().setBadgeCount(0)
@@ -293,6 +292,7 @@ struct RootView: View {
         if d.bool(forKey: "badgeCard") { Task { try? await Task.sleep(for: .seconds(4)); earned = Array(Achievements.all.suffix(3)) } }
         if d.bool(forKey: "celebrate") { Task { try? await Task.sleep(for: .seconds(4)); celebrating = Catalog.books.first?.lessons.first } }
         if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
+        if let p = d.string(forKey: "startPage") { menuPage = MenuPage(rawValue: p) }
         if let f = d.string(forKey: "restore") {
             do { try Backup.restore(try Backup.parse(try Data(contentsOf: URL(fileURLWithPath: f))), in: context); print("restore: ok") }
             catch { print("restore: \(error)") }
@@ -362,11 +362,16 @@ private struct MenuShell<Content: View>: View {
     @State private var mounted = false
 
     @State private var screenWidth: CGFloat = 402
+    /// The screen's own corner radius: the page keeps it all the way, as if the screen itself slid aside.
+    @State private var corner: CGFloat = 0
     private var width: CGFloat { min(screenWidth * 0.82, 340) }
 
     var body: some View {
         let progress = min(1, shift / width)
-        let corner = 50 * min(1, progress * 4)
+        // Square at rest, or a screenshot would show grey corners. The change is never animated: it happens while the
+        // page still covers the screen, whose own corners hide it.
+        let rounding = mounted || shift > 0 ? corner : 0
+        let page = RoundedRectangle(cornerRadius: rounding, style: .continuous)
         ZStack(alignment: .topLeading) {
             Ink.backdrop.ignoresSafeArea()
             if mounted || shift > 0.5 {
@@ -395,9 +400,9 @@ private struct MenuShell<Content: View>: View {
                         .accessibilityAction { settle(false) }
                         .accessibilityHidden(shift <= 0.5)
                 }
-                .mask { RoundedRectangle(cornerRadius: corner, style: .continuous).ignoresSafeArea() }
+                .mask { page.animation(nil, value: rounding).ignoresSafeArea() }
                 .overlay {
-                    RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Ink.separator.opacity(progress), lineWidth: 1)
+                    page.strokeBorder(Ink.separator, lineWidth: 1).animation(nil, value: rounding).opacity(progress)
                         .ignoresSafeArea().allowsHitTesting(false)
                 }
                 .overlay(alignment: .leading) {
@@ -415,6 +420,7 @@ private struct MenuShell<Content: View>: View {
                 .ignoresSafeArea(.keyboard)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        .background { ScreenCorner(radius: $corner).ignoresSafeArea() }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isOpen)
         .onAppear {
             control.open = { settle(true) }
@@ -451,8 +457,33 @@ private struct MenuShell<Content: View>: View {
         let distance = target - shift
         // Hand the finger's speed to the spring, so letting go doesn't jolt.
         let v = abs(distance) > 1 ? Double(velocity / distance) : 0
-        withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 30, initialVelocity: v)) { shift = target } completion: {
+        // `.removed`: the default calls it done while the page is still a few points out, and its corners went square there.
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 30, initialVelocity: v), completionCriteria: .removed) { shift = target } completion: {
             if !isOpen { mounted = false }
+        }
+    }
+}
+
+/// Reads the screen's corner radius: a view that fills the window and is concentric with it takes the same one.
+private struct ScreenCorner: UIViewRepresentable {
+    @Binding var radius: CGFloat
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.cornerConfiguration = .corners(radius: .containerConcentric())
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: Probe, context: Context) { view.found = { if radius != $0 { radius = $0 } } }
+
+    final class Probe: UIView {
+        var found: (CGFloat) -> Void = { _ in }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            // After this layout pass: changing state inside it isn't allowed.
+            Task { [weak self] in
+                guard let self, window != nil else { return }
+                found(effectiveRadius(corner: .topLeft))
+            }
         }
     }
 }
@@ -509,7 +540,7 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// The iPad sidebar (the web app's): Baobao, the tabs, the menu's pages, and today's streak at the foot.
+/// The iPad sidebar: Baobao, today's streak as in the phone's menu, the tabs and the menu's pages.
 private struct Sidebar: View {
     enum Item: Hashable { case tab(AppTab), page(MenuPage) }
     @Binding var selection: Item?
@@ -517,13 +548,9 @@ private struct Sidebar: View {
 
     var body: some View {
         List(selection: $selection) {
-            HStack(spacing: 12) {
-                LiveBaobao(size: 44)
-                Text("Baobao").font(.display(24, .black))
-            }
-            .listRowBackground(Color.clear)
-            .selectionDisabled()
-            .accessibilityAddTraits(.isHeader)
+            TodayCard()
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                .selectionDisabled()
             Section {
                 ForEach(AppTab.allCases, id: \.self) { t in
                     Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: selection == .tab(t))) }
@@ -541,7 +568,23 @@ private struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) { TodayCard().padding(16) }
+        .font(.ui(.body, .bold))
+        // Every row in sight on an 11-inch iPad held sideways.
+        .environment(\.defaultMinListRowHeight, 44)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // In the bar, beside the system's button that hides the sidebar: below it, the bar stood empty.
+            ToolbarItem(placement: .topBarLeading) {
+                HStack(spacing: 10) {
+                    LiveBaobao(size: 40)
+                    Text("Baobao").font(.display(22, .black)).fixedSize()
+                }
+                .padding(.leading, 8)
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 340)
         .tint(Ink.label)
     }

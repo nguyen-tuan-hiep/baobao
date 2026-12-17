@@ -42,11 +42,23 @@ enum AudioSession {
 
     func say(_ text: String) { say([text]) }
 
+    /// Course words the system voice gets wrong, and what it reads in their place: characters of the same sound it can't
+    /// mistake. On its own 教 came out jiào and 弹 dàn, and 女儿 had a hard break in the middle.
+    /// shortcut: 得 (děi) is still read de: no other character has that sound.
+    private static let respelled = ["女儿": "女而", "首都": "首督", "教": "交", "为": "位", "弹": "谈", "待": "呆", "呀": "鸭"]
+
+    /// The best zh-CN voice on the device: one downloaded in iOS Settings sounds far better than the one it comes with.
+    private nonisolated static func voice() -> AVSpeechSynthesisVoice? {
+        let usual = AVSpeechSynthesisVoice(language: "zh-CN")
+        let best = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "zh-CN" }.max { $0.quality.rawValue < $1.quality.rawValue }
+        return (best?.quality.rawValue ?? 0) > (usual?.quality.rawValue ?? 0) ? best : usual
+    }
+
     /// Reads several texts with a short pause between, telling `heard` the index of each as it starts and nil at the end.
     func say(_ texts: [String], heard: ((Int?) -> Void)? = nil) {
         let rate = UserDefaults.standard.object(forKey: Settings.speechRate) as? Double ?? Settings.defaultRate
         queue = texts.enumerated().map { i, text in
-            let u = AVSpeechUtterance(string: text)
+            let u = AVSpeechUtterance(string: Self.respelled[text] ?? text)
             u.rate = Float(rate)
             if i > 0 { u.preUtteranceDelay = 0.25 }
             return u
@@ -56,7 +68,7 @@ enum AudioSession {
         run {
             synth.stopSpeaking(at: .immediate)
             AudioSession.speech()
-            let voice = AVSpeechSynthesisVoice(language: "zh-CN")
+            let voice = Self.voice()
             for u in texts { u.voice = voice; synth.speak(u) }
         }
     }
@@ -91,7 +103,7 @@ enum AudioSession {
             // Between two texts read in turn nothing is being said either: only the last one ends it.
             guard self.queue.last.map({ ObjectIdentifier($0) == id }) ?? true else { return }
             self.heard?(nil)
-            AudioSession.queue.async { [synth = self.synth] in if !synth.isSpeaking { AudioSession.ambient() } }
+            AudioSession.queue.async { if !self.synth.isSpeaking { AudioSession.ambient() } }
         }
     }
 }

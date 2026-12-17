@@ -42,14 +42,12 @@ struct SearchView: View {
                     }
                 }
                 .foregroundStyle(Ink.label)
-                .frame(maxWidth: readableWidth).frame(maxWidth: .infinity)
-                .padding(.horizontal, 16).padding(.vertical, 8)
+                .readable().padding(.vertical, 8)
             }
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .top, spacing: 0) {
                 SearchField(text: $query, focused: $focused, opening: $opening)
-                    .frame(maxWidth: readableWidth)
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 12)
+                    .readable().padding(.top, 4).padding(.bottom, 12)
                     .background(Ink.paper)
             }
             .background(Ink.paper)
@@ -78,7 +76,10 @@ struct SearchView: View {
         let length: Int
     }
 
-    private nonisolated static func fold(_ s: String) -> String { plain(s).replacingOccurrences(of: " ", with: "") }
+    /// Pinyin by its letters alone, so "nu er", "nuer" and "nv'er" all find nǚ'ér. No pinyin has a v: it is typed for ü.
+    private nonisolated static func fold(_ s: String) -> String {
+        plain(s).filter { $0.isLetter || $0.isNumber }.replacingOccurrences(of: "v", with: "u")
+    }
 
     /// Without case or diacritics, so "may tinh" finds "máy tính". Đ is a letter of its own, not a d with a mark, so
     /// folding leaves it: it is mapped by hand.
@@ -101,6 +102,15 @@ struct SearchView: View {
         )
     }
 
+    #if DEBUG
+    static func selfCheck() {
+        for q in ["nu er", "nuer", "nǚ'ér", "nv er", "女儿", "con gái"] {
+            assert(search(q, prefix: Catalog.prefix).contains { $0.word.hanzi == "女儿" }, q)
+        }
+        assert(search("'", prefix: Catalog.prefix).isEmpty)
+    }
+    #endif
+
     static func search(_ query: String, prefix: String) -> [(word: Word, lesson: Lesson, book: Book)] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
@@ -108,7 +118,7 @@ struct SearchView: View {
         let mq = plain(q)
         let matches = index.filter { e in
             e.word.id.hasPrefix(prefix)
-                && (e.word.hanzi.contains(q) || e.foldedPinyin.contains(fq) || e.foldedMeaning.contains(mq))
+                && (e.word.hanzi.contains(q) || !fq.isEmpty && e.foldedPinyin.contains(fq) || e.foldedMeaning.contains(mq))
         }
         // Exact hits first, then shorter words, then by course order.
         return matches.sorted {

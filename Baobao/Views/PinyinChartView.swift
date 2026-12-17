@@ -10,8 +10,7 @@ struct PinyinChartView: View {
     var body: some View {
         VStack(spacing: 12) {
             SearchField(text: $query, prompt: "zhang, zhang3, lü", focused: $focused)
-                .frame(maxWidth: readableWidth)
-                .padding(.horizontal, 16)
+                .readable()
             if query.trimmingCharacters(in: .whitespaces).isEmpty { ChartTable { open = $0 } } else { results }
         }
         .padding(.top, 8)

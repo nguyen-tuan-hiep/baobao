@@ -64,6 +64,7 @@ struct SavedView: View {
         .listRowSpacing(8)
         .listStyle(.insetGrouped)
         .listSectionSpacing(24)
+        .modifier(ReadableList())
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
         .syncRefreshable()

@@ -38,6 +38,7 @@ struct BaobaoApp: App {
         WidgetSnapshot.selfCheck()
         Question.selfCheck()
         Syllable.selfCheck()
+        SearchView.selfCheck()
         Achievements.selfCheck()
         ReviewArchive.selfCheck()
         WordMemory.selfCheck()

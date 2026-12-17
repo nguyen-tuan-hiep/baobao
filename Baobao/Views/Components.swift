@@ -19,7 +19,7 @@ struct Action<Input>: Equatable {
 }
 
 /// Pages reached from the slide-out menu; they open on top of the current tab.
-enum MenuPage: Hashable { case practice, radicals, saved, stats, achievements, settings, optimize }
+enum MenuPage: String, Hashable { case practice, radicals, saved, stats, achievements, settings, optimize }
 
 struct MenuPageView: View {
     let page: MenuPage
@@ -128,7 +128,9 @@ extension View {
     func rootChrome() -> some View { modifier(RootChrome()) }
     func appDestinations() -> some View { modifier(AppDestinations()) }
     /// A tab's scrolling page: paper behind it, room above the floating dock.
-    func page() -> some View { modifier(Page()) }
+    func page() -> some View { padding(.bottom, 24).readable() }
+    /// The column every page's content keeps to, centred in a wide window.
+    func readable() -> some View { modifier(Readable()) }
 }
 
 /// `count` equal columns, for a grid that shows more of them on an iPad than on a phone.
@@ -140,22 +142,29 @@ func columns(_ count: Int, spacing: CGFloat) -> [GridItem] {
 struct ReadableList: ViewModifier {
     @Environment(\.horizontalSizeClass) private var size
     @State private var width: CGFloat = 0
+    /// What the sidebar covers: the list's margins are measured from under it.
+    @State private var covered: CGFloat = 0
     func body(content: Content) -> some View {
         if size == .regular {
+            let margin = max(0, (width - readableWidth) / 2) + readableInset
             content
-                .contentMargins(.horizontal, max(20, (width - readableWidth) / 2), for: .scrollContent)
+                .contentMargins(.leading, covered + margin, for: .scrollContent)
+                .contentMargins(.trailing, margin, for: .scrollContent)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.leading } action: { covered = $0 }
         } else { content }
     }
 }
 
 /// The widest a page's column grows (iPad, Mac): past it, lines get too long to read and cards too wide for their art.
 let readableWidth: CGFloat = 820
+/// The column's margins at that size.
+let readableInset: CGFloat = 28
 
-private struct Page: ViewModifier {
+private struct Readable: ViewModifier {
     @Environment(\.horizontalSizeClass) private var size
     func body(content: Content) -> some View {
-        content.padding(.horizontal, size == .regular ? 28 : 16).padding(.bottom, 24)
+        content.padding(.horizontal, size == .regular ? readableInset : 16)
             .frame(maxWidth: readableWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
     }
@@ -309,7 +318,7 @@ struct ComingSoon: View {
     let books: [String]
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Coming soon").font(.ui(.footnote, .bold))
+            SectionTitle(text: "Coming soon")
             HStack(spacing: 8) {
                 ForEach(books, id: \.self) { book in
                     VStack(spacing: 6) {
@@ -319,11 +328,11 @@ struct ComingSoon: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            .foregroundStyle(Ink.secondary)
+            .padding(14)
+            .glassCard(radius: 26)
+            .accessibilityElement(children: .combine)
         }
-        .foregroundStyle(Ink.secondary)
-        .padding(14)
-        .glassCard(radius: 26)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -346,6 +355,30 @@ struct SpeakButton: View {
         .sensoryFeedback(.impact(weight: .light), trigger: tapped)
     }
     @State private var tapped = 0
+}
+
+/// Copies Chinese text; a tick says it did.
+struct CopyButton: View {
+    let text: String
+    var size: CGFloat = 40
+    @State private var copied = 0
+    @State private var done = false
+    var body: some View {
+        Button { UIPasteboard.general.string = text; copied += 1; withAnimation(.snappy) { done = true } } label: {
+            ZStack {
+                if done { CheckTick(size: size * 0.5).foregroundStyle(Palette.good) } else { IconView(icon: .copy, size: size * 0.56) }
+            }
+            .frame(width: size, height: size)
+        }
+        .buttonStyle(SoftStyle(radius: size * 0.32))
+        .accessibilityLabel(done ? "Copied" : "Copy \(text)")
+        .sensoryFeedback(.success, trigger: copied)
+        .task(id: copied) {
+            guard copied > 0 else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { withAnimation(.snappy) { done = false } }
+        }
+    }
 }
 
 struct SectionTitle: View {

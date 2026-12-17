@@ -775,8 +775,11 @@ struct WordSheet: View {
                             .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 440 : 260)
                             .padding(6)
                             .glassCard(radius: 28)
-                        // The word's sound centred under the strokes.
-                        SpeakButton(text: word.hanzi, size: 48)
+                        // The word's sound centred under the strokes, and its characters to take elsewhere.
+                        HStack(spacing: 12) {
+                            SpeakButton(text: word.hanzi, size: 48)
+                            CopyButton(text: word.hanzi, size: 48)
+                        }
                         if let radical {
                             Text("\(radical.form) (\(radical.meaning)) in colour.")
                                 .font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
