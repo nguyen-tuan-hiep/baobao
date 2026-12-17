@@ -39,7 +39,7 @@ Chi tiết ở [fsrs.md, mục 4.1](fsrs.md#41-tham-số).
 ## Dữ liệu và quyền riêng tư
 
 - **Trên máy:** tiến độ lưu bằng SwiftData, không có tài khoản.
-- **Đồng bộ (tùy chọn):** các thiết bị dùng chung một Sync Key. Dữ liệu được mã hóa đầu cuối nên server không đọc được nội dung. Ai có key đều xem và sửa được tiến độ, nên hãy giữ kín. Bản trên server bị xóa nếu 15 ngày không thiết bị nào sync. Server nằm ở thư mục `worker/` của repo web.
+- **Đồng bộ (tùy chọn):** các thiết bị dùng chung một Sync Key. Dữ liệu được mã hóa đầu cuối nên server không đọc được nội dung. Ai có key đều xem và sửa được tiến độ, nên hãy giữ kín. Bản trên server bị xóa nếu 15 ngày không thiết bị nào sync. Server nằm ở thư mục `worker/` của repo web; muốn chạy server riêng thì xem [hướng dẫn deploy](https://github.com/nguyen-tuan-hiep/learn-chinese/blob/main/worker/README.md).
 - **Sao lưu:** xuất và khôi phục bằng file JSON, dùng chung định dạng với web.
 - **Lượt ôn cũ hơn 90 ngày** được gộp lại để dữ liệu không phình to mà không đổi lịch ôn.
 - **Khi không có mạng** app vẫn học và ôn được. Nét chữ của từ chưa xem lần nào cần tải qua mạng.
