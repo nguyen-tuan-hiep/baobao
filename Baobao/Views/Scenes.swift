@@ -113,7 +113,7 @@ enum Landscape: String {
                 var top = c; top.translateBy(x: 0, y: -13)
                 top.stroke(SVGPath.parse("M50 68\(run)"), with: .color(Color(hex: 0xffd9a0)), style: StrokeStyle(lineWidth: 9, dash: [8, 5]))
                 c.line("M50 68\(run)", 0xf3c078, 22)
-                var bricks = c; bricks.stroke(SVGPath.parse("M50 72\(run)"), with: .color(Color(hex: 0xe0a860)), style: StrokeStyle(lineWidth: 1.2, dash: [3, 4]))
+                c.stroke(SVGPath.parse("M50 72\(run)"), with: .color(Color(hex: 0xe0a860)), style: StrokeStyle(lineWidth: 1.2, dash: [3, 4]))
             }
             c.box(29, 27, 42, 56, 3, 0xb9813e); c.box(29, 27, 42, 53, 3, 0xffd089); c.box(62, 27, 9, 53, 3, 0xf3c27a)
             c.line("M33 62H40M46 68H54M58 61H66M34 74H42M57 73H63", 0xe9b367, 1.6)

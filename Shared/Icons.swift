@@ -31,23 +31,25 @@ enum Icon: String, CaseIterable {
     case ear, mouth, warning
     case printer, eye, eyeOff, sliders
     case practice, trophy
-    case copyGlyph
+    case copyGlyph, trace
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
         let w = sin(2 * .pi * t)
         switch self {
         case .home:
-            c.box(32, 8, 6, 12, 2, 0xe07b00)
-            c.box(9, 20, 30, 24, 5, 0xe8b678); c.box(9, 20, 30, 21, 5, 0xffe2b8)
-            c.shape("M20 41V32Q20 27 24 27Q28 27 28 32V41Z", 0xb45309)
-            c.dot(26, 35, 1.2, 0xffd900)
-            c.line("M7 23L24 9L41 23", 0xe07b00, 7); c.line("M7 21L24 7L41 21", 0xff9600, 7)
+            // A solid gable under the roof, so the house has no hole in it.
+            c.box(31, 8, 6, 12, 2, 0x1261a8)
+            c.shape("M10 24L24 13L38 24V41Q38 44 35 44H13Q10 44 10 41Z", 0xa9dcf7)
+            c.shape("M10 24L24 13L38 24V38Q38 41 35 41H13Q10 41 10 38Z", 0xeaf8ff)
+            c.dot(24, 21, 2.8, 0xffc800)
+            c.shape("M19 41V33Q19 28 24 28Q29 28 29 33V41Z", 0x1261a8); c.dot(26.5, 35.5, 1.2, 0xffd900)
+            c.line("M6 25L24 10L42 25", 0x1899d6, 7); c.line("M6 23L24 8L42 23", 0x1cb0f6, 7)
         case .cards:
             let b = c.about(24, 40, turn: 10 + 3 * w)
-            b.box(15, 5, 24, 34, 6, 0x1899d6); b.box(15, 5, 24, 31, 6, 0x84d8ff)
+            b.box(15, 5, 24, 34, 6, 0xd9559f); b.box(15, 5, 24, 31, 6, 0xffc4e0)
             let f = c.about(24, 42, turn: -8 - 2 * w)
-            f.box(9, 10, 25, 34, 6, 0x1899d6); f.box(9, 10, 25, 31, 6, 0x1cb0f6)
+            f.box(9, 10, 25, 34, 6, 0xd9559f); f.box(9, 10, 25, 31, 6, 0xff86d0)
             f.line("M15 20H28M21.5 17V20M17 20Q18 29 28 32M26 20Q25 29 15 32", 0xffffff, 3)
         case .lessons:
             c.shape("M12 22V35Q12 41 24 41Q36 41 36 35V22Z", 0x58a700)
@@ -91,15 +93,15 @@ enum Icon: String, CaseIterable {
             f.box(8, 8, 27, 36, 6, 0x1899d6); f.box(8, 8, 27, 33, 6, 0x1cb0f6)
             f.shape("M16 18Q16 14.5 19 16.2L29 22.3Q31.5 24 29 25.7L19 31.8Q16 33.500 16 30Z", 0xffffff)
         case .search:
-            // A charcoal rim, not blue: Review's cards are the blue one.
+            // A charcoal rim, not blue: Home is the blue one.
             c.line("M31 31L41 41", 0xb45309, 8); c.line("M31 30L41 40", 0xff9600, 7)
             c.dot(20, 20, 16, 0x2b3237); c.dot(20, 19, 15, 0x4b5359); c.dot(20, 19, 10, 0xd9f2ff)
             c.line("M14 18Q15 14 19 13", 0xffffff, 3)
         case .bookmark:
-            // Pink, not red: on a word's page it sits across from the red close button.
-            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0xd9559f)
-            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xff86d0)
-            c.fill(Icon.starPath(24, 17, 8), with: .color(Color(hex: 0xffd900)))
+            // Orange, not red: on a word's page it sits across from the red close button.
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0xe07b00)
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xff9600)
+            c.fill(Icon.softStar(24, 17.5, 7.5), with: .color(Color(hex: 0xffd900)))
         case .chart:
             for (i, (x, h, hi, lo)) in ([(6, 16, 0xa9b4ff, 0x7c89e8), (19, 25, 0x7b88ff, 0x5562e0), (32, 34, 0x5262f0, 0x3442c4)] as [(CGFloat, CGFloat, UInt32, UInt32)]).enumerated() {
                 let k = h + 3 * sin(2 * .pi * (t - Double(i) * 0.2))
@@ -185,6 +187,12 @@ enum Icon: String, CaseIterable {
         case .qr:
             for (x, y, hex) in [(5, 5, 0x1cb0f6), (26, 5, 0x58cc02), (5, 26, 0xff86d0)] as [(CGFloat, CGFloat, UInt32)] { c.box(x, y, 17, 17, 5, hex); c.box(x + 5, y + 5, 7, 7, 2, 0xffffff) }
             c.box(27, 27, 7, 7, 2, 0xce82ff); c.box(37, 27, 6, 7, 2, 0xffc800); c.box(27, 37, 7, 6, 2, 0xffc800); c.box(37, 37, 6, 6, 2, 0xce82ff)
+        case .trace:
+            // A faint character in a dashed square, with a pencil going over it: write over the shown character.
+            c.stroke(Path(roundedRect: CGRect(x: 4, y: 4, width: 32, height: 32), cornerRadius: 6), with: .color(Color(hex: 0x5fb8f5)), style: StrokeStyle(lineWidth: 2.5, dash: [4, 3]))
+            c.line("M10 20H30M20 10V31", 0xa9dcf7, 4.5)
+            c.line("M43 43L28 28", 0xe6a800, 9); c.line("M42.5 41.5L27.5 26.5", 0xffc800, 7); c.line("M44 44L41 41", 0xff86d0, 9)
+            c.shape("M24 31.5L31.5 24L19 19Z", 0xffe2b8); c.dot(19.8, 19.8, 1.8, 0x4b4b4b)
         case .copyGlyph:
             // The copy sheets in white, for a coloured key (CopyButton).
             var back = c; back.opacity = 0.6; back.box(16, 5, 26, 31, 6, 0xffffff)
@@ -222,7 +230,7 @@ enum Icon: String, CaseIterable {
             c.box(13, 38, 22, 8, 3, 0x8a4b2a); c.box(20, 28, 8, 12, 2, 0xe6a800)
             c.shape("M11 8Q11 5 14 5H34Q37 5 37 8V19Q37 33 24 33Q11 33 11 19Z", 0xe6a800)
             c.shape("M11 6Q11 3 14 3H34Q37 3 37 6V17Q37 30 24 30Q11 30 11 17Z", 0xffc800)
-            c.fill(Icon.starPath(24, 15, 7.5), with: .color(Color(hex: 0xffffff)))
+            c.fill(Icon.softStar(24, 15.5, 6.3), with: .color(Color(hex: 0xffffff)))
         case .warning:
             c.shape("M20 8Q24 2 28 8L45 37Q48 44 41 44H7Q0 44 3 37Z", 0xe6a800); c.shape("M20 6Q24 0 28 6L45 34Q48 41 41 41H7Q0 41 3 34Z", 0xffc800)
             c.line("M24 15V26", 0x7a4a00, 5.5); c.dot(24, 34, 3.2, 0x7a4a00)
@@ -241,6 +249,18 @@ enum Icon: String, CaseIterable {
     }
 
     /// A plump five-point star.
+    /// A five-pointed star with gently rounded tips: slimmer than `starPath`, for the bookmark and the trophy.
+    static func softStar(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+        var p = Path()
+        for i in 0..<10 {
+            let a = Double(i) * .pi / 5 - .pi / 2, k = i.isMultiple(of: 2) ? r : r * 0.5
+            let q = CGPoint(x: x + k * cos(a), y: y + k * sin(a))
+            i == 0 ? p.move(to: q) : p.addLine(to: q)
+        }
+        p.closeSubpath()
+        return p.union(p.strokedPath(StrokeStyle(lineWidth: r * 0.36, lineJoin: .round)))
+    }
+
     static func starPath(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
         var p = Path()
         for i in 0..<10 {

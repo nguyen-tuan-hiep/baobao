@@ -26,7 +26,7 @@ struct SavedView: View {
         List {
             Group {
                 Section {
-                    row(.all, icon: "bookmark", tint: Color(hex: Palette.rose), subtitle: "Every saved word", count: shown.count)
+                    row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count)
                 } header: {
                     PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .fan)
                         .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)

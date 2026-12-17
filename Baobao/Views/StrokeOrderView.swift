@@ -161,13 +161,27 @@ struct StrokeOrderView: View {
 /// The web StrokeSequence: one small numbered frame per stroke, strokes so far in ink, the new one in the accent, the rest faint.
 struct StrokeSequence: View {
     let char: String
+    /// When given, an eye in the heading hides the frames (while writing the character from memory).
+    var hidden: Binding<Bool>? = nil
     @State private var shapes: [GlyphShape] = []
     @State private var failed = false
     private static let columns = [GridItem(.adaptive(minimum: 56, maximum: 64), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(Text("Stroke order").font(.ui(.headline, .heavy)))\(Text(shapes.isEmpty ? "" : " · \(shapes.count) stroke\(shapes.count == 1 ? "" : "s")").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary))")
+            HStack {
+                Text("\(Text("Stroke order").font(.ui(.headline, .heavy)))\(Text(shapes.isEmpty ? "" : " · \(shapes.count) stroke\(shapes.count == 1 ? "" : "s")").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary))")
+                Spacer(minLength: 0)
+                if let hidden {
+                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { hidden.wrappedValue.toggle() } } label: {
+                        IconView(icon: hidden.wrappedValue ? .eyeOff : .eye, size: 26).frame(minWidth: 44, minHeight: 32)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityLabel(hidden.wrappedValue ? "Show stroke order" : "Hide stroke order")
+                }
+            }
+            let folded = hidden?.wrappedValue == true
+            Group {
             if failed {
                 Text("Stroke order needs a connection the first time.").font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
             } else {
@@ -183,6 +197,13 @@ struct StrokeSequence: View {
                     }
                 }
             }
+            }
+            // Folded away rather than removed: a lazy grid taken out of a scroll view with a transition was left on screen.
+            .frame(maxHeight: folded ? 0 : nil, alignment: .top)
+            .clipped()
+            .opacity(folded ? 0 : 1)
+            .allowsHitTesting(!folded)
+            .accessibilityHidden(folded)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: char) {

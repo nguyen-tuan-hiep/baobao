@@ -1,3 +1,4 @@
+import PencilKit
 import SwiftUI
 import SwiftData
 
@@ -743,6 +744,12 @@ struct WordSheet: View {
     var radical: Radical? = nil
     @State private var pick = 0
     @State private var saving = false
+    @State private var practice = PKDrawing()
+    /// Watch the strokes drawn, or write the character in the same square. Remembered, for practising word after word.
+    @AppStorage("strokeWriting") private var writing = false
+    @AppStorage("traceHanzi") private var trace = true
+    /// While writing, the frames below can be hidden so they don't give the strokes away. For this sheet only.
+    @State private var orderHidden = false
 
     var body: some View {
         let headword = word.hanzi.prefix { $0 != "（" && $0 != "(" }
@@ -769,12 +776,15 @@ struct WordSheet: View {
 
                 if let char {
                     VStack(spacing: 14) {
-                        StrokeOrderView(char: char, highlightRadical: radical != nil)
-                            .id(char)
-                            // The iPad's page-sized sheet has room for a bigger one to write along with.
-                            .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 440 : 260)
-                            .padding(6)
-                            .glassCard(radius: 28)
+                        Segmented(options: [(false, "Watch"), (true, "Write")], selection: $writing).frame(width: 200)
+                        Group {
+                            if writing { WritingPad(drawing: $practice, trace: trace ? char : nil, tracing: $trace) }
+                            else { StrokeOrderView(char: char, highlightRadical: radical != nil).id(char) }
+                        }
+                        // The iPad's page-sized sheet has room for a bigger one to write along with.
+                        .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 440 : 260)
+                        .padding(6)
+                        .glassCard(radius: 28)
                         // The word's sound centred under the strokes, and its characters to take elsewhere.
                         HStack(spacing: 12) {
                             SpeakButton(text: word.hanzi, size: 48)
@@ -786,7 +796,8 @@ struct WordSheet: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    StrokeSequence(char: char)
+                    StrokeSequence(char: char, hidden: writing ? $orderHidden : nil)
+                        .onChange(of: char) { practice = PKDrawing() }
                 }
                 if savable { WordMemory(wordId: word.id) }
             }

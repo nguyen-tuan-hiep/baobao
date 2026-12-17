@@ -554,6 +554,7 @@ private struct Sidebar: View {
             TodayCard()
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0)).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .selectionDisabled()
+            Group {
             Section {
                 ForEach(AppTab.allCases, id: \.self) { t in
                     Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: selection == .tab(t))) }
@@ -561,17 +562,22 @@ private struct Sidebar: View {
                         .tag(Item.tab(t))
                 }
             }
-            Section("Library") {
+            Section {
                 Label("Practice", icon: .practice).tag(Item.page(.practice))
                 Label("Radicals", icon: .radicals).tag(Item.page(.radicals))
                 Label("Saved", icon: .bookmark).tag(Item.page(.saved))
                 Label("Stats", icon: .chart).tag(Item.page(.stats))
                 Label("Achievements", icon: .trophy).tag(Item.page(.achievements))
                 Label("Settings", icon: .gear).tag(Item.page(.settings))
+            } header: {
+                Text("Library").font(.ui(.subheadline, .heavy)).foregroundStyle(Ink.tertiary)
             }
+            }
+            // The app's ink, as in the phone menu: the sidebar's own was black, and grey only on the chosen row.
+            .foregroundStyle(Ink.label)
         }
         .listStyle(.sidebar)
-        .font(.ui(.body, .bold))
+        .font(.ui(.headline, .heavy))
         // Every row in sight on an 11-inch iPad held sideways.
         .environment(\.defaultMinListRowHeight, 44)
         .contentMargins(.top, 0, for: .scrollContent)

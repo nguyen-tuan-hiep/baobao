@@ -13,6 +13,8 @@ enum Settings {
     static let cardFront = "cardFront"
     /// A box on the card's front to type pinyin before turning it; the back shows it with a tick or a cross.
     static let typePinyin = "typePinyin"
+    /// A pad on the card's front to write the word by hand (Apple Pencil or finger); the back shows it beside the answer, unchecked.
+    static let writeHanzi = "writeHanzi"
     static let defaultRate = 0.42
     // Spaced repetition: the web app's names and defaults, so sync and backups carry them as-is.
     static let retention = "desiredRetention"
