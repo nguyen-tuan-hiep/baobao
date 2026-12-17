@@ -213,63 +213,91 @@ struct SavedWordsView: View {
     }
 }
 
-/// The bookmark on a word's sheet: Default and each collection, ticked while the word is in it, and a new one.
-/// Ticking one saves the word; unticking the last unsaves it.
-struct SaveMenu: View {
-    let wordId: String
+/// The bookmark on a word's sheet, filled while the word is saved. It opens SaveMenu.
+struct SaveButton: View {
+    @Binding var picking: Bool
     @Query private var saved: [SavedWord]
-    @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
-    @Environment(\.modelContext) private var context
-    @State private var picking = false
-    @State private var naming = false
 
-    init(wordId: String) {
-        self.wordId = wordId
+    init(wordId: String, picking: Binding<Bool>) {
+        _picking = picking
         _saved = Query(filter: #Predicate<SavedWord> { $0.wordId == wordId && $0.savedAt != nil })
     }
 
     var body: some View {
-        let row = saved.first { $0.wordId == wordId }
-        let mine = row?.inLists ?? []
-        let isSaved = !mine.isEmpty
-        Button { picking = true } label: { IconView(icon: isSaved ? .bookmark : .save, size: 26) }
-        .accessibilityLabel(isSaved ? "Saved" : "Save")
-        .sensoryFeedback(.selection, trigger: mine.count)
-        .popover(isPresented: $picking) {
-            // Stays open, so several collections tick in one go.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Save to").font(.display(18, .black, relativeTo: .headline)).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-                // Scrolls only when there are too many to show; the height cuts a row in half, so it's plain there are more.
-                ViewThatFits(in: .vertical) {
-                    choices(mine)
-                    ScrollView { choices(mine) }
+        let mine = saved.first?.inLists ?? []
+        Button { picking.toggle() } label: { IconView(icon: mine.isEmpty ? .save : .bookmark, size: 26) }
+            .accessibilityLabel(mine.isEmpty ? "Save" : "Saved")
+            .sensoryFeedback(.selection, trigger: mine.count)
+    }
+}
+
+/// Where a word is saved: Default and each collection, ticked while the word is in it, and a new one.
+/// Ticking one saves the word; unticking the last unsaves it. Laid over the word's page, just under SaveButton,
+/// rather than a popover: closing, that shrank its white glass into the button, which then jumped to its own grey, and
+/// opened from anywhere else its shadow greyed the whole page.
+struct SaveMenu: View {
+    let wordId: String
+    @Binding var picking: Bool
+    @Query private var saved: [SavedWord]
+    @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
+    @Environment(\.modelContext) private var context
+    @State private var naming = false
+
+    init(wordId: String, picking: Binding<Bool>) {
+        self.wordId = wordId
+        _picking = picking
+        _saved = Query(filter: #Predicate<SavedWord> { $0.wordId == wordId && $0.savedAt != nil })
+    }
+
+    var body: some View {
+        let mine = saved.first?.inLists ?? []
+        ZStack(alignment: .topLeading) {
+            if picking {
+                // Anywhere else on the page closes it.
+                Color.clear.contentShape(.rect).onTapGesture { picking = false }.accessibilityHidden(true)
+                // Stays open, so several collections tick in one go.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Save to").font(.display(18, .black, relativeTo: .headline)).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+                    // Scrolls only when there are too many to show; the height cuts a row in half, so it's plain there are more.
+                    ViewThatFits(in: .vertical) {
+                        choices(mine)
+                        ScrollView { choices(mine) }
+                    }
+                    .frame(maxHeight: 325)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Button { naming = true } label: {
+                        HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
+                            .foregroundStyle(Palette.accentInk)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                    }
+                    .buttonStyle(SoftStyle(radius: 16))
+                    .padding(.horizontal, 14).padding(.bottom, GlassCard.depth)
                 }
-                .frame(maxHeight: 325)
-                Button { naming = true } label: {
-                    HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
-                        .foregroundStyle(Palette.accentInk)
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                }
-                .buttonStyle(SoftStyle(radius: 16))
-                .padding(.horizontal, 14).padding(.bottom, GlassCard.depth)
+                .padding(.vertical, 16)
+                .frame(width: 290)
+                .foregroundStyle(Ink.label)
+                .glassEffect(.regular.tint(Ink.card.opacity(0.7)), in: .rect(cornerRadius: 30, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ink.cardEdge, lineWidth: 2).allowsHitTesting(false) }
+                .shadow(color: .black.opacity(0.1), radius: 14, y: 6)
+                .padding(.leading, 16)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { picking = false }
+                .transition(.scale(scale: 0.2, anchor: UnitPoint(x: 0.12, y: 0)).combined(with: .opacity))
             }
-            .padding(.vertical, 16)
-            .frame(width: 290)
-            .foregroundStyle(Ink.label)
-            .background { Ink.card.ignoresSafeArea() }
-            .presentationCompactAdaptation(.popover)
-            .sheet(isPresented: $naming) {
-                // The word is saved to the new collection.
-                CollectionEditor(title: "New Collection", name: "", icon: "folder", color: nil) {
-                    Progress.save(wordId, in: mine + [Progress.addList($0, icon: $1, color: $2, in: context).id], context: context)
-                }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: picking)
+        .sheet(isPresented: $naming) {
+            // The word is saved to the new collection.
+            CollectionEditor(title: "New Collection", name: "", icon: "folder", color: nil) {
+                Progress.save(wordId, in: mine + [Progress.addList($0, icon: $1, color: $2, in: context).id], context: context)
             }
         }
     }
 
     private func choices(_ mine: [String]) -> some View {
         VStack(spacing: 0) {
-            choice("Default", WordList.defaultID, "tray.fill", Color(hex: Palette.accent), mine)
+            choice("Default", WordList.defaultID, "folder", Color(hex: Palette.accent), mine)
             ForEach(lists) { list in
                 Ink.separator.frame(height: 2).padding(.leading, 66)
                 choice(list.name, list.id, list.symbol, CollectionTint.color(list.color), mine)

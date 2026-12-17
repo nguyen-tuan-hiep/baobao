@@ -90,7 +90,7 @@ private struct Controls: View {
     var body: some View {
         switch kind {
         case .review where s.left > 0:
-            if s.flipped { RatingKeys { $0 } } else { ShowAnswerKey(intent: LiveAction("flip")) }
+            if s.flipped { RatingKeys { LiveAction(["again", "hard", "good", "easy"][$0 - 1]) } } else { ShowAnswerKey(intent: LiveAction("flip")) }
         default:
             EmptyView()
         }

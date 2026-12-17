@@ -103,8 +103,8 @@ enum Icon: String, CaseIterable {
             }
         case .gear:
             let g = c.about(24, 24, turn: 45 * t)
-            for i in 0..<8 { g.about(24, 24, turn: Double(i) * 45).box(20, 3, 8, 12, 3, 0xa568cc) }
-            c.dot(24, 25, 15, 0xa568cc); c.dot(24, 24, 15, 0xce82ff); c.dot(24, 24, 6.5, 0xffffff)
+            for i in 0..<8 { g.about(24, 24, turn: Double(i) * 45).box(20, 3, 8, 12, 3, 0x7d8c96) }
+            c.dot(24, 25, 15, 0x7d8c96); c.dot(24, 24, 15, 0xa9b6be); c.dot(24, 24, 6.5, 0xffffff)
         case .flame: Icon.flamePaint(c, t, outer: 0xff9600, side: 0xff9600, core: 0xffd900)
         case .flameOff: Icon.flamePaint(c, 0, outer: 0xaebbc4, side: 0x9aa8b2, core: 0xd5dee4)
         case .book:
@@ -113,9 +113,9 @@ enum Icon: String, CaseIterable {
             c.shape("M8 12Q16 10 22.5 14V35Q16 31 8 33Z", 0xffffff); c.shape("M40 12Q32 10 25.5 14V35Q32 31 40 33Z", 0xe9f7e2)
             c.line("M12 18Q16 17 19 19M12 24Q16 23 19 25M36 18Q32 17 29 19M36 24Q32 23 29 25", 0xa5ed6e, 2.5)
         case .clock:
-            c.dot(24, 26, 19, 0xa568cc); c.dot(24, 23.5, 19, 0xce82ff); c.dot(24, 23.5, 13.5, 0xffffff)
-            c.about(24, 23.5, turn: 360 * t).line("M24 23.5V14.5", 0xa568cc, 3.5)
-            c.line("M24 23.5L29 26", 0xff9600, 3.5); c.dot(24, 23.5, 2.4, 0xa568cc)
+            c.dot(24, 26, 19, 0x1899d6); c.dot(24, 23.5, 19, 0x1cb0f6); c.dot(24, 23.5, 13.5, 0xffffff)
+            c.about(24, 23.5, turn: 360 * t).line("M24 23.5V14.5", 0x37464f, 3.5)
+            c.line("M24 23.5L29 26", 0xff4b4b, 3.5); c.dot(24, 23.5, 2.4, 0x37464f)
         case .words:
             c.box(8, 4, 33, 41, 6, 0x1899d6); c.box(8, 4, 33, 37, 6, 0x1cb0f6); c.box(12, 34, 29, 5, 2, 0xffffff)
             c.box(15, 10, 19, 16, 4, 0xd9f2ff)
@@ -145,7 +145,7 @@ enum Icon: String, CaseIterable {
             c.shape("M5 13Q5 8 9.5 11L23 21V13Q23 8 27.5 11L43 22.5Q46 25.5 43 28.5L27.5 40Q23 43 23 38V30L9.5 40Q5 43 5 38Z", 0x58a700)
             c.shape("M5 10Q5 5 9.5 8L23 18V10Q23 5 27.5 8L43 19.5Q46 22.5 43 25.5L27.5 37Q23 40 23 35V27L9.5 37Q5 40 5 35Z", 0x89e219)
         case .speed:
-            c.dot(24, 26, 19, 0x1899d6); c.dot(24, 24, 19, 0x1cb0f6); c.dot(24, 24, 14, 0xffffff)
+            c.dot(24, 26, 19, 0x7d8c96); c.dot(24, 24, 19, 0xa9b6be); c.dot(24, 24, 14, 0xffffff)
             c.line("M13.5 28Q12 17 20 13.5", 0x58cc02, 3.5); c.line("M28 13.5Q36 17 34.5 28", 0xff4b4b, 3.5)
             c.line("M24 26L31 18", 0x37464f, 4); c.dot(24, 26, 3.5, 0x37464f)
         case .note:
@@ -195,7 +195,7 @@ enum Icon: String, CaseIterable {
             c.shape("M10 21Q24 17 38 21Q33 31 24 31Q15 31 10 21Z", 0x7a1c18); c.shape("M12 20.800Q24 17 36 20.800Q34 24 24 24Q14 24 12 20.800Z", 0xffffff)
         case .printer:
             c.box(12, 4, 24, 16, 3, 0xb9c6cf); c.box(12, 4, 24, 14, 3, 0xffffff)
-            c.box(4, 15, 40, 22, 6, 0x1899d6); c.box(4, 15, 40, 19, 6, 0x1cb0f6); c.dot(37, 21, 2.2, 0xffd900)
+            c.box(4, 15, 40, 22, 6, 0x7d8c96); c.box(4, 15, 40, 19, 6, 0xa9b6be); c.dot(37, 21, 2.2, 0x58cc02)
             c.box(11, 27, 26, 18, 3, 0xb9c6cf); c.box(11, 27, 26, 16, 3, 0xffffff); c.line("M16 33H32M16 38H27", 0x84d8ff, 2.6)
         case .eye, .eyeOff:
             c.shape("M2 26Q12 10 24 10Q36 10 46 26Q36 42 24 42Q12 42 2 26Z", 0x7d8c96); c.shape("M2 24Q12 8 24 8Q36 8 46 24Q36 40 24 40Q12 40 2 24Z", 0xa9b6be)

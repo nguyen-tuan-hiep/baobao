@@ -52,6 +52,7 @@ struct StatsView: View {
                     }
                 }
 
+
                 StatSection("Study time") {
                     Segmented(options: [(7, "7 days"), (30, "30 days"), (90, "90 days")], selection: $range)
                     StudyChart(series: series)
@@ -106,7 +107,7 @@ private struct StatSection<Content: View>: View {
 }
 
 /// What a line on the chart above is, and its figure.
-private struct StatRow: View {
+struct StatRow: View {
     var dot: Color? = nil
     let label: String
     let value: String
@@ -252,6 +253,7 @@ private struct DueWeek: View {
 private struct ForgettingCurve: View {
     let cards: [Card]
     @Query(sort: \ReviewLog.date) private var logs: [ReviewLog]
+    @Query private var archives: [ReviewArchive]
     /// The past 30 days, rebuilt only when the reviews or the day change: replaying every review took tens of ms on
     /// each redraw, and the page redraws every minute (the study clock) and with each tap on the minutes chart.
     @State private var behind: [Point] = []
@@ -272,10 +274,11 @@ private struct ForgettingCurve: View {
     }
 
     /// The same average on each of the past 30 days, from replaying this course's reviews.
-    private static func past(_ logs: [ReviewLog], words: Set<String>, now: Date) -> [Point] {
+    private static func past(_ logs: [ReviewLog], _ archives: [ReviewArchive], words: Set<String>, now: Date) -> [Point] {
         let reviews = logs.filter { words.contains($0.wordId) }.map { (date: $0.date, wordId: $0.wordId, rating: $0.rating) }
+        let from = Dictionary(archives.filter { words.contains($0.wordId) }.map { ($0.wordId, $0.memory) }, uniquingKeysWith: { $1 })
         let days = Array(-30 ... -1)
-        let recalls = FSRS.recallHistory(reviews, at: days.map { now.addingTimeInterval(Double($0) * 86_400) })
+        let recalls = FSRS.recallHistory(reviews, from: from, at: days.map { now.addingTimeInterval(Double($0) * 86_400) })
         return zip(days, recalls).compactMap { d, r in r.map { Point(day: d, recall: $0, past: true) } }
     }
 
@@ -292,7 +295,7 @@ private struct ForgettingCurve: View {
             StatSection("Memory") {
                 chart(history: history, ahead: ahead, target: target, low: low)
                     .accessibilityLabel("Memory over time")
-                    .task(id: "\(logs.count) \(cards.count) \(now.dayKey)") { behind = Self.past(logs, words: Set(cards.map(\.wordId)), now: .now) }
+                    .task(id: "\(logs.count) \(cards.count) \(now.dayKey)") { behind = Self.past(logs, archives, words: Set(cards.map(\.wordId)), now: .now) }
                     .accessibilityValue(
                         (behind.first.map { "\(Self.pct($0.recall)) \(-$0.day) days ago, " } ?? "")
                         + "\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")
@@ -415,8 +418,8 @@ struct SettingsView: View {
     @AppStorage(Settings.reminders) private var reminders = true
     @AppStorage(Settings.reminderTime) private var reminderTime = -1
     @AppStorage(Settings.soundEffects) private var soundEffects = true
-    /// Notifications turned off for Baobao in the iOS Settings app, where only the user can turn them back on.
-    @State private var notificationsDenied = false
+    /// What in the iOS Settings app keeps reminders from showing, if anything: only the user can change it, there.
+    @State private var blocked: String?
     @State private var pickingTime = false
     @State private var dial: Dial?
     @Environment(\.scenePhase) private var phase
@@ -426,10 +429,18 @@ struct SettingsView: View {
     @State private var message: String?
 
     private func checkNotifications() async {
-        notificationsDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        // Focus can't be read here, so it isn't named.
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        blocked = s.authorizationStatus == .denied ? "Notifications are off for Baobao in iOS Settings, so no reminders arrive."
+            : s.authorizationStatus != .authorized ? nil
+            : s.scheduledDeliverySetting == .enabled ? "iOS keeps Baobao's reminders for the Scheduled Summary, so they don't arrive on time."
+            : s.alertSetting == .disabled ? "Alerts are off for Baobao in iOS Settings, so reminders arrive without a banner."
+            : s.lockScreenSetting == .disabled ? "Baobao's reminders are kept off the Lock Screen in iOS Settings." : nil
     }
 
     var body: some View {
+        let when = reminderTime < 0 ? "A notification when words are due for review."
+            : "One notification at \(clock(reminderTime)) on days with words to review."
         let defaults = retention == Settings.defaultRetention && maxInterval == Settings.defaultMaxInterval && learnAhead == Settings.defaultLearnAhead
             && newPerDay == Settings.defaultNewPerDay
         Form {
@@ -451,15 +462,13 @@ struct SettingsView: View {
                         }
                         .tint(Ink.label)
                     }
-                    if reminders && notificationsDenied {
-                        Button("Allow Notifications in Settings", icon: .gear) {
+                    if reminders && blocked != nil {
+                        Button("Open Notification Settings", icon: .gear) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                         }
                     }
                 } footer: { Group {
-                    Text(reminders && notificationsDenied ? "Notifications are off for Baobao in iOS Settings, so no reminders arrive."
-                         : reminderTime < 0 ? "A notification when words are due for review."
-                         : "One notification at \(clock(reminderTime)) on days with words to review.")
+                    Text(reminders ? blocked ?? when : when)
                 }.font(.ui(.footnote)) }
                 .task(id: phase) { await checkNotifications() }
 
@@ -491,15 +500,7 @@ struct SettingsView: View {
                 }.font(.ui(.footnote)) }
 
                 Section("Appearance") {
-                    LabeledContent {
-                        Menu {
-                            Picker("Theme", selection: $theme) {
-                                Text("System").tag("system"); Text("Light").tag("light"); Text("Dark").tag("dark")
-                            }
-                            .pickerStyle(.inline)
-                        } label: { MenuValue(text: theme.capitalized) }
-                        .accessibilityLabel("Theme, \(theme)")
-                    } label: { Label("Theme", icon: .theme) }
+                    ThemePicker(theme: $theme)
                     AppIconPicker()
                 }
 
@@ -547,7 +548,7 @@ struct SettingsView: View {
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 let b = try Backup.parse(try Data(contentsOf: url))
-                confirmDestructive("Replace all progress?", message: "The backup has \(b.wordCount) words and \(b.reviews.count) reviews. Your current progress on this device will be replaced.", action: "Replace with Backup") {
+                confirmDestructive("Replace all progress?", message: "The backup has \(b.wordCount) words and \(b.reviewCount) reviews. Your current progress on this device will be replaced.", action: "Replace with Backup") {
                     do { try Backup.restore(b, in: context); message = "Restored \(b.wordCount) words." } catch { message = error.localizedDescription }
                 }
             } catch { message = error.localizedDescription }
@@ -705,6 +706,108 @@ private struct PairingCode: View {
         f.message = Data(text.utf8); f.correctionLevel = "M"
         guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
         return UIImage(cgImage: cg)
+    }
+}
+
+/// The themes as small pictures of Home, each in its own colours; System is half and half.
+private struct ThemePicker: View {
+    @Binding var theme: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Theme", icon: .theme)
+            HStack(spacing: 0) {
+                ForEach(["system", "light", "dark"], id: \.self) { t in
+                    let on = theme == t, screen = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    Button { theme = t } label: {
+                        VStack(spacing: 8) {
+                            ZStack {
+                                if t != "dark" { MiniHome().environment(\.colorScheme, .light) }
+                                if t != "light" {
+                                    MiniHome().environment(\.colorScheme, .dark)
+                                        .mask(alignment: .trailing) { Rectangle().frame(width: t == "system" ? MiniHome.size.width / 2 : nil) }
+                                }
+                            }
+                            .clipShape(screen)
+                            .overlay { screen.strokeBorder(Ink.separator, lineWidth: 1) }
+                            .padding(5)
+                            .overlay { RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(Color(hex: Palette.accent), lineWidth: 2.5).opacity(on ? 1 : 0) }
+                            Circle().strokeBorder(on ? Color(hex: Palette.accent) : Ink.tertiary, lineWidth: on ? 6 : 2).frame(width: 20, height: 20)
+                            Text(t.capitalized).font(.ui(.subheadline, on ? .heavy : .bold)).foregroundStyle(on ? Ink.label : Ink.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(t.capitalized) theme")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .sensoryFeedback(.selection, trigger: theme)
+    }
+}
+
+/// Home in miniature, from the app's own colours, Baobao and icons, so a change to those shows here too.
+private struct MiniHome: View {
+    static let size = CGSize(width: 90, height: 180)
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                BaobaoMark().frame(width: 24, height: 24)
+                card { VStack(alignment: .leading, spacing: 3) { line(20, Ink.tertiary); line(34, Ink.label, 4) }.frame(maxWidth: .infinity, alignment: .leading) }
+            }
+            card {
+                HStack(spacing: 5) {
+                    Text("学").font(.han(15)).foregroundStyle(Ink.label)
+                    VStack(alignment: .leading, spacing: 3) { line(14, Palette.accentInk); line(22, Ink.tertiary) }
+                    Spacer(minLength: 0)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(hex: Palette.accent)).frame(width: 12, height: 12)
+                }
+            }
+            card {
+                HStack(spacing: 4) {
+                    ForEach(0..<6) { i in Circle().fill(i < 3 ? Palette.streak : Ink.fill).frame(maxWidth: .infinity).frame(height: 8) }
+                }
+            }
+            card {
+                VStack(alignment: .leading, spacing: 5) {
+                    line(44, Ink.label, 4)
+                    line(30, Ink.tertiary)
+                    HStack(spacing: 6) {
+                        Capsule().fill(Ink.fill).overlay(alignment: .leading) { Capsule().fill(Color(hex: Palette.grass)).frame(width: 16) }.frame(height: 4)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Ink.pillBG).frame(width: 28, height: 11)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                ForEach(AppTab.allCases, id: \.self) { IconView(icon: $0.drawing, size: 11).frame(maxWidth: .infinity) }
+            }
+            .padding(.vertical, 4)
+            .background { Capsule().fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 1) }
+        }
+        .padding(.horizontal, 7).padding(.top, 12).padding(.bottom, 7)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Ink.paper)
+        // A picture: it doesn't grow with the text size.
+        .dynamicTypeSize(.large)
+    }
+
+    private func line(_ width: CGFloat, _ color: Color, _ height: CGFloat = 3) -> some View {
+        Capsule().fill(color).frame(width: width, height: height)
+    }
+
+    /// The raised card, scaled down.
+    private func card(@ViewBuilder _ content: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        return content().padding(6)
+            .background { shape.fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 1) }
+            .background { shape.fill(Ink.cardEdge).offset(y: 1.5) }
     }
 }
 

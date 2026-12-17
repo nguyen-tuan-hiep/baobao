@@ -19,6 +19,8 @@ struct Entry: TimelineEntry {
     let date: Date
     /// Nil until the app has run once with widgets around.
     let snap: WidgetSnapshot?
+    /// Answers given on the widget that the app hasn't counted yet.
+    var waiting = 0
 }
 
 struct Provider: TimelineProvider {
@@ -32,18 +34,10 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let now = Date.now
         let snap = WidgetSnapshot.load()
+        let waiting = WidgetSnapshot.answers.count
         let times = [now] + (snap?.changes(after: now) ?? [])
-        completion(Timeline(entries: times.map { Entry(date: $0, snap: snap) }, policy: .atEnd))
+        completion(Timeline(entries: times.map { Entry(date: $0, snap: snap, waiting: waiting) }, policy: .atEnd))
     }
-}
-
-/// When cards come due, with the day once it isn't today: "at 16:26", "tomorrow at 16:26", "Mon at 16:26".
-/// A bare time read as already gone once the next cards were due the following afternoon.
-func at(_ date: Date, from now: Date) -> String {
-    let cal = Calendar.current, time = date.formatted(.dateTime.hour().minute())
-    if cal.isDate(date, inSameDayAs: now) { return "at \(time)" }
-    if cal.isDate(date, inSameDayAs: cal.date(byAdding: .day, value: 1, to: now)!) { return "tomorrow at \(time)" }
-    return "\(date.formatted(.dateTime.weekday())) at \(time)"
 }
 
 // MARK: - Pieces
@@ -84,22 +78,56 @@ private struct Bar: View {
     }
 }
 
-/// A widget's button: the app's green key, or a rating's tinted one.
-private struct KeyStyle: ButtonStyle {
+/// The face of a widget's button: the app's green key, or a rating's tinted one.
+private struct KeyFace: ViewModifier {
     var rating: Int? = nil
+    var pressed = false
     @Environment(\.widgetRenderingMode) private var mode
-    func makeBody(configuration: Configuration) -> some View {
-        let label = configuration.label.frame(maxWidth: .infinity, minHeight: 34)
+    func body(content: Content) -> some View {
+        let label = content.frame(maxWidth: .infinity, minHeight: 34)
         let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
         if mode != .fullColor {
             // Tinted or clear Home Screen: a solid face would hide the label, both being drawn in one colour.
             label.foregroundStyle(.white).background(.white.opacity(0.2), in: shape)
         } else if let rating {
             let tint = [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][rating - 1]
-            label.foregroundStyle(Palette.tone(rating)).modifier(GlassCard(radius: 13, tint: tint, pressed: configuration.isPressed)).padding(.bottom, GlassCard.depth)
+            label.foregroundStyle(Palette.tone(rating)).modifier(GlassCard(radius: 13, tint: tint, pressed: pressed)).padding(.bottom, GlassCard.depth)
         } else {
             label.foregroundStyle(Ink.pillFG)
-                .modifier(Raised(face: Ink.pillBG, edge: Palette.edge(Palette.grass), shape: shape, depth: GlassCard.depth, pressed: configuration.isPressed))
+                .modifier(Raised(face: Ink.pillBG, edge: Palette.edge(Palette.grass), shape: shape, depth: GlassCard.depth, pressed: pressed))
+        }
+    }
+}
+
+private struct KeyStyle: ButtonStyle {
+    var rating: Int? = nil
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(KeyFace(rating: rating, pressed: configuration.isPressed))
+    }
+}
+
+/// A key that says what a tap on the widget does: the whole widget is the button (its widgetURL), as a small one allows no links.
+private struct TapKey: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.display(14, .black, relativeTo: .footnote)).textCase(.uppercase).lineLimit(1).modifier(KeyFace())
+    }
+}
+
+/// The small widgets' shared layout: what matters beside Baobao, both on one line, and a row across the whole width below.
+private struct SmallLayout<Lead: View, Foot: View>: View {
+    let pose: Pose
+    @ViewBuilder let lead: Lead
+    @ViewBuilder let foot: Foot
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: -4) { lead }.lineLimit(1).minimumScaleFactor(0.5).padding(.trailing, 4).frame(maxWidth: .infinity, alignment: .leading)
+                // Its props reach past its box: let them into the margin rather than push the text.
+                BaobaoPicture(pose: pose, size: 56).padding(.leading, -2).padding(.trailing, -9).accessibilityHidden(true)
+            }
+            .frame(maxHeight: .infinity)
+            foot
         }
     }
 }
@@ -117,13 +145,13 @@ struct ShowAnswerKey<I: AppIntent>: View {
 }
 
 /// The four ratings, in the Review tab's colours.
-struct RatingKeys: View {
-    /// The action each one runs, from its name ("again").
-    let action: (String) -> String
+struct RatingKeys<I: AppIntent>: View {
+    /// What each one runs, from its rating (1 for Again).
+    let intent: (Int) -> I
     var body: some View {
         HStack(spacing: 7) {
             ForEach(Array(["Again", "Hard", "Good", "Easy"].enumerated()), id: \.offset) { i, label in
-                Button(intent: LiveAction(action(label.lowercased()))) { Text(label).font(.display(15, .black, relativeTo: .footnote)).lineLimit(1).minimumScaleFactor(0.8) }
+                Button(intent: intent(i + 1)) { Text(label).font(.display(15, .black, relativeTo: .footnote)).lineLimit(1).minimumScaleFactor(0.8) }
                     .buttonStyle(KeyStyle(rating: i + 1))
             }
         }
@@ -177,9 +205,7 @@ struct ReviewView: View {
         case .systemMedium:
             if let snap, snap.learned > 0 {
                 if let card = snap.card(at: entry.date) {
-                    // A new card replaces the last at once: WidgetKit's default morph showed the answered card's back
-                    // fading out over the next one. Turning a card over keeps its id, so that still animates.
-                    flashcard(card, flipped: snap.flipped == card.id, due: due).id(card.id).transition(.identity)
+                    flashcard(card, flipped: snap.flipped == card.id, due: due)
                 }
                 else if due == 0 { caughtUp(snap, next: next) }
                 else { small(due: due, next: next) }
@@ -194,7 +220,7 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("All caught up").font(.display(21, .black)).foregroundStyle(Ink.label).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("All caught up").font(.display(21, .black)).foregroundStyle(Ink.label).lineLimit(1).fixedSize()
                     Text(next.map { "\($0.count) \($0.count == 1 ? "word" : "words") \(at($0.at, from: entry.date))" } ?? "Nothing more today")
                         .font(.ui(.footnote, .heavy)).foregroundStyle(next == nil ? Ink.secondary : Palette.accentInk).widgetAccentable()
                     Text("\(snap.minutes(at: entry.date))/\(snap.goal) min today").font(.ui(.caption, .bold)).monospacedDigit().foregroundStyle(Ink.secondary)
@@ -203,17 +229,37 @@ struct ReviewView: View {
                 BaobaoPicture(pose: .asleep, size: 64).accessibilityHidden(true)
             }
             Spacer(minLength: 4)
-            StreakStrip(snap: snap, at: entry.date)
+            if entry.waiting > 0 {
+                Button(intent: LiveAction("sync")) {
+                    Text("Sync \(entry.waiting) \(entry.waiting == 1 ? "answer" : "answers")")
+                        .font(.display(14, .black, relativeTo: .footnote)).textCase(.uppercase)
+                }
+                .buttonStyle(KeyStyle()).invalidatableContent()
+            } else { StreakStrip(snap: snap, at: entry.date) }
         }
     }
 
-    /// The card on the medium widget: the word, then once turned over its answer and the four ratings, each run in the app.
+    /// The card on the medium widget: the word, then once turned over its answer and the four ratings (WidgetRate).
     private func flashcard(_ card: WidgetSnapshot.ReviewCard, flipped: Bool, due: Int) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Heading(text: "Review", icon: .cards)
                 Spacer()
+                // Stopping midway: the answers so far can go to the app too.
+                if entry.waiting > 0 {
+                    Button(intent: LiveAction("sync")) {
+                        HStack(spacing: 4) {
+                            IconView(icon: .sync, size: 16)
+                            Text("\(entry.waiting)").font(.ui(.caption, .heavy)).monospacedDigit().foregroundStyle(Ink.label)
+                                .contentTransition(.numericText(value: Double(entry.waiting)))
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 3).background(Ink.fill, in: .capsule).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).invalidatableContent()
+                    .accessibilityLabel("Sync \(entry.waiting) \(entry.waiting == 1 ? "answer" : "answers")")
+                }
                 Text("\(due) due").font(.ui(.caption, .heavy)).monospacedDigit().foregroundStyle(Palette.accentInk).widgetAccentable()
+                    .contentTransition(.numericText(value: Double(due)))
                     .padding(.horizontal, 9).padding(.vertical, 3).background(Color(hex: Palette.accent).opacity(0.15), in: .capsule)
             }
             HStack(spacing: 14) {
@@ -227,42 +273,59 @@ struct ReviewView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if flipped { RatingKeys { "widget:\($0):\(card.id)" } } else { ShowAnswerKey(intent: WidgetFlip(card.id)) }
+            // The next word slides in as the answered one leaves. Turning a card over keeps its id, so it just opens up.
+            .id(card.id).transition(.push(from: .trailing))
+            if flipped { RatingKeys { WidgetRate(card.id, $0) } } else { ShowAnswerKey(intent: WidgetFlip(card.id)) }
         }
     }
 
-    private func small(due: Int, next: (at: Date, count: Int)?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Heading(text: "Review", icon: .cards)
-            Text("\(due)").font(.display(44, .black)).foregroundStyle(Ink.label).minimumScaleFactor(0.5).lineLimit(1)
-                .contentTransition(.numericText(value: Double(due))).widgetAccentable()
-            Text(due == 1 ? "word due" : due == 0 ? "all done" : "words due").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary).padding(.top, -6)
-            Spacer(minLength: 0)
-            if let next {
-                Text(due == 0 ? "Next \(at(next.at, from: entry.date))" : "+\(next.count) \(at(next.at, from: entry.date))")
-                    .font(.ui(.caption, .heavy)).foregroundStyle(Palette.accentInk).widgetAccentable()
-                    // Clear of Baobao in the corner.
-                    .lineLimit(3).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 80, alignment: .leading)
+    @ViewBuilder private func small(due: Int, next: (at: Date, count: Int)?) -> some View {
+        if due > 0 {
+            SmallLayout(pose: .cheer) {
+                Text("\(due)").font(.display(42, .black)).foregroundStyle(Ink.label)
+                    .contentTransition(.numericText(value: Double(due))).widgetAccentable()
+                Text(due == 1 ? "word due" : "words due").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+            } foot: { TapKey(text: "Review") }
+        } else {
+            SmallLayout(pose: .asleep) {
+                // Two texts, as one wrapping sets its lines too far apart.
+                Group { Text("All"); Text("done") }.font(.display(23, .black)).foregroundStyle(Ink.label).widgetAccentable()
+            } foot: {
+                VStack(spacing: 0) {
+                    if let next {
+                        Text("\(next.count) \(next.count == 1 ? "word" : "words")").font(.ui(.footnote, .heavy)).foregroundStyle(Palette.accentInk).widgetAccentable()
+                        Text(at(next.at, from: entry.date)).font(.ui(.caption, .bold)).foregroundStyle(Ink.secondary)
+                    } else { Text("Nothing more today").font(.ui(.caption, .bold)).foregroundStyle(Ink.secondary) }
+                }
+                .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 40)
+                .background(Color(hex: Palette.accent).opacity(0.12), in: .rect(cornerRadius: 13, style: .continuous))
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay(alignment: .bottomTrailing) {
-            BaobaoPicture(pose: due == 0 ? .asleep : .cheer, size: 54)
-                .offset(x: 12, y: 6).accessibilityHidden(true)
         }
     }
 }
 
 /// Before the first lesson there is nothing to count: point at Lessons instead.
 private struct EmptyState: View {
+    @Environment(\.widgetFamily) private var family
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            BaobaoPicture(pose: .reading, size: 44).padding(.leading, -6)
-            Spacer(minLength: 0)
-            Text("Start your first lesson").font(.display(17, .black)).foregroundStyle(Ink.label).minimumScaleFactor(0.85)
-            Text("Words you learn show up here.").font(.ui(.caption, .bold)).foregroundStyle(Ink.secondary).minimumScaleFactor(0.85)
+        if family == .systemMedium {
+            VStack(spacing: 6) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Start your first lesson").font(.display(19, .black)).foregroundStyle(Ink.label)
+                        Text("Words you learn show up here.").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                    BaobaoPicture(pose: .reading, size: 64).accessibilityHidden(true)
+                }
+                .frame(maxHeight: .infinity)
+                TapKey(text: "Start")
+            }
+        } else {
+            SmallLayout(pose: .reading) {
+                Group { Text("First"); Text("words") }.font(.display(21, .black)).foregroundStyle(Ink.label)
+            } foot: { TapKey(text: "Start") }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -310,15 +373,13 @@ struct StreakView: View {
                     StreakStrip(snap: snap, at: entry.date)
                 }
             default:
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 4) {
-                        IconView(icon: lit ? .flame : .flameOff, size: 38)
-                        Text("\(streak)").font(.display(40, .black)).foregroundStyle(Ink.label).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).widgetAccentable()
+                SmallLayout(pose: day.pose) {
+                    Text("\(streak)").font(.display(42, .black)).foregroundStyle(Ink.label).widgetAccentable()
+                    HStack(spacing: 2) {
+                        IconView(icon: lit ? .flame : .flameOff, size: 20).padding(.leading, -3)
+                        Text(streak == 1 ? "day" : "days").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
                     }
-                    Text("day streak").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay(alignment: .bottomTrailing) { BaobaoPicture(pose: day.pose, size: 78).offset(x: 14, y: 6) }
+                } foot: { StreakStrip(snap: snap, at: entry.date, dot: 16) }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -332,6 +393,7 @@ struct StreakView: View {
 private struct StreakStrip: View {
     let snap: WidgetSnapshot
     let at: Date
+    var dot: CGFloat = 25
     @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
@@ -343,19 +405,19 @@ private struct StreakStrip: View {
                 VStack(spacing: 1) {
                     ZStack {
                         if i == today {
-                            Circle().fill(Palette.streak.opacity(0.15)); Circle().strokeBorder(Palette.streak, lineWidth: 2.5)
-                            IconView(icon: lit[i] ? .flame : .flameOff, size: 15)
+                            Circle().fill(Palette.streak.opacity(0.15)); Circle().strokeBorder(Palette.streak, lineWidth: dot / 10)
+                            IconView(icon: lit[i] ? .flame : .flameOff, size: dot * 0.6)
                         } else if lit[i] {
                             // Tinted, the tick and its disc are one colour: the disc goes faint so the tick still shows.
                             Circle().fill(Palette.streak.opacity(mode == .fullColor ? 1 : 0.3))
-                            Glyph("tick", size: 14).foregroundStyle(.white)
+                            Glyph("tick", size: dot * 0.56).foregroundStyle(.white)
                         } else if i > today {
                             Circle().strokeBorder(Ink.dayRing, lineWidth: 1.5)
                         } else {
                             Circle().fill(Ink.dayOff)
                         }
                     }
-                    .frame(width: 25, height: 25)
+                    .frame(width: dot, height: dot)
                     Text(String(c)).font(.display(10, i == today ? .black : .bold, relativeTo: .caption2)).foregroundStyle(i == today ? Ink.label : Ink.secondary)
                 }
                 .frame(maxWidth: .infinity)

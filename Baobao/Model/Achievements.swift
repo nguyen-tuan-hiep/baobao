@@ -40,7 +40,7 @@ struct Achievement: Identifiable, Hashable {
     static func tally(_ context: ModelContext) -> [String: (have: Int, at: Date?)] {
         let cards = ((try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { Catalog.wordIndex[$0.wordId] != nil }
         let days = (try? context.fetch(FetchDescriptor<StudyDay>(sortBy: [SortDescriptor(\.key)]))) ?? []
-        let reviews = (try? context.fetchCount(FetchDescriptor<ReviewLog>())) ?? 0
+        let kept = (try? context.fetchCount(FetchDescriptor<ReviewLog>())) ?? 0, reviews = ReviewArchive.answerCount(context)
         let made = cards.map { ($0.wordId, $0.created) }.sorted { $0.1 < $1.1 }
         let learned = Dictionary(made, uniquingKeysWith: { $1 })
         let known = cards.count(where: \.isMature)
@@ -57,9 +57,12 @@ struct Achievement: Identifiable, Hashable {
                 return (a.id, (dates.count, dates.count == a.goal ? dates.max() : nil))
             case .known: return (a.id, (known, known >= a.goal ? .now : nil))
             case .reviews:
+                guard reviews >= a.goal else { return (a.id, (reviews, nil)) }
+                // The answer that reached it gives the day, unless it is so old that it was folded away.
                 var nth = FetchDescriptor<ReviewLog>(sortBy: [SortDescriptor(\.date)])
-                nth.fetchOffset = a.goal - 1; nth.fetchLimit = 1
-                return (a.id, (reviews, reviews >= a.goal ? (try? context.fetch(nth))?.first?.date : nil))
+                let index = a.goal - 1 - (reviews - kept)
+                nth.fetchOffset = max(0, index); nth.fetchLimit = 1
+                return (a.id, (reviews, index < 0 ? .now : (try? context.fetch(nth))?.first?.date))
             case .time: return (a.id, (sum / 3600, hours.first { $0.hours >= a.goal }.flatMap { noon($0.key) }))
             }
         })
@@ -108,7 +111,7 @@ struct Achievement: Identifiable, Hashable {
     static func selfCheck() {
         assert(streaks(["2026-02-27", "2026-02-28", "2026-03-01", "2026-03-03"]).map(\.length) == [1, 2, 3, 1], "streak lengths")
         assert(Set(all.map(\.id)).count == all.count, "badge ids")
-        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, StudyDay.self, SavedWord.self, WordList.self, Earned.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, ReviewArchive.self, StudyDay.self, SavedWord.self, WordList.self, Earned.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         for (i, w) in Catalog.books[0].lessons.flatMap(\.words).prefix(12).enumerated() {
             context.insert(Card(wordId: w.id, lessonId: "check", now: Date(timeIntervalSince1970: Double(i))))
         }

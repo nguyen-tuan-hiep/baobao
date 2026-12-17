@@ -28,6 +28,8 @@ struct HomeView: View {
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background { SpeechBubble().fill(Ink.card).overlay { SpeechBubble().stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
+                        .background { SpeechBubble().fill(Ink.cardEdge).offset(y: GlassCard.depth) }
+                        .padding(.bottom, GlassCard.depth)
                     }
                     .popIn(0)
                     WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)

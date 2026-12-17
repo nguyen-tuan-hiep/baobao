@@ -6,10 +6,10 @@ enum Rating: Int, CaseIterable, Identifiable {
     var label: String { ["Again", "Hard", "Good", "Easy"][rawValue - 1] }
 }
 
-enum CardState: Int { case new = 0, learning, review, relearning }
+enum CardState: Int, Codable { case new = 0, learning, review, relearning }
 
 /// The parts of a card the scheduler reads and writes.
-struct Memory: Equatable {
+struct Memory: Codable, Equatable {
     var state: CardState = .new
     var step = 0
     var stability = 0.0
@@ -159,22 +159,23 @@ enum FSRS {
         return n
     }
 
-    /// A word's memory rebuilt from its reviews, oldest first, starting from the card as the oldest review found it
-    /// (a new card if it doesn't say), so older reviews may be gone. Sync uses it to merge answers given on different
+    /// A word's memory rebuilt from its reviews, oldest first, starting `from` what its older, folded ones left (see
+    /// ReviewArchive), else from the card as the oldest review found it (a new card if it doesn't say). Sync uses it to merge answers given on different
     /// devices, so neither device's answers are lost when both reviewed the same word.
-    static func replay(_ reviews: [(date: Date, rating: Int, before: Memory?)], id: String, created: Date) -> Memory {
+    static func replay(_ reviews: [(date: Date, rating: Int, before: Memory?)], id: String, created: Date, from: Memory? = nil) -> Memory {
         let ordered = reviews.sorted { $0.date < $1.date }
-        return ordered.reduce(ordered.first?.before ?? Memory(due: created)) { m, r in
+        return ordered.reduce(from ?? ordered.first?.before ?? Memory(due: created)) { m, r in
             Rating(rawValue: r.rating).map { next(m, $0, now: r.date, id: id) } ?? m
         }
     }
 
     /// Average recall at each moment in `times`, rebuilt by replaying each word's reviews through the scheduler.
-    /// Only words already reviewed by a moment count toward it; nil where none had been.
-    static func recallHistory(_ reviews: [(date: Date, wordId: String, rating: Int)], at times: [Date]) -> [Double?] {
+    /// Only words already reviewed by a moment count toward it; nil where none had been. `from`: what each word's older,
+    /// folded reviews left.
+    static func recallHistory(_ reviews: [(date: Date, wordId: String, rating: Int)], from: [String: Memory] = [:], at times: [Date]) -> [Double?] {
         // Each word's memory after every review, oldest first.
-        var after: [String: [(date: Date, stability: Double)]] = [:]
-        var memory: [String: Memory] = [:]
+        var after = from.compactMapValues { m in m.lastReview.map { [(date: $0, stability: m.stability)] } }
+        var memory = from
         for r in reviews.sorted(by: { $0.date < $1.date }) {
             guard let g = Rating(rawValue: r.rating) else { continue }
             let m = next(memory[r.wordId] ?? Memory(due: r.date), g, now: r.date, id: r.wordId)

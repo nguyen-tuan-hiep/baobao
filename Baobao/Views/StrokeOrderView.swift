@@ -179,7 +179,7 @@ struct StrokeSequence: View {
                 } else {
                     // Same size before the data arrives, so nothing below moves.
                     LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 8) {
-                        ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Ink.fill).aspectRatio(1, contentMode: .fit) }
+                        ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.fill).aspectRatio(1, contentMode: .fit).padding(.bottom, GlassCard.depth) }
                     }
                 }
             }
@@ -202,11 +202,11 @@ struct StrokeSequence: View {
                 shapes[step].fill(Palette.streak)
             }
             .padding(4)
-            Text("\(step + 1)").font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.secondary).padding(.leading, 4).padding(.top, 2)
+            Text("\(step + 1)").font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.secondary).padding(.leading, 7).padding(.top, 4)
         }
         .aspectRatio(1, contentMode: .fit)
-        .background(Ink.card, in: .rect(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Ink.separator, lineWidth: 1))
+        .glassCard(radius: 12)
+        .padding(.bottom, GlassCard.depth)
         .accessibilityLabel("Stroke \(step + 1)")
     }
 }

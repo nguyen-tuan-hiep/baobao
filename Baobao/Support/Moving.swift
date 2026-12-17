@@ -37,11 +37,13 @@ import SwiftUI
         let w = (text.uppercased() as NSString).size(withAttributes: [.font: font]).width
         return Film(key: "bubble-\(text)\(hex)\(dark)", size: CGSize(width: ceil(w) + 32, height: 44)) { _, _ in
             let box = RoundedRectangle(cornerRadius: 11, style: .continuous)
-            return AnyView(VStack(spacing: -2) {
+            let edge = Color(hex: dark ? 0x37464f : 0xe5e5e5)
+            return AnyView(VStack(spacing: 1) {
                 Text(text.uppercased()).font(.system(size: 14, weight: .heavy)).foregroundStyle(Color(hex: hex)).fixedSize()
                     .frame(maxWidth: .infinity).frame(height: 34)
-                    .background { box.fill(Color(hex: dark ? 0x202f36 : 0xffffff)); box.strokeBorder(Color(hex: dark ? 0x37464f : 0xe5e5e5), lineWidth: 2) }
-                Path { $0.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 16, y: 0), CGPoint(x: 8, y: 9)]) }.fill(Color(hex: dark ? 0x37464f : 0xe5e5e5)).frame(width: 16, height: 9)
+                    .background { box.fill(Color(hex: dark ? 0x202f36 : 0xffffff)); box.strokeBorder(edge, lineWidth: 2) }
+                    .background { box.fill(edge).offset(y: 3) }
+                Path { $0.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 16, y: 0), CGPoint(x: 8, y: 9)]) }.fill(edge).frame(width: 16, height: 9)
             }.padding(.horizontal, 1))
         }
     }

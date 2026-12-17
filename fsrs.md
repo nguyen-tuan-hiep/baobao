@@ -1,6 +1,6 @@
 # Lịch ôn FSRS trong app iOS
 
-Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Baobao/Model/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/ReviewView.swift`, `Views/Shell.swift` và `Support/Reminders.swift`.
+Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Shared/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/ReviewView.swift`, `Views/Shell.swift` và `Support/Reminders.swift`.
 
 App dùng **FSRS-6**, cùng thuật toán với web (thư viện `ts-fsrs` 5.4.2) và Anki. Công thức và tham số giống hệt web; chỗ khác duy nhất là **cách tính ngày** (mục 6).
 
@@ -123,6 +123,8 @@ FACTOR được chọn để **R(S, S) = 90%**. Ví dụ với S = 10 ngày:
 | t (ngày) | 1 | 2 | 5 | 10 | 20 |
 |---|---|---|---|---|---|
 | R | 98,6% | 97,3% | 94,0% | 90,0% | 84,6% |
+
+Trang của từng từ có thẻ **Memory** (`WordMemory`) vẽ đường này: phần đã qua dựng lại từ các lượt ôn còn giữ (và `ReviewArchive`), phần nét đứt là dự đoán nếu không ôn nữa. Nó chỉ đọc dữ liệu, không đổi lịch ôn.
 
 ### 4.3. Lần chấm đầu tiên (thẻ New)
 
@@ -256,6 +258,10 @@ Bản trước từng dồn giờ đến hạn về 4:00 sáng; lần mở app �
 
 Giống web: **thẻ Review đến hạn trước** (quá hạn lâu nhất trước), **rồi tới thẻ đang học** (theo giờ đến hạn).
 
+### Thẻ kế tiếp
+
+Trên đầu màn Review có dòng "Next card in 12m, at 14:37": lúc thẻ tiếp theo vào hàng chờ (`Progress.nextArrival`), kể cả khi đang ôn. Thẻ đang học vào sớm hơn giờ đến hạn một khoảng learn-ahead.
+
 ### Trong một ngày
 
 - **Thẻ Review chỉ ra một đợt mỗi ngày.** Đã chấm Hard/Good/Easy thì sớm nhất 4:00 sáng mai mới quay lại.
@@ -304,6 +310,8 @@ Settings › **Review reminders** (mặc định bật). Đây là thông báo c
 ## 10. Backup với web
 
 Backup (Settings › Export / Restore) dùng định dạng của web (`learn-chinese`, version 5), nên tiến độ chuyển qua lại được giữa hai app.
+
+**Lịch sử ôn:** app và web giữ chi tiết mọi lượt ôn trong 90 ngày. Các lượt cũ hơn của mỗi từ được gộp thành một dòng (`ReviewArchive`): số lượt, số lần Again, số lần quên và đúng trạng thái FSRS sau lượt cuối được gộp. Lịch được tính lại từ dòng đó nên ra cùng kết quả như còn đủ lịch sử; huy hiệu và Stats cộng thêm các con số này.
 
 - Mỗi thẻ mang theo S, D, trạng thái, bước học, giờ đến hạn, lần ôn cuối và số lần quên. Ba cài đặt retention, maximum interval và learn ahead cũng đi kèm.
 - iOS chỉ lưu ngày và mức chấm của từng lượt ôn. Khi export, mỗi lượt ôn được gắn trạng thái hiện tại của thẻ đó. Đây là giới hạn đã biết; nên lưu đủ từng lượt ôn nếu sau này muốn huấn luyện trọng số riêng.

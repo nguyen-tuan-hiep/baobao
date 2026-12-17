@@ -13,6 +13,9 @@ enum Backup {
     struct Contents {
         var cards: [[String: Any]]
         var reviews: [[String: Any]]
+        /// Answers over 90 days old, folded per word (`archive`; older backups have none).
+        var archive: [[String: Any]] = []
+        var reviewCount: Int { reviews.count + archive.reduce(0) { $0 + (($1["reps"] as? NSNumber)?.intValue ?? 0) } }
         var days: [[String: Any]]
         var settings: [String: Any]
         /// Saved words and when they were saved (`saved`, added later in v5; older backups have none).
@@ -50,14 +53,14 @@ enum Backup {
             .map { ["id": $0.id, "name": $0.name, "icon": $0.icon.map { $0 as Any } ?? NSNull(), "color": $0.color.map { $0 as Any } ?? NSNull()] as [String: Any] }
         let earned = try context.fetch(FetchDescriptor<Earned>()).map { ["id": $0.id, "at": string($0.at)] }
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
-        let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
-        let cardRows = cards.map { cardRow($0, reps: reps[$0.wordId] ?? 0) }
+        let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count), archives = ReviewArchive.byWord(context)
+        let cardRows = cards.map { cardRow($0, reps: (reps[$0.wordId] ?? 0) + (archives[$0.wordId]?.reps ?? 0)) }
         let firsts = Self.firstAnswers(logs)
         let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0, first: firsts[log.wordId] == log.date) } }
         let d = UserDefaults.standard
         let root: [String: Any] = [
             "format": "learn-chinese", "version": 0, "exportedAt": string(.now),
-            "cards": cardRows, "reviews": reviewRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
+            "cards": cardRows, "reviews": reviewRows, "archive": archives.values.map(\.row), "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
             "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved, "collections": collections, "achievements": earned,
             "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
@@ -141,6 +144,8 @@ enum Backup {
                   let rating = (r["rating"] as? NSNumber)?.intValue, (1...4).contains(rating) else { throw Failure.format }
             _ = try date(r["review"])
         }
+        let archive = root["archive"] as? [[String: Any]] ?? []
+        guard archive.allSatisfy({ ReviewArchive($0) != nil }) else { throw Failure.format }
         for d in days { guard let k = d["date"] as? String, k.count == 10 else { throw Failure.format }; _ = try num(d["seconds"]) }
         var learned: [String: Date] = [:]
         for l in root["lessons"] as? [[String: Any]] ?? [] {
@@ -162,7 +167,7 @@ enum Backup {
         for a in root["achievements"] as? [[String: Any]] ?? [] {
             if let id = a["id"] as? String, !id.isEmpty, let at = try? date(a["at"]) { achievements[id] = at }
         }
-        return Contents(cards: cards, reviews: reviews, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved,
+        return Contents(cards: cards, reviews: reviews, archive: archive, days: days, settings: root["srsSettings"] as? [String: Any] ?? [:], saved: saved,
                         savedLists: savedLists, collections: collections, achievements: achievements, learned: learned)
     }
 
@@ -191,6 +196,7 @@ enum Backup {
             context.insert(ReviewLog(date: try date(r["review"]), wordId: String((r["cardId"] as! String).dropFirst(6)), rating: (r["rating"] as! NSNumber).intValue,
                                      before: before(r)))
         }
+        try ReviewArchive.take(b.archive.compactMap { ReviewArchive($0) }, in: context)
         for d in b.days { context.insert(StudyDay(key: d["date"] as! String, seconds: Int(try num(d["seconds"])))) }
         let ud = UserDefaults.standard
         if let v = (b.settings["desiredRetention"] as? NSNumber)?.doubleValue, (0.7...0.99).contains(v) { ud.set(v, forKey: Settings.retention) }
@@ -205,6 +211,7 @@ enum Backup {
         // One by one, not a batch delete: batch deletes skip the context, so open views kept showing the old rows.
         for c in try context.fetch(FetchDescriptor<Card>()) { context.delete(c) }
         for l in try context.fetch(FetchDescriptor<ReviewLog>()) { context.delete(l) }
+        for a in try context.fetch(FetchDescriptor<ReviewArchive>()) { context.delete(a) }
         for d in try context.fetch(FetchDescriptor<StudyDay>()) { context.delete(d) }
         for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }

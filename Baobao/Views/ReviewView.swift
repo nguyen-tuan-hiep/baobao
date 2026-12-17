@@ -47,10 +47,13 @@ struct ReviewView: View {
         let prefix = Catalog.prefix
         let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
         let due = queue(mine, prefix: prefix)
+        // Right after the queue, which works it out.
+        let next = memo.nextArrival.map { Self.next($0, now: now) }
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
                 if !keyboard {
-                    PageHeader(eyebrow: custom == nil ? "Spaced repetition" : "Custom study", title: custom == nil ? "Review" : custom!.title, pose: .hello)
+                    // With the deck done, the card below says it.
+                    PageHeader(eyebrow: custom != nil ? "Custom study" : due.isEmpty ? "Spaced repetition" : next ?? "Spaced repetition", title: custom == nil ? "Review" : custom!.title, pose: .hello)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 HStack(spacing: 8) {
@@ -108,9 +111,7 @@ struct ReviewView: View {
                         Button { selectTab(.lessons) } label: { Label("Open Lessons", glyph: "arrow").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
                     }
                 } else {
-                    // New words past today's limit have a due time already gone, so only scheduled cards say when.
-                    let next = mine.filter { $0.state != .new && $0.due > now }.map(\.due).min()
-                    empty(.asleep, title: "All caught up", text: next.map { "Next card \($0.formatted(.relative(presentation: .named)))." } ?? "More new words tomorrow.") {
+                    empty(.asleep, title: "All caught up", text: next ?? "More new words tomorrow.") {
                         Button { picking = true } label: { Label("Custom study", glyph: "stack", size: 20) }.buttonStyle(.inkPill)
                     }
                 }
@@ -144,7 +145,7 @@ struct ReviewView: View {
                             }
                             // Put the keyboard away and keep the hanzi up, to just look and then turn the card.
                             Button {
-                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                                hideKeyboard()
                             } label: {
                                 Glyph("keyboardDown", size: 24).foregroundStyle(Ink.secondary)
                                     .frame(width: 52, height: 44).contentShape(.capsule)
@@ -294,7 +295,7 @@ struct ReviewView: View {
                         .foregroundStyle(Palette.tone(r.rawValue))
                         .frame(maxWidth: .infinity, minHeight: 58)
                     }
-                    .buttonStyle(SoftStyle(radius: 18, tint: [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1]))
+                    .buttonStyle(SoftStyle(radius: 18, tint: Self.tint(r)))
                     .padding(.bottom, GlassCard.depth)
                     // 1 to 4 on a hardware keyboard (iPad), as in Anki; held back with the taps until the buttons settle.
                     .keyboardShortcut(armed ? KeyboardShortcut(KeyEquivalent(Character("\(r.rawValue)")), modifiers: []) : nil)
@@ -322,7 +323,7 @@ struct ReviewView: View {
         .transition(.blurReplace)
     }
 
-    fileprivate static func color(_ r: Rating) -> Color { Color(hex: [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1]) }
+    fileprivate static func tint(_ r: Rating) -> UInt32 { [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1] }
 
     /// `last`: this was the only card due, so if it leaves the queue the learner is caught up.
     private func grade(_ card: Card, _ r: Rating, last: Bool) {
@@ -382,6 +383,13 @@ struct ReviewView: View {
             graded += 1
         }
         Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, due: memo.queue(cards, prefix: Catalog.prefix, now: .now)) }
+    }
+
+    /// "Next card in 12m, at 14:37", "Next card tomorrow at 10:55".
+    private static func next(_ date: Date, now: Date) -> String {
+        guard Calendar.current.isDate(date, inSameDayAs: now) else { return "Next card \(at(date, from: now))" }
+        let m = max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
+        return "Next card in \(m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m"), \(at(date, from: now))"
     }
 
     /// When the card would come back after this answer: "1m", "10m", "3d", "2mo".
@@ -506,28 +514,13 @@ private struct SwipeCard: View {
         Flashcard(word: word, flipped: $flipped, typed: $typed)
             // Always the full width; on a short screen it gives up height instead. 280 clears the tone keys above the keyboard.
             .frame(maxWidth: .infinity, maxHeight: size == .regular ? 490 : 280)
-            // While dragging, the card clouds over and Baobao reacts to the answer it's heading for.
+            // While dragging, the card turns into the button of the answer it's heading for, firming up as it nears the threshold.
             .overlay {
                 if let r, flipped {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Ink.card.opacity(0.88))
-                        VStack(spacing: 10) {
-                            Text(r.label).font(.ui(.headline, .heavy)).foregroundStyle(.white)
-                                .padding(.horizontal, 18).frame(minHeight: 38)
-                                .background(ReviewView.color(r), in: .capsule)
-                        }
+                    Text(r.label).font(.display(40, .black)).foregroundStyle(Palette.tone(r.rawValue))
                         .scaleEffect(0.7 + 0.3 * reach)
-                    }
-                    .opacity(reach)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: r)
-                    .allowsHitTesting(false)
-                }
-            }
-            // The edge takes the colour of the answer it's heading for, firming up as the drag nears the threshold.
-            .overlay {
-                if let r, flipped {
-                    RoundedRectangle(cornerRadius: 36, style: .continuous)
-                        .strokeBorder(ReviewView.color(r), lineWidth: 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .glassCard(radius: 36, tint: ReviewView.tint(r))
                         .opacity(reach)
                         .animation(.easeOut(duration: 0.15), value: r)
                         .allowsHitTesting(false)
@@ -592,14 +585,12 @@ private struct Flashcard: View {
             // Each new card opens the keyboard, so typing starts without tapping the field; after a beat, once it's on screen.
             // Turned on from the options menu, it opens for the card already showing.
             .task(id: typing && !flipped) { if typing && !flipped { try? await Task.sleep(for: .milliseconds(350)); focused = true } }
-            face {
+            // Closer rows when there's more to fit, so a long meaning shows whole and the hanzi keeps its size.
+            let long = word.meaning.count > 40
+            face(spacing: long || !typed.isEmpty ? 4 : 10, vertical: 14) {
                 Spacer(minLength: 0)
                 Text(word.hanzi).font(.han(52)).minimumScaleFactor(0.4).lineLimit(1)
-                // The speak button beside the pinyin, so a long meaning keeps its room.
-                HStack(spacing: 10) {
-                    Text(word.pinyin).font(.pinyin(.title2, .bold)).foregroundStyle(Palette.accentInk)
-                    SpeakButton(text: word.hanzi, size: 40)
-                }
+                Text(word.pinyin).font(.pinyin(.title2, .bold)).foregroundStyle(Palette.accentInk).lineLimit(1).minimumScaleFactor(0.6)
                 if !typed.isEmpty {
                     let right = Pinyin.same(typed, word.pinyin)
                     HStack(spacing: 6) {
@@ -609,12 +600,12 @@ private struct Flashcard: View {
                     .font(.pinyin(.callout, .semibold)).lineLimit(1)
                     .accessibilityLabel("You typed \(typed), \(right ? "correct" : "wrong")")
                 }
-                Capsule().fill(Ink.separator).frame(width: 56, height: 2).padding(.vertical, 4)
                 HStack(spacing: 8) {
-                    Text(word.meaning).font(.ui(.title3, .semibold)).multilineTextAlignment(.center).foregroundStyle(Ink.secondary).minimumScaleFactor(0.7)
+                    Text(word.meaning).font(.ui(long ? .callout : .title3, .semibold)).multilineTextAlignment(.center).foregroundStyle(Ink.secondary).minimumScaleFactor(0.7)
                     if let e = word.emoji { Text(e).font(.ui(.title2, .semibold)) }
                 }
                 .layoutPriority(1)
+                SpeakButton(text: word.hanzi, size: 40)
                 Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: true))
@@ -630,10 +621,10 @@ private struct Flashcard: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private func face<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        VStack(spacing: 10, content: content)
+    private func face<C: View>(spacing: CGFloat = 10, vertical: CGFloat = 22, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: spacing, content: content)
             .foregroundStyle(Ink.label)
-            .padding(22)
+            .padding(.horizontal, 22).padding(.vertical, vertical)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .glassCard(radius: 36)
     }

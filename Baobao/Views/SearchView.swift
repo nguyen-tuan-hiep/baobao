@@ -7,6 +7,8 @@ struct SearchView: View {
     @State private var open: Word?
     @FocusState private var focused: Bool
     @State private var onScreen = false
+    /// The tab is open and the keyboard on its way: the field already looks ready, with Cancel.
+    @State private var opening = true
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -45,7 +47,7 @@ struct SearchView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .top, spacing: 0) {
-                SearchField(text: $query, focused: $focused)
+                SearchField(text: $query, focused: $focused, opening: $opening)
                     .frame(maxWidth: readableWidth)
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 12)
                     .background(Ink.paper)
@@ -57,10 +59,13 @@ struct SearchView: View {
         // Each time the tab opens: ready to type, unless a page is open on it.
         // After the tab's own transition: the keyboard coming up in the middle of it dropped frames.
         .onAppear {
-            Task { try? await Task.sleep(for: .milliseconds(350)); if path.isEmpty && onScreen { focused = true } }
+            opening = path.isEmpty
+            Task { try? await Task.sleep(for: .milliseconds(350)); if path.isEmpty && onScreen && opening { focused = true } else { opening = false } }
             onScreen = true
         }
-        .onDisappear { onScreen = false }
+        .onChange(of: focused) { if focused { opening = false } }
+        // Out of sight, so Cancel is there from the first frame next time.
+        .onDisappear { onScreen = false; opening = path.isEmpty }
         .sheet(item: $open) { WordSheet(word: $0) }
     }
 
@@ -150,9 +155,11 @@ struct SearchField: View {
     @Binding var text: String
     var prompt = "你好, ni hao, xin chào"
     var focused: FocusState<Bool>.Binding
+    /// Shows the field as being typed in before the keyboard is up.
+    var opening: Binding<Bool> = .constant(false)
 
     var body: some View {
-        let on = focused.wrappedValue
+        let on = focused.wrappedValue || opening.wrappedValue
         HStack(spacing: 14) {
             HStack(spacing: 10) {
                 IconView(icon: .search, size: 24)
@@ -181,7 +188,7 @@ struct SearchField: View {
 
             // Puts the keyboard away, which covers the tab bar.
             if on {
-                Button("Cancel") { text = ""; focused.wrappedValue = false }
+                Button("Cancel") { text = ""; opening.wrappedValue = false; focused.wrappedValue = false }
                     .font(.ui(.headline)).foregroundStyle(Palette.accentInk)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }

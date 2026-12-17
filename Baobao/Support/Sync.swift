@@ -11,6 +11,8 @@ import UIKit
 ///   card    "flash:<wordId>"          newer `updatedAt` wins
 ///   lesson  wordId                     learned (`done.vocab`) or not; newer wins. Here: a Card, or a Forgotten row
 ///   review  "flash:<wordId>@<ISO>"     append-only
+///   setting "archive:flash:<wordId>"   the word's answers over 90 days old, folded into one row (ReviewArchive), which deletes
+///                              their review records; the one reaching furthest wins
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
 ///   setting "achievement:<id>"         a badge: `{value: ms earned}`; the earlier day wins here. The web skips settings it doesn't know.
@@ -161,6 +163,9 @@ import UIKit
     /// After a restore: push every record again, so the restored progress reaches the other devices.
     static func pushEverything() { lastPush = 0; soon() }
 
+    /// Answers given on the widget at `date` reached the app only now, maybe after a push that began later.
+    static func pushAgain(from date: Date) { lastPush = min(lastPush, max(0, date.timeIntervalSince1970 - 1)) }
+
     /// Reviews taken back after they were pushed, as [wordId, review ms, undone ms], until the next push carries them.
     private static var undoneQueue: [[String]] {
         get { d.array(forKey: "syncUndone") as? [[String]] ?? [] }
@@ -216,18 +221,25 @@ import UIKit
 
     /// Pushes this device's changes and pulls the others'. Calls during a sync queue one more run.
     static func run() async {
-        guard let key = status.key else { return }
+        let context = BaobaoApp.container.mainContext
+        guard let key = status.key else {
+            if let old = try? ReviewArchive.old(context), !old.rows.isEmpty { try? ReviewArchive.take(old.rows, in: context); try? context.save() }
+            return
+        }
         if running { again = true; return }
         running = true; status.syncing = true; status.error = nil
         defer {
             running = false; status.syncing = false
             if again { again = false; Task { await run() } }
         }
-        let context = BaobaoApp.container.mainContext
         do {
+            // First, so none of them is older than this push without being in it.
+            LiveStudy.takeWidgetAnswers()
             let started = Date.now
             let keys = Self.keys(key)
-            let changes = try collect(since: lastPush, in: context).map { try lock(keys, $0) }
+            // Old answers are folded only by a device that synced since they were given: it has the others' old answers too.
+            let old: (rows: [ReviewArchive], logs: [ReviewLog]) = lastPush > ReviewArchive.cutoff().timeIntervalSince1970 ? try ReviewArchive.old(context) : ([], [])
+            let changes = try collect(since: lastPush, old: old, in: context).map { try lock(keys, $0) }
             var at = 0, more = true, next = dueRepulled ? cursor : 0
             var pulled: [[String: Any]] = []
             while at < changes.count || more {
@@ -255,6 +267,8 @@ import UIKit
             // All pages at once: a card's reviews can come a page after it.
             try forget(pulled.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }, keys: keys, in: context)
             try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
+            // Only now that the server has the folded rows: until then the answers stay, and a failed sync loses nothing.
+            try ReviewArchive.take(old.rows, in: context)
             try context.save()
             cursor = next; dueRepulled = true
             lastPush = started.timeIntervalSince1970
@@ -282,7 +296,7 @@ import UIKit
     private static func ms(_ d: Date) -> Double { (d.timeIntervalSince1970 * 1000).rounded() }
 
     /// Records changed since the last push (all of them on the first).
-    private static func collect(since: Double, in context: ModelContext) throws -> [[String: Any]] {
+    private static func collect(since: Double, old: (rows: [ReviewArchive], logs: [ReviewLog]), in context: ModelContext) throws -> [[String: Any]] {
         let first = since == 0, after = Date(timeIntervalSince1970: since)
         let cards = try context.fetch(FetchDescriptor<Card>())
         // Cards from before sync carry no stamp; their last answer is the next best thing.
@@ -292,16 +306,16 @@ import UIKit
         let words = Array(Set(cards.filter { stamp($0) > after }.map(\.wordId) + fresh.map(\.wordId)))
         let logs = try context.fetch(first ? FetchDescriptor<ReviewLog>() : FetchDescriptor<ReviewLog>(predicate: #Predicate { words.contains($0.wordId) }))
         let byWord = Dictionary(uniqueKeysWithValues: cards.map { ($0.wordId, $0) })
-        let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count)
+        let reps = Dictionary(grouping: logs, by: \.wordId).mapValues(\.count), archives = ReviewArchive.byWord(context)
         var out: [[String: Any]] = []
         func add(_ kind: String, _ id: String, _ data: Any, _ at: Date) { out.append(["kind": kind, "id": id, "data": data, "updatedAt": ms(at)]) }
         func gone(_ kind: String, _ id: String, _ at: Date) { out.append(["kind": kind, "id": id, "updatedAt": ms(at), "deleted": true]) }
         // Deletes kept from older builds go once, whenever they were made.
-        let old = !deletesPushed
+        let unsent = !deletesPushed
 
         for c in cards {
             let at = stamp(c)
-            if first || at > after { add("card", "flash:\(c.wordId)", Backup.cardRow(c, reps: reps[c.wordId] ?? 0), at) }
+            if first || at > after { add("card", "flash:\(c.wordId)", Backup.cardRow(c, reps: (reps[c.wordId] ?? 0) + (archives[c.wordId]?.reps ?? 0)), at) }
             // A word is learned from when its card was made; this keeps both sides comparing the same time.
             if first || c.created > after { add("lesson", c.wordId, ["lessonId": c.wordId, "done": ["vocab": ms(c.created)]], c.created) }
         }
@@ -313,6 +327,9 @@ import UIKit
             guard let c = byWord[log.wordId] else { continue }
             add("review", "flash:\(log.wordId)@\(Backup.string(log.date))", Backup.reviewRow(log, card: c, first: firsts[log.wordId] == log.date), log.date)
         }
+        // Before the deletes: no device may miss the answers without having the row that counts them.
+        for a in first ? Array(archives.values) : old.rows { add("setting", "archive:flash:\(a.wordId)", a.row, a.until) }
+        for log in old.logs { gone("review", "flash:\(log.wordId)@\(Backup.string(log.date))", .now) }
         // The same id as the review, so it replaces it on the server. No rating: apps without undo support skip it.
         for u in undoneQueue {
             guard u.count == 3, let r = Double(u[1]), let at = Double(u[2]) else { continue }
@@ -326,13 +343,13 @@ import UIKit
             let own = day.seconds - day.remote
             if own > 0 { add("day", "\(day.key)@\(device)", ["date": day.key, "seconds": own], .now) }
         }
-        for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after || (old && s.savedAt == nil) {
+        for s in try context.fetch(FetchDescriptor<SavedWord>()) where first || s.updatedAt > after || (unsent && s.savedAt == nil) {
             if let at = s.savedAt { add("saved", s.wordId, ["wordId": s.wordId, "savedAt": ms(at), "lists": s.inLists], s.updatedAt) }
             else { gone("saved", s.wordId, s.updatedAt) }
         }
         // shortcut: collections ride on the "saved" kind, as older Workers accept no new kinds; give them a kind of their
         // own once no device runs a build from before collections.
-        for l in try context.fetch(FetchDescriptor<WordList>()) where first || l.updatedAt > after || (old && l.removed) {
+        for l in try context.fetch(FetchDescriptor<WordList>()) where first || l.updatedAt > after || (unsent && l.removed) {
             let id = "list:\(l.id)"
             if l.removed { gone("saved", id, l.updatedAt); continue }
             add("saved", id, ["wordId": id, "savedAt": NSNull(), "list": ["name": l.name, "icon": l.icon.map { $0 as Any } ?? NSNull(), "color": l.color.map { $0 as Any } ?? NSNull(), "created": ms(l.created)] as [String: Any]], l.updatedAt)
@@ -390,7 +407,16 @@ import UIKit
             let data = c["data"] as? [String: Any]
             return (data?["cardId"] as? String ?? data?["id"] as? String).map { String($0.dropFirst(6)) }
         }))
+        // Words answered here before this pull, and those of them that get another device's answer from it.
+        var mine = Set(ReviewArchive.byWord(context).keys)
+        // First: the answers these count are neither kept nor taken in again.
+        try ReviewArchive.take(changes.compactMap { c in
+            (c["id"] as? String)?.hasPrefix("archive:") == true ? (c["data"] as? [String: Any]).flatMap { ReviewArchive($0) } : nil
+        }, in: context)
+        let archives = ReviewArchive.byWord(context)
         var history = Dictionary(grouping: try context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { words.contains($0.wordId) })), by: \.wordId)
+        mine.formUnion(history.keys)
+        var merged = Set<String>()
 
         for c in sorted {
             guard let kind = c["kind"] as? String, let id = c["id"] as? String, let ts = (c["updatedAt"] as? NSNumber)?.doubleValue,
@@ -427,6 +453,7 @@ import UIKit
                 guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]) else { continue }
                 let word = String(cardId.dropFirst(6))
                 guard !word.hasPrefix("hsk2-") else { continue } // the removed HSK 2.0 course
+                if archives[word]?.counts(when) == true { continue }
                 let logs = history[word] ?? []
                 let same = logs.filter { abs($0.date.timeIntervalSince(when)) < 0.001 }
                 // Taken back on the device that gave it.
@@ -441,6 +468,7 @@ import UIKit
                     context.insert(log)
                     history[word, default: []].append(log)
                     touchedWords.insert(word)
+                    if mine.contains(word) { merged.insert(word) }
                 }
                 // A first answer on another device counts toward today's new words here too (Progress.queue).
                 if (data["state"] as? NSNumber)?.intValue == CardState.new.rawValue, let c = card(word), (c.firstReview ?? .distantFuture) > when {
@@ -493,8 +521,10 @@ import UIKit
             }
         }
         // Newer-wins alone would drop one side's answers when two devices reviewed the same word between syncs. The
-        // review log holds every answer from every device, so the card is replayed from it instead. Not restamped: each
-        // device merges the same log itself, so there is nothing new to push.
+        // review log holds every answer from every device, so the card is replayed from it instead, then pushed: the
+        // web replays it too, with its own spread of the due dates, and takes this one once it counts every answer.
+        // Only after a new answer to a word answered here too, so two devices can't keep sending
+        // each other the same word, and a new device doesn't move the dates it just got.
         // shortcut: replays with today's retention, so a word whose history spans a retention change gets today's schedule.
         try? context.save()
         for word in touchedWords {
@@ -503,8 +533,11 @@ import UIKit
             guard let last = logs.map(\.date).max() else { continue }
             // A pulled card that counts every review is kept as it is: each app spreads its due dates in its own way, so
             // replaying it here would move the word to another day than on the device that answered it.
-            let covers = reps[word] == logs.count && c.lastReview.map { abs($0.timeIntervalSince(last)) < 0.001 } == true
-            if !covers { c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created) }
+            let covers = reps[word] == logs.count + (archives[word]?.reps ?? 0) && c.lastReview.map { abs($0.timeIntervalSince(last)) < 0.001 } == true
+            if !covers {
+                c.memory = FSRS.replay(logs.map { ($0.date, $0.rating, $0.before) }, id: word, created: c.created, from: archives[word]?.memory)
+                if merged.contains(word) { c.updatedAt = .now; again = true }
+            }
             if let first = logs.map(\.date).min(), (c.firstReview ?? .distantFuture) > first { c.firstReview = first }
         }
 

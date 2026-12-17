@@ -198,9 +198,9 @@ private struct SyllableSheet: View {
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: tone == 5 ? 64 : 88)
-            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.tone(tone), lineWidth: 3).opacity(on ? 1 : 0) }
         }
-        .buttonStyle(SoftStyle())
+        // Being read: the card takes its tone's colour.
+        .buttonStyle(SoftStyle(tint: on ? [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky, 0x8e9aa0][tone - 1] : nil))
         .disabled(chars.isEmpty)
         .accessibilityLabel(chars.isEmpty ? "Tone \(tone), no word" : "\(tone == 5 ? "Neutral tone" : "Tone \(tone)"), \(chars.prefix(1))")
         .accessibilityHint(chars.isEmpty ? "" : "Reads it aloud")

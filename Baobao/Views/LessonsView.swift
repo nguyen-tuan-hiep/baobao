@@ -742,11 +742,14 @@ struct WordSheet: View {
     /// Opened from a radical's page: its strokes show in colour.
     var radical: Radical? = nil
     @State private var pick = 0
+    @State private var saving = false
 
     var body: some View {
         let headword = word.hanzi.prefix { $0 != "（" && $0 != "(" }
         let chars = headword.filter { $0.unicodeScalars.allSatisfy { $0.properties.isIdeographic } }.map(String.init)
         let char = chars.indices.contains(pick) ? chars[pick] : chars.first
+        // Radicals and proper nouns aren't words in the course, so they can't be saved.
+        let savable = radical == nil && Catalog.wordIndex[word.id] != nil
         NavigationStack {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -782,6 +785,7 @@ struct WordSheet: View {
                     .frame(maxWidth: .infinity)
                     StrokeSequence(char: char)
                 }
+                if savable { WordMemory(wordId: word.id) }
             }
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 20)
@@ -789,13 +793,11 @@ struct WordSheet: View {
         }
         // The system's Liquid Glass, with paper over most of it: the sheet is for reading, so the page behind only shows faintly.
         .background(Ink.paper.opacity(0.7))
+        .overlay(alignment: .topLeading) { if savable { SaveMenu(wordId: word.id, picking: $saving) } }
         .navigationTitle("How to write")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Radicals and proper nouns aren't words in the course, so they can't be saved.
-            if radical == nil, Catalog.wordIndex[word.id] != nil {
-                ToolbarItem(placement: .topBarLeading) { SaveMenu(wordId: word.id) }
-            }
+            if savable { ToolbarItem(placement: .topBarLeading) { SaveButton(wordId: word.id, picking: $saving) } }
             ToolbarItem(placement: .topBarTrailing) { CloseButton() }
         }
         // The word's characters along the bottom.

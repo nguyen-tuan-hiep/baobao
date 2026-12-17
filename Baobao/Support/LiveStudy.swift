@@ -21,25 +21,45 @@ import WidgetKit
     /// The buttons on the activities (LiveAction).
     static func handle(_ action: String) async {
         let ratings = ["again", "hard", "good", "easy"]
-        let parts = action.split(separator: ":", maxSplits: 2).map(String.init)
-        if parts.count == 3, parts[0] == "widget" { widget(parts[1], id: parts[2]) }
-        else if action == "flip" { flip() }
+        takeWidgetAnswers()
+        if action == "flip" { flip() }
+        else if action == "sync" { await sync() }
         else if let i = ratings.firstIndex(of: action), let r = Rating(rawValue: i + 1) { grade(r) }
     }
 
-    /// A rating on the medium Review widget, as the Review tab would give it. (Turning the card over is WidgetFlip.)
-    private static func widget(_ verb: String, id: String) {
-        // Only the card the widget shows: a second tap before it redraws would otherwise rate the same word twice.
-        guard WidgetSnapshot.load()?.card(at: .now)?.id == id,
-              let i = ["again", "hard", "good", "easy"].firstIndex(of: verb), let r = Rating(rawValue: i + 1) else { return }
-        let all = (try? context.fetch(FetchDescriptor<Card>())) ?? []
-        if let card = all.first(where: { $0.wordId == id }), card.state == .new || Progress.isDue(card) {
-            Progress.grade(card, r, in: context)
-            try? context.save()
-            review(answered: false, due: Progress.queue(all, prefix: prefix))
-        }
-        WidgetSnapshot.make(cards: all, context: context).save()
+    /// The Review widget's Sync button: the answers are counted by now (see handle), so the widgets, the reminders and the
+    /// other devices get to know. The widget first, as the server may be slow or out of reach; what isn't sent goes later.
+    private static func sync() async {
+        let cards = (try? context.fetch(FetchDescriptor<Card>())) ?? []
+        WidgetSnapshot.make(cards: cards, context: context).save()
         WidgetCenter.shared.reloadAllTimelines()
+        review(answered: false)
+        planReminders(cards)
+        await Sync.refresh()
+    }
+
+    /// Plans the next reminders, a banner and notifications, for the cards as they are now.
+    static func planReminders(_ cards: [Card]) {
+        let on = UserDefaults.standard.object(forKey: Settings.reminders) as? Bool ?? true
+        planDue(enabled: on)
+        Reminders.schedule(Progress.scheduled(cards, prefix: prefix).map { ($0.due, $0.state == .review) }, enabled: on)
+    }
+
+    /// Counts the answers given on the medium Review widget (WidgetRate), each at the time it was given.
+    static func takeWidgetAnswers() {
+        let answers = WidgetSnapshot.answers
+        guard !answers.isEmpty else { return }
+        for a in answers.sorted(by: { $0.date < $1.date }) {
+            let id = a.id
+            // Skipped when the word was taken out meanwhile, or answered later on another device.
+            guard let r = Rating(rawValue: a.rating), let card = (try? context.fetch(FetchDescriptor<Card>(predicate: #Predicate { $0.wordId == id })))?.first,
+                  (card.lastReview ?? .distantPast) < a.date else { continue }
+            Progress.grade(card, r, in: context, now: a.date)
+        }
+        try? context.save()
+        // Only once saved: an answer read twice is skipped above, one dropped too soon would be lost. Any given meanwhile stays.
+        WidgetSnapshot.answers.removeAll(where: answers.contains)
+        Sync.pushAgain(from: answers.map(\.date).min()!)
     }
 
     // MARK: Review session (ideas 1–3)
@@ -117,19 +137,18 @@ import WidgetKit
     }
 
     /// Schedules the review banner for the next reminder (the same time Reminders would notify), with the first card
-    /// and how many are due by then; iOS starts it on its own. Call on leaving the app. Returns its start, so that
-    /// reminder isn't also sent as a notification, or nil when nothing was scheduled.
-    @discardableResult static func planDue(enabled: Bool, now: Date = .now) -> Date? {
+    /// and how many are due by then; iOS starts it on its own. Call on leaving the app.
+    static func planDue(enabled: Bool, now: Date = .now) {
         // A pending one is replaced; a session left hours ago (stale) gives way to the new one.
         for a in live(.review) where a.activityState != .active { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         // Not over a session still open, and not without the reminders or Live Activities turned on.
-        guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+        guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let cards = Progress.scheduled((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)
         let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
         guard let start = Reminders.slots(cards.map { ($0.due, $0.state == .review) }, now: now, time: time >= 0 ? time : nil, limit: 1).first?.0
-        else { return nil }
+        else { return }
         let q = queue(at: start)
-        guard let card = q.first, let entry = Catalog.wordIndex[card.wordId] else { return nil }
+        guard let card = q.first, let entry = Catalog.wordIndex[card.wordId] else { return }
         var s = StudyActivity.ContentState()
         s.hanzi = entry.word.hanzi; s.pinyin = entry.word.pinyin; s.meaning = entry.word.meaning
         s.left = q.count; s.goal = goal
@@ -137,9 +156,7 @@ import WidgetKit
         let content = ActivityContent(state: s, staleDate: start.addingTimeInterval(4 * 3600))
         let alert = AlertConfiguration(title: "Time to review",
                                        body: q.count == 1 ? "1 word is due." : "\(q.count) words are due.", sound: .default)
-        guard (try? Activity.request(attributes: StudyActivity(kind: .review), content: content, style: .standard,
-                                     alertConfiguration: alert, start: start)) != nil else { return nil }
-        return start
+        _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content, style: .standard, alertConfiguration: alert, start: start)
     }
 
     // MARK: Streak at risk (idea 4)
@@ -174,6 +191,8 @@ import WidgetKit
 extension WidgetSnapshot {
     /// What the widgets show, for the course in use.
     @MainActor static func make(cards: [Card], context: ModelContext, now: Date = .now) -> WidgetSnapshot {
+        // First, so an answer still waiting isn't asked again.
+        LiveStudy.takeWidgetAnswers()
         let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
         let mine = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }
         // New words past today's limit stay out, as in the Review tab; a learning step counts as due a little early.
@@ -191,9 +210,10 @@ extension WidgetSnapshot {
             let day = Calendar.current.date(byAdding: .day, value: n, to: now)!
             return Course.wordsOfDay(books, on: day).first.map { .init(day: day.dayKey, hanzi: $0.hanzi, pinyin: $0.pinyin, meaning: $0.meaning, id: $0.id) }
         }
-        // shortcut: the widget only knows the next 30 cards; past them it shows the count until the app runs again.
-        let next = due.prefix(30).compactMap { d in
-            Catalog.wordIndex[d.card.wordId].map { ReviewCard(id: d.card.wordId, due: d.at, hanzi: $0.word.hanzi, pinyin: $0.word.pinyin, meaning: $0.word.meaning) }
+        // shortcut: the widget only knows the cards due within 30 days; past them it shows the count until the app runs again.
+        let month = now.addingTimeInterval(30 * 86_400)
+        let next = due.prefix { $0.at <= month }.compactMap { d in
+            Catalog.wordIndex[d.card.wordId].map { ReviewCard(id: d.card.wordId, due: d.at, hanzi: $0.word.hanzi, pinyin: $0.word.pinyin, meaning: $0.word.meaning, memory: d.card.memory) }
         }
         // Fetched here rather than through @Query: the clock writes today's StudyDay every 15 s, and a query on the
         // root would redraw the whole app each time.
@@ -202,6 +222,7 @@ extension WidgetSnapshot {
                               minutesToday: Progress.minutes(studyDays, on: now), today: now.dayKey,
                               goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
                               learned: mine.count, words: words, cards: Array(next),
-                              ahead: learning.map { $0.due.addingTimeInterval(-ahead) }, newTomorrow: newTomorrow)
+                              ahead: learning.map { $0.due.addingTimeInterval(-ahead) }, newTomorrow: newTomorrow, aheadBy: ahead,
+                              scheduler: [Settings.retention: FSRS.retention, Settings.maxInterval: FSRS.maxDays])
     }
 }

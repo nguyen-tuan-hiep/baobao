@@ -6,13 +6,13 @@ import SwiftData
 enum Game: String, CaseIterable, Identifiable {
     case match, listen, tones, tricky
     var id: String { rawValue }
-    var title: String { switch self { case .match: "Match pairs"; case .listen: "Listen"; case .tones: "Tones"; case .tricky: "Tricky words" } }
+    var title: String { switch self { case .match: "Match pairs"; case .listen: "Listen"; case .tones: "Tones"; case .tricky: "Often forgotten" } }
     var about: String {
         switch self {
         case .match: "Join each word to its meaning"
         case .listen: "Hear a word, pick its hanzi"
         case .tones: "Which tone does it take?"
-        case .tricky: "The ones you press Again on most"
+        case .tricky: "See them all, then practice them"
         }
     }
     var icon: Icon { switch self { case .match: .cards; case .listen: .ear; case .tones: .note; case .tricky: .brain } }
@@ -24,7 +24,8 @@ struct PracticeView: View {
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.selectTab) private var selectTab
     @State private var words: [Word] = []
-    @State private var tricky: [Word] = []
+    /// How many words are on the often-forgotten list.
+    @State private var forgotten = 0
     @State private var loaded = false
     @State private var game: Game?
 
@@ -55,32 +56,33 @@ struct PracticeView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)
-        .fullScreenCover(item: $game) { g in GameView(game: g, words: g == .tricky ? tricky : words) }
+        .fullScreenCover(item: $game) { g in GameView(game: g, words: words) }
     }
 
     private func tile(_ g: Game) -> some View {
-        let empty = g == .tricky && tricky.isEmpty
-        return Button { game = g } label: {
+        let empty = g == .tricky && forgotten == 0
+        let label =
             VStack(alignment: .leading, spacing: 4) {
                 IconView(icon: g.icon, size: 52).padding(.bottom, 8)
                 Text(g.title).font(.display(19, .black, relativeTo: .headline))
-                Text(empty ? "None yet: press Again in Review" : g.about)
+                Text(empty ? "None right now" : g.about)
                     .font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
                     .multilineTextAlignment(.leading).lineLimit(2, reservesSpace: true)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
+        return Group {
+            // Its words first, with the game on their page.
+            if g == .tricky { NavigationLink { ForgottenView() } label: { label } } else { Button { game = g } label: { label } }
         }
         .buttonStyle(SoftStyle(radius: 26))
         .disabled(empty).opacity(empty ? 0.55 : 1)
     }
 
     private func load() {
-        words = ((try? context.fetch(FetchDescriptor<Card>())) ?? []).compactMap { Catalog.wordIndex[$0.wordId]?.word }
-        let learned = Set(words.map(\.id))
-        let again = (try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.rating == 1 }))) ?? []
-        let misses = Dictionary(again.map { ($0.wordId, 1) }, uniquingKeysWith: +).filter { learned.contains($0.key) }
-        tricky = misses.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(30).compactMap { Catalog.wordIndex[$0.key]?.word }
+        let cards = (try? context.fetch(FetchDescriptor<Card>())) ?? []
+        words = cards.compactMap { Catalog.wordIndex[$0.wordId]?.word }
+        forgotten = Progress.forgotten(cards).count
         loaded = true
     }
 }
@@ -156,7 +158,7 @@ struct Question: Identifiable {
 
 // MARK: - A game, from the first question to the score
 
-private struct GameView: View {
+struct GameView: View {
     let game: Game
     let words: [Word]
     @Environment(\.dismiss) private var dismiss

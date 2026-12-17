@@ -40,7 +40,7 @@ import SwiftData
     var wordId: String
     var rating: Int
     // The card just before this answer (`before`), as the web's reviews keep it, so a card can be rebuilt from any review
-    // on and older ones can be dropped. Nil on reviews from before it was kept, until Progress.fillReviewStates.
+    // on and older ones folded away (ReviewArchive). Nil on reviews from before it was kept, until Progress.fillReviewStates.
     var beforeState: Int? = nil
     var beforeStep: Int? = nil
     var beforeStability: Double? = nil
@@ -273,7 +273,8 @@ enum Progress {
     }
 
     /// The review queue for a course, as the Review tab and the review Live Activity both ask it: reviews that are due
-    /// first (oldest first), then learning steps, then words never answered, up to the day's limit (as on the web).
+    /// first (oldest first), then learning steps, then words never answered, up to the day's limit, then learning steps due
+    /// within the learn-ahead limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {
         // Each card's fields are read once: reading a SwiftData property is slow enough that sorting on them showed.
         // Words no longer in the course wait, rather than stalling the deck.
@@ -290,15 +291,14 @@ enum Progress {
         let started = mine.filter { $0.card.firstReview.map(day.contains) ?? false }.count
         let limit = UserDefaults.standard.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay
         let fresh = mine.filter { $0.state == .new }.map { ($0.card, $0.card.created) }.sorted { $0.1 < $1.1 }.prefix(max(0, limit - started))
-        // Learn ahead only once nothing else is left (as the web's buildQueue), so a card just answered
-        // doesn't come straight back while other words wait.
+        // Learning steps within the learn-ahead limit go last (as the web's buildQueue), so a card just answered doesn't come
+        // straight back while other words wait. In the queue from the start: added once the rest was done, they made the
+        // count jump up as the last card was answered.
         // `isDue` on the fields already read: it read the setting and the card's due again for every card.
-        if seen.isEmpty && fresh.isEmpty {
-            let ahead = UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead
-            let cutoff = now.addingTimeInterval(Double(ahead) * 60)
-            return mine.filter { $0.state != .new && ($0.due <= now || learning($0.state) && $0.due <= cutoff) }.sorted(by: order).map(\.card)
-        }
-        return seen.map(\.card) + fresh.map { $0.0 }
+        let ahead = UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead
+        let cutoff = now.addingTimeInterval(Double(ahead) * 60)
+        let waiting = mine.filter { learning($0.state) && $0.due > now && $0.due <= cutoff }.sorted(by: order)
+        return seen.map(\.card) + fresh.map { $0.0 } + waiting.map(\.card)
     }
 
     /// The span around `now` in which `queue` answers the same with the cards as they are: from the last moment at or before
@@ -312,6 +312,18 @@ enum Progress {
             }
         }
         return last..<next
+    }
+
+    /// When the next card joins `queue`: one coming due, or a learning step coming within the learn-ahead limit.
+    static func nextArrival(_ cards: [Card], prefix: String, now: Date, ahead: TimeInterval) -> Date? {
+        var next: Date?
+        for c in cards {
+            let state = c.state
+            guard state != .new else { continue }
+            let t = state == .review ? c.due : c.due.addingTimeInterval(-ahead)
+            if t > now, t < next ?? .distantFuture, c.wordId.hasPrefix(prefix), Catalog.wordIndex[c.wordId] != nil { next = t }
+        }
+        return next
     }
 
     /// The cards that count as coming due, as the Review tab shows them: every scheduled card of the course, but only
@@ -360,6 +372,8 @@ enum Progress {
     private var version = 0
     /// When the clock alone could change the queue: a card coming due, or the next study day.
     @ObservationIgnored private(set) var validUntil = Date.distantPast
+    /// When the next card joins the queue last asked for.
+    @ObservationIgnored private(set) var nextArrival: Date?
     /// The last such moment before: the root and Review share one memo, each with its own clock a little apart.
     @ObservationIgnored private var validFrom = Date.distantFuture
     @ObservationIgnored private var stale = true
@@ -375,8 +389,9 @@ enum Progress {
         stale = false
         key = (cards, prefix, limit, ahead)
         let span: Range<Date>
-        (value, span) = withObservationTracking {
-            (Progress.queue(cards, prefix: prefix, now: now), Progress.queueChanges(cards, now: now, ahead: Double(ahead) * 60))
+        (value, span, nextArrival) = withObservationTracking {
+            (Progress.queue(cards, prefix: prefix, now: now), Progress.queueChanges(cards, now: now, ahead: Double(ahead) * 60),
+             Progress.nextArrival(cards, prefix: prefix, now: now, ahead: Double(ahead) * 60))
         } onChange: { [weak self] in
             // Cards live in the main context, so this runs on the main thread; hop there should that ever change.
             let mark = { @MainActor in self?.stale = true; self?.version += 1 }
@@ -410,6 +425,21 @@ enum Progress {
                && memo.queue(cards, prefix: prefix, now: later).contains { $0 === cards[1] }, "memo: counts again once it has")
         // Asked again with a clock from before it came due (Review's, behind the root's), it must not answer for later.
         assert(!memo.queue(cards, prefix: prefix, now: now).contains { $0 === cards[1] }, "memo: an earlier clock counts again")
+        // A learning step a few minutes off is counted from the start, behind the card that is due.
+        let ahead = Double(UserDefaults.standard.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead) * 60
+        cards[1].stateRaw = CardState.learning.rawValue; cards[1].due = now.addingTimeInterval(ahead / 2)
+        cards[2].stateRaw = CardState.review.rawValue; cards[2].stability = 5; cards[2].due = now.addingTimeInterval(-60)
+        assert(Progress.queue(cards, prefix: prefix, now: now).map(\.wordId) == [cards[2].wordId, cards[1].wordId], "queue: waiting steps count, last")
+        // The next to arrive is neither of those already in it; a learning step arrives its learn-ahead early.
+        cards[0].stateRaw = CardState.review.rawValue; cards[0].due = now.addingTimeInterval(7200)
+        assert(Progress.nextArrival(cards, prefix: prefix, now: now, ahead: ahead) == cards[0].due, "next card: the first not yet in the queue")
+        cards[1].due = now.addingTimeInterval(ahead + 600)
+        assert(Progress.nextArrival(cards, prefix: prefix, now: now, ahead: ahead).map { abs($0.timeIntervalSince(now) - 600) < 0.001 } == true, "next card: a learning step, learn-ahead early")
+        // Forgotten most first; never forgotten, or sure to last, isn't listed.
+        for (c, lapses) in zip(cards, [1, 3, 2]) { c.stateRaw = CardState.review.rawValue; c.lapses = lapses; c.stability = 5 }
+        assert(Progress.forgotten(cards) == [cards[1], cards[2], cards[0]], "forgotten: most often first")
+        cards[1].stability = 30; cards[0].lapses = 0
+        assert(Progress.forgotten(cards) == [cards[2]], "forgotten: not words that last, nor ones never forgotten")
     }
     #endif
 }

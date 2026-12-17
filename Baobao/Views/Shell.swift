@@ -65,6 +65,7 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, now in
             let prefix = Catalog.prefix
             if now == .active {
+                LiveStudy.takeWidgetAnswers()
                 UNUserNotificationCenter.current().setBadgeCount(0)
                 // Asked once, after the first word is learned; the system remembers the answer.
                 if reminders && !cards.isEmpty { Task { await Reminders.requestPermission() } }
@@ -83,8 +84,7 @@ struct RootView: View {
                 }
             } else if now == .background {
                 Sync.inBackground()
-                let banner = LiveStudy.planDue(enabled: reminders)
-                Reminders.schedule(Progress.scheduled(cards, prefix: prefix).map { ($0.due, $0.state == .review) }, enabled: reminders, skip: banner)
+                LiveStudy.planReminders(cards)
                 if WidgetSnapshot.make(cards: cards, context: context).save() { WidgetCenter.shared.reloadAllTimelines() }
             }
         }
@@ -430,7 +430,7 @@ private struct MenuShell<Content: View>: View {
     }
 
     private func follow(_ dx: CGFloat) {
-        if dragStart == nil { dragStart = shift }
+        if dragStart == nil { dragStart = shift; hideKeyboard() }
         // Follows the finger 1:1, with a little resistance past fully open.
         let raw = (dragStart ?? 0) + dx
         shift = raw > width ? width + (raw - width) * 0.15 : max(0, raw)
@@ -442,6 +442,8 @@ private struct MenuShell<Content: View>: View {
     }
 
     private func settle(_ open: Bool, velocity: CGFloat = 0) {
+        // It covered the bottom of the menu.
+        if open { hideKeyboard() }
         isOpen = open
         mounted = true
         let target = open ? width : 0
@@ -452,6 +454,10 @@ private struct MenuShell<Content: View>: View {
             if !isOpen { mounted = false }
         }
     }
+}
+
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
 /// A swipe anywhere on a page (rightward, to open the menu) or on the menu (leftward, to close it). UIKit, not a SwiftUI

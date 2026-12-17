@@ -75,12 +75,14 @@ struct Segmented<T: Hashable>: View {
         .background {
             if options.contains(where: { $0.0 == selection }) {
                 let tile = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                tile.fill(Ink.dyn(0xddf4ff, 0x20394a)).overlay { tile.strokeBorder(Ink.dyn(0x84d8ff, 0x3f85a7), lineWidth: 2) }
+                let edge = Ink.dyn(0x84d8ff, 0x3f85a7)
+                tile.fill(Ink.dyn(0xddf4ff, 0x20394a)).overlay { tile.strokeBorder(edge, lineWidth: 2) }
+                    .background { tile.fill(edge).offset(y: 3) }
                     .matchedGeometryEffect(id: selection, in: slot, isSource: false)
             }
         }
         .animation(slide, value: selection)
-        .padding(4)
+        .padding(4).padding(.bottom, 3)
         .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.card).strokeBorder(Ink.cardEdge, lineWidth: 2) }
         .sensoryFeedback(.selection, trigger: selection)
     }
