@@ -15,6 +15,7 @@ import UIKit
 ///                              their review records; the one reaching furthest wins
 ///   day     "<date>@<device>"          each device writes its own; StudyDay.remote adds the others up
 ///   setting "desiredRetention", …      `{value}`; newer wins (see Settings.synced)
+///   setting "fsrsWeights"     the learner's own 21 weights (Optimizer): `{value: [number]}`; newer wins
 ///   setting "achievement:<id>"         a badge: `{value: ms earned}`; the earlier day wins here. The web skips settings it doesn't know.
 ///   saved   wordId                     `{wordId, savedAt, lists}` (ms; collection ids); newer wins; unsaved: deleted
 ///   saved   "list:<id>"                a collection: `{wordId: id, savedAt: null, list: {name, icon, color, created}}`; newer wins; deleted: deleted
@@ -239,12 +240,13 @@ import UIKit
             let keys = Self.keys(key)
             // Old answers are folded only by a device that synced since they were given: it has the others' old answers too.
             let old: (rows: [ReviewArchive], logs: [ReviewLog]) = lastPush > ReviewArchive.cutoff().timeIntervalSince1970 ? try ReviewArchive.old(context) : ([], [])
-            let changes = try collect(since: lastPush, old: old, in: context).map { try lock(keys, $0) }
+            let changes = try collect(since: lastPush, old: old, in: context)
             var at = 0, more = true, next = dueRepulled ? cursor : 0
-            var pulled: [[String: Any]] = []
+            var pulled: [[String: Any]] = [], removed: [[String: Any]] = []
             while at < changes.count || more {
                 // Past the last change while the server still has more to send, the page is empty.
-                let page = Array(changes.dropFirst(at).prefix(500))
+                // Sealed and opened a page at a time: all at once, a first sync froze the screen for seconds.
+                let page = try changes.dropFirst(at).prefix(500).map { try lock(keys, $0) }
                 var req = URLRequest(url: server.appending(path: "sync"))
                 req.httpMethod = "POST"
                 req.setValue("Bearer \(keys.auth)", forHTTPHeaderField: "Authorization")
@@ -261,12 +263,13 @@ import UIKit
                 }
                 // The server holds nothing for this key (dropped after 15 idle days): start over, sending everything this device has.
                 if body["empty"] as? Bool == true, lastPush > 0 { lastPush = 0; cursor = 0; again = true; return }
-                pulled += changes
+                removed += changes.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }
+                pulled += changes.compactMap { unlock(keys, $0) }
                 next = newer; more = body["more"] as? Bool ?? false; at += 500
             }
             // All pages at once: a card's reviews can come a page after it.
-            try forget(pulled.filter { $0["deleted"] as? Bool == true && $0["kind"] as? String == "saved" }, keys: keys, in: context)
-            try apply(pulled.compactMap { unlock(keys, $0) }, in: context)
+            try forget(removed, keys: keys, in: context)
+            try apply(pulled, in: context)
             // Only now that the server has the folded rows: until then the answers stay, and a failed sync loses nothing.
             try ReviewArchive.take(old.rows, in: context)
             try context.save()
@@ -281,7 +284,7 @@ import UIKit
             undoneQueue.removeAll { (Double($0[2]) ?? 0) < ms(started) }
             status.lastSync = .now; d.set(status.lastSync, forKey: "syncLast")
             // Reviews pulled in (from the web, often after the app left the screen) move the widgets' due counts.
-            if !pulled.isEmpty, WidgetSnapshot.make(cards: (try? context.fetch(FetchDescriptor<Card>())) ?? [], context: context).save() {
+            if !pulled.isEmpty || !removed.isEmpty, WidgetSnapshot.make(cards: (try? context.fetch(FetchDescriptor<Card>())) ?? [], context: context).save() {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         } catch let e as Failure {
@@ -362,9 +365,16 @@ import UIKit
         var seen = settingsSeen
         for (key, _) in Settings.synced {
             guard let v = (d.object(forKey: key) as? NSNumber)?.doubleValue else { continue } // never set: the default
-            var at = seen[key]?[1] ?? 1 // set before sync existed: oldest possible, so any real change wins
+            // Set before the first push: oldest possible, so any real change wins. Set since for the first time: a change.
+            var at = seen[key]?[1] ?? (first ? 1 : ms(.now))
             if seen[key]?[0] != v { if seen[key] != nil { at = ms(.now) }; seen[key] = [v, at] }
             if first || at > since * 1000 { add("setting", key, ["value": v], Date(timeIntervalSince1970: at / 1000)) }
+        }
+        if d.object(forKey: Settings.weights) != nil { // the same, but 21 numbers
+            let v = FSRS.weights.w, had = seen[Settings.weights]
+            let at = had?.dropLast() == v[...] ? had!.last! : had == nil && first ? 1 : ms(.now)
+            seen[Settings.weights] = v + [at]
+            if first || at > since * 1000 { add("setting", Settings.weights, ["value": v], Date(timeIntervalSince1970: at / 1000)) }
         }
         settingsSeen = seen
         return out
@@ -392,11 +402,15 @@ import UIKit
     }
 
     private static func apply(_ changes: [[String: Any]], in context: ModelContext) throws {
-        // Cards before lessons: a lesson row decides in the end whether the word is learned.
-        let order = ["card": 0, "lesson": 1, "review": 2, "day": 3, "setting": 4, "saved": 5]
+        guard !changes.isEmpty else { return }
+        // Cards before lessons: a lesson row decides in the end whether the word is learned. Reviews last: the fetches for the
+        // other kinds look through everything not saved yet, and these can be 90,000.
+        let order = ["card": 0, "lesson": 1, "day": 2, "setting": 3, "saved": 4, "review": 5]
         let sorted = changes.sorted { order[$0["kind"] as? String ?? ""] ?? 9 < order[$1["kind"] as? String ?? ""] ?? 9 }
-        func card(_ id: String) -> Card? { (try? context.fetch(FetchDescriptor<Card>(predicate: #Predicate { $0.wordId == id })))?.first }
-        func forgotten(_ id: String) -> Forgotten? { (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first }
+        // Read once and kept up to date below: a fetch looks through everything not saved yet, so one per word took a new
+        // device minutes for 90,000 reviews.
+        var cards = Dictionary(try context.fetch(FetchDescriptor<Card>()).map { ($0.wordId, $0) }, uniquingKeysWith: { $1 })
+        var forgotten = Dictionary(try context.fetch(FetchDescriptor<Forgotten>()).map { ($0.wordId, $0) }, uniquingKeysWith: { $1 })
         var touchedDays = Set<String>()
         // Words whose card or reviews changed here: their cards are rebuilt from the merged review log at the end.
         var touchedWords = Set<String>()
@@ -425,29 +439,29 @@ import UIKit
             switch kind {
             case "card":
                 guard let ref = data["ref"] as? String, id == "flash:\(ref)", let entry = Catalog.wordIndex[ref], let m = Backup.memory(data) else { continue }
-                if let local = card(ref) {
+                if let local = cards[ref] {
                     let stamp = local.updatedAt > .distantPast ? local.updatedAt : local.lastReview ?? local.created
                     // As new as the one here: the same answer, with the schedule the device that gave it showed.
                     if at >= stamp { local.memory = m; local.updatedAt = at; touchedWords.insert(ref); reps[ref] = (data["reps"] as? NSNumber)?.intValue }
-                } else if (forgotten(ref)?.at ?? .distantPast) < at {
+                } else if (forgotten[ref]?.at ?? .distantPast) < at {
                     // The other device answered it after this one took it out: it is learned again.
                     let new = Card(wordId: ref, lessonId: entry.lesson.id, now: (try? Backup.date(data["createdAt"])) ?? at)
                     new.memory = m; new.updatedAt = at
-                    context.insert(new)
+                    context.insert(new); cards[ref] = new
                     touchedWords.insert(ref); reps[ref] = (data["reps"] as? NSNumber)?.intValue
-                    if let f = forgotten(ref) { context.delete(f) }
+                    if let f = forgotten.removeValue(forKey: ref) { context.delete(f) }
                 }
             case "lesson":
                 // Rows for whole lessons (skipped, pronunciation done) are the web's alone.
                 guard let entry = Catalog.wordIndex[id], let done = data["done"] as? [String: Any] else { continue }
-                let local = card(id), gone = forgotten(id)
+                let local = cards[id], gone = forgotten[id]
                 if at <= (local?.created ?? gone?.at ?? .distantPast) { continue }
                 if done["vocab"] != nil {
-                    if let local { local.created = at } else { context.insert(Card(wordId: id, lessonId: entry.lesson.id, now: at)) }
-                    if let gone { context.delete(gone) }
+                    if let local { local.created = at } else { let new = Card(wordId: id, lessonId: entry.lesson.id, now: at); context.insert(new); cards[id] = new }
+                    if let gone { context.delete(gone); forgotten[id] = nil }
                 } else {
-                    if let local { context.delete(local) }
-                    if let gone { gone.at = at } else { context.insert(Forgotten(wordId: id, at: at)) }
+                    if let local { context.delete(local); cards[id] = nil }
+                    if let gone { gone.at = at } else { let new = Forgotten(wordId: id, at: at); context.insert(new); forgotten[id] = new }
                 }
             case "review":
                 guard let cardId = data["cardId"] as? String, cardId.hasPrefix("flash:"), let when = try? Backup.date(data["review"]) else { continue }
@@ -471,7 +485,7 @@ import UIKit
                     if mine.contains(word) { merged.insert(word) }
                 }
                 // A first answer on another device counts toward today's new words here too (Progress.queue).
-                if (data["state"] as? NSNumber)?.intValue == CardState.new.rawValue, let c = card(word), (c.firstReview ?? .distantFuture) > when {
+                if (data["state"] as? NSNumber)?.intValue == CardState.new.rawValue, let c = cards[word], (c.firstReview ?? .distantFuture) > when {
                     c.firstReview = when
                 }
             case "day":
@@ -512,6 +526,10 @@ import UIKit
                 let day = Date(timeIntervalSince1970: v / 1000)
                 if let row = (try? context.fetch(FetchDescriptor<Earned>(predicate: #Predicate { $0.id == badge })))?.first { row.at = min(row.at, day) }
                 else { context.insert(Earned(id: badge, at: day, updatedAt: at)) }
+            case "setting" where id == Settings.weights:
+                guard let w = Weights(data["value"] as? [Double]), (settingsSeen[id]?.last ?? 0) < ts else { continue }
+                if w != FSRS.weights { FSRS.adopt(w) }
+                settingsSeen[id] = w.w + [ts]
             case "setting":
                 guard let range = Settings.synced.first(where: { $0.key == id })?.range,
                       let v = (data["value"] as? NSNumber)?.doubleValue, range.contains(v), (settingsSeen[id]?[1] ?? 0) < ts else { continue }
@@ -528,7 +546,7 @@ import UIKit
         // shortcut: replays with today's retention, so a word whose history spans a retention change gets today's schedule.
         try? context.save()
         for word in touchedWords {
-            guard let c = card(word) else { continue }
+            guard let c = cards[word] else { continue }
             let logs = history[word] ?? []
             guard let last = logs.map(\.date).max() else { continue }
             // A pulled card that counts every review is kept as it is: each app spreads its due dates in its own way, so

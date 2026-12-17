@@ -223,6 +223,6 @@ extension WidgetSnapshot {
                               goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
                               learned: mine.count, words: words, cards: Array(next),
                               ahead: learning.map { $0.due.addingTimeInterval(-ahead) }, newTomorrow: newTomorrow, aheadBy: ahead,
-                              scheduler: [Settings.retention: FSRS.retention, Settings.maxInterval: FSRS.maxDays])
+                              scheduler: [Settings.retention: FSRS.retention, Settings.maxInterval: FSRS.maxDays], weights: FSRS.weights.w)
     }
 }

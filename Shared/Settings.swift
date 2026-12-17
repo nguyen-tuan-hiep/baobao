@@ -19,6 +19,8 @@ enum Settings {
     static let maxInterval = "maximumInterval"
     static let learnAhead = "learnAheadMinutes"
     static let newPerDay = "newCardsPerDay"
+    /// FSRS's 21 weights once fitted to the learner (see Optimizer); unset for the defaults.
+    static let weights = "fsrsWeights"
     static let defaultRetention = 0.9
     static let defaultMaxInterval = 3650
     static let defaultLearnAhead = 20

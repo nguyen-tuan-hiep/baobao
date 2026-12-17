@@ -81,6 +81,7 @@ struct RootView: View {
                     LiveStudy.planStreak()
                     await Sync.run()
                     checkAchievements()
+                    await Optimizer.look(context)
                 }
             } else if now == .background {
                 Sync.inBackground()

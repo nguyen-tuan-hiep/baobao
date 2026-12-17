@@ -19,7 +19,7 @@ struct Action<Input>: Equatable {
 }
 
 /// Pages reached from the slide-out menu; they open on top of the current tab.
-enum MenuPage: Hashable { case practice, radicals, saved, stats, achievements, settings }
+enum MenuPage: Hashable { case practice, radicals, saved, stats, achievements, settings, optimize }
 
 struct MenuPageView: View {
     let page: MenuPage
@@ -31,6 +31,7 @@ struct MenuPageView: View {
         case .stats: StatsView()
         case .achievements: AchievementsView()
         case .settings: SettingsView()
+        case .optimize: OptimizeView()
         }
     }
 }

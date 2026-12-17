@@ -252,13 +252,12 @@ private struct DueWeek: View {
 /// running into the next 30 days if no more reviews happen; against the target retention. Hidden until a word has been reviewed.
 private struct ForgettingCurve: View {
     let cards: [Card]
-    @Query(sort: \ReviewLog.date) private var logs: [ReviewLog]
-    @Query private var archives: [ReviewArchive]
-    /// The past 30 days, rebuilt only when the reviews or the day change: replaying every review took tens of ms on
-    /// each redraw, and the page redraws every minute (the study clock) and with each tap on the minutes chart.
+    @Environment(\.modelContext) private var context
+    /// The past 30 days, rebuilt only when the reviews or the day change, and off the main thread: reading and replaying
+    /// 90,000 reviews takes seconds.
     @State private var behind: [Point] = []
 
-    private struct Point { let day: Int; let recall: Double; let past: Bool }
+    private struct Point: Sendable { let day: Int; let recall: Double; let past: Bool }
 
     /// Average FSRS retrievability of the reviewed cards, today and each of the next 30 days.
     private static func future(_ cards: [Card], now: Date) -> [Point] {
@@ -274,7 +273,9 @@ private struct ForgettingCurve: View {
     }
 
     /// The same average on each of the past 30 days, from replaying this course's reviews.
-    private static func past(_ logs: [ReviewLog], _ archives: [ReviewArchive], words: Set<String>, now: Date) -> [Point] {
+    nonisolated private static func past(_ container: ModelContainer, words: Set<String>, now: Date) async -> [Point] {
+        let context = ModelContext(container)
+        let logs = (try? context.fetch(FetchDescriptor<ReviewLog>())) ?? [], archives = ReviewArchive.byWord(context).values
         let reviews = logs.filter { words.contains($0.wordId) }.map { (date: $0.date, wordId: $0.wordId, rating: $0.rating) }
         let from = Dictionary(archives.filter { words.contains($0.wordId) }.map { ($0.wordId, $0.memory) }, uniquingKeysWith: { $1 })
         let days = Array(-30 ... -1)
@@ -295,7 +296,10 @@ private struct ForgettingCurve: View {
             StatSection("Memory") {
                 chart(history: history, ahead: ahead, target: target, low: low)
                     .accessibilityLabel("Memory over time")
-                    .task(id: "\(logs.count) \(cards.count) \(now.dayKey)") { behind = Self.past(logs, archives, words: Set(cards.map(\.wordId)), now: .now) }
+                    .task(id: "\(cards.compactMap(\.lastReview).max() ?? now) \(cards.count) \(now.dayKey)") {
+                        try? context.save() // so the answers just given are there to read
+                        behind = await Self.past(context.container, words: Set(cards.map(\.wordId)), now: .now)
+                    }
                     .accessibilityValue(
                         (behind.first.map { "\(Self.pct($0.recall)) \(-$0.day) days ago, " } ?? "")
                         + "\(Self.pct(first.recall)) now, \(Self.pct(last.recall)) in 30 days without review")
@@ -421,6 +425,8 @@ struct SettingsView: View {
     /// What in the iOS Settings app keeps reminders from showing, if anything: only the user can change it, there.
     @State private var blocked: String?
     @State private var pickingTime = false
+    /// Whether it's time to optimize; empty until the reviews are counted.
+    @State private var optimizing = ""
     @State private var dial: Dial?
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
@@ -477,6 +483,10 @@ struct SettingsView: View {
                     dialRow("New words a day", .cards, "\(newPerDay)", .newPerDay)
                     dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
                     dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
+                    NavigationLink { OptimizeView() } label: {
+                        LabeledContent { Text(optimizing) } label: { Label("Optimize", icon: .sliders) }
+                    }
+                    .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
                     Button("Restore Defaults", icon: .reset) {
                         retention = Settings.defaultRetention; maxInterval = Settings.defaultMaxInterval; learnAhead = Settings.defaultLearnAhead
                         newPerDay = Settings.defaultNewPerDay

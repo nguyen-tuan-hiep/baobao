@@ -6,7 +6,7 @@ struct BaobaoApp: App {
     /// One container for the scene and for the Live Activity buttons, which run in this process without a window.
     static let container: ModelContainer = {
         adoptPreGroupStore()
-        return try! ModelContainer(for: Card.self, ReviewLog.self, ReviewArchive.self, StudyDay.self, RemoteDay.self, Forgotten.self, SavedWord.self, WordList.self, Earned.self)
+        return try! ModelContainer(for: Card.self, ReviewLog.self, ReviewArchive.self, OldAnswers.self, StudyDay.self, RemoteDay.self, Forgotten.self, SavedWord.self, WordList.self, Earned.self)
     }()
 
     init() {
@@ -41,6 +41,7 @@ struct BaobaoApp: App {
         Achievements.selfCheck()
         ReviewArchive.selfCheck()
         WordMemory.selfCheck()
+        Task.detached(priority: .background) { Optimizer.selfCheck() } // seconds in a Debug build
     }
     #endif
 

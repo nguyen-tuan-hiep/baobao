@@ -2,7 +2,7 @@
 
 Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Shared/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/ReviewView.swift`, `Views/Shell.swift` và `Support/Reminders.swift`.
 
-App dùng **FSRS-6**, cùng thuật toán với web (thư viện `ts-fsrs` 5.4.2) và Anki. Công thức và tham số giống hệt web; chỗ khác duy nhất là **cách tính ngày** (mục 6).
+App dùng **FSRS-6**, cùng thuật toán với web (thư viện `ts-fsrs` 5.4.2) và Anki. Công thức và tham số giống hệt web, kể cả cách tính ngày (mục 6).
 
 ---
 
@@ -106,7 +106,12 @@ w = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.166
      1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542]
 ```
 
-App chưa tự huấn luyện trọng số theo lịch sử ôn của riêng bạn. Đó là việc nên làm khi đã có đủ nhiều lượt ôn.
+App có thể tính bộ trọng số riêng cho bạn từ lịch sử ôn (Settings › Optimize, `Optimizer.swift`):
+
+- **Khi nào:** khi có ít nhất 1.000 lượt ôn và 400 lượt cách lần trước từ 7 ngày trở lên. Lúc đó trong Review có nút nhắc. Các lần sau chờ số lượt ôn tăng gấp đôi.
+- **Cách tính:** tìm bộ trọng số đoán đúng nhất các lượt nhớ/quên, nhưng không đi quá xa bộ mặc định khi dữ liệu còn ít.
+- **Kiểm tra trước khi dùng:** chia từ thành 5 nhóm, lần lượt tính trên 4 nhóm và thử trên nhóm còn lại; chỉ dùng bộ mới nếu nó đoán đúng hơn bộ đang dùng.
+- **Áp dụng:** từ lượt chấm kế tiếp, các thẻ đã xếp lịch giữ nguyên ngày. Bộ trọng số được sync sang web, có trong backup, và widget cũng dùng.
 
 Kí hiệu: G là mức bấm (Again = 1, Hard = 2, Good = 3, Easy = 4), t là số ngày đã trôi qua kể từ lần ôn trước.
 
@@ -231,7 +236,7 @@ khoảng_thật = số nguyên ngẫu nhiên trong [min, max]
 
 ---
 
-## 6. Ngày học bắt đầu lúc 4 giờ sáng (khác web)
+## 6. Ngày học bắt đầu lúc 4 giờ sáng
 
 Giống Anki, một **ngày học** chạy từ **4:00 sáng hôm nay đến 3:59 sáng hôm sau**, theo giờ của máy. Học lúc 2 giờ sáng vẫn tính là tối hôm trước. Streak, số phút học, widget và chip "N today" cũng theo mốc này.
 
@@ -242,7 +247,7 @@ Các bước tính bằng phút (1m, 6m, 10m, 15m) cũng giữ đúng giờ.
 
 Bản trước từng dồn giờ đến hạn về 4:00 sáng; lần mở app đầu tiên sau khi cập nhật, các thẻ đó được trả về giờ của lần chấm cuối.
 
-**Khác với web:** web (ts-fsrs) đếm ngày theo giờ UTC (ở Việt Nam, ngày mới bắt đầu lúc 7:00 sáng). Công thức S và D vẫn giống nhau.
+**Web cũng vậy:** ts-fsrs vốn đếm ngày theo giờ UTC (ở Việt Nam, ngày mới bắt đầu lúc 7:00 sáng), nên web tự đếm lại theo mốc 4:00 (`createFsrs6Scheduler`).
 
 ---
 
@@ -270,7 +275,7 @@ Trên đầu màn Review có dòng "Next card in 12m, at 14:37": lúc thẻ ti�
 
 ### Chip "N today"
 
-Đếm số lượt ôn trong ngày học hiện tại (từ 4:00 sáng), chỉ tính khoá đang chọn. Thời gian học, mục tiêu mỗi ngày và chuỗi ngày học (streak) vẫn tính theo ngày lịch bắt đầu từ nửa đêm, để khớp với backup của web.
+Đếm số lượt ôn trong ngày học hiện tại (từ 4:00 sáng), chỉ tính khoá đang chọn. Thời gian học, mục tiêu mỗi ngày và chuỗi ngày học (streak) cũng theo mốc này.
 
 ### Số trên tab Review
 
@@ -282,14 +287,15 @@ Số đỏ trên tab Review là số thẻ đang đến hạn. Bộ đếm thờ
 
 | Cài đặt | Lựa chọn | Mặc định | Tác dụng |
 |---|---|---|---|
-| **Desired retention** | 80, 85, 90, 95, 97, 99% | 90% | Mức nhớ mục tiêu khi thẻ quay lại. Cao hơn thì khoảng hẹn ngắn hơn và nhiều lượt ôn hơn (bảng ở mục 4.6). App chặn trong khoảng 70–99%. |
+| **Desired retention** | 80, 85, 90, 95, 99% | 90% | Mức nhớ mục tiêu khi thẻ quay lại. Cao hơn thì khoảng hẹn ngắn hơn và nhiều lượt ôn hơn (bảng ở mục 4.6). App chặn trong khoảng 70–99%. |
 | **Maximum interval** | 1, 3, 5, 8, 10 năm | 10 năm | Khoảng hẹn dài nhất. App chặn trong khoảng 1–36500 ngày. |
 | **Learn ahead** | Tắt, 10, 20, 30, 60 phút | 20 phút | Cho thẻ đang học hiện sớm (mục 7). |
-| **Restore Defaults** | — | — | Trả ba cài đặt trên về mặc định. |
+| **New words a day** | 5, 10, 15, 20, 30 hoặc số bất kỳ | 20 | Số từ mới tối đa đưa vào ôn mỗi ngày. |
+| **Optimize** | — | Bộ chuẩn | Tính trọng số riêng từ lịch sử ôn (mục 4.1). |
+| **Restore Defaults** | — | — | Trả bốn cài đặt trên về mặc định, không đụng tới Optimize. |
 
 - Thay đổi chỉ áp dụng **cho các lần chấm sau**. Thẻ đã có giờ hẹn giữ nguyên, giống web và Anki.
-- Mặc định và khoảng giới hạn giống web. Web không có mức 97%, nhưng giá trị này vẫn hợp lệ khi khôi phục backup.
-- Web có "New cards/day"; iOS không có, vì từ mới chỉ vào lịch ôn khi bạn tự đánh dấu đã học.
+- Mặc định và khoảng giới hạn giống web. Các cài đặt này và bộ trọng số riêng được sync hai chiều; bên đổi sau cùng được giữ.
 
 ---
 
@@ -307,14 +313,16 @@ Settings › **Review reminders** (mặc định bật). Đây là thông báo c
 
 ---
 
-## 10. Backup với web
+## 10. Sync và backup với web
+
+Sync (Settings › Sync) gửi thẻ, lượt ôn và cài đặt giữa các thiết bị dùng chung một Sync Key, có mã hóa đầu cuối. Thẻ ôn ở thiết bị nào thì giữ giờ hẹn của thiết bị đó.
 
 Backup (Settings › Export / Restore) dùng định dạng của web (`learn-chinese`, version 5), nên tiến độ chuyển qua lại được giữa hai app.
 
 **Lịch sử ôn:** app và web giữ chi tiết mọi lượt ôn trong 90 ngày. Các lượt cũ hơn của mỗi từ được gộp thành một dòng (`ReviewArchive`): số lượt, số lần Again, số lần quên và đúng trạng thái FSRS sau lượt cuối được gộp. Lịch được tính lại từ dòng đó nên ra cùng kết quả như còn đủ lịch sử; huy hiệu và Stats cộng thêm các con số này.
 
-- Mỗi thẻ mang theo S, D, trạng thái, bước học, giờ đến hạn, lần ôn cuối và số lần quên. Ba cài đặt retention, maximum interval và learn ahead cũng đi kèm.
-- iOS chỉ lưu ngày và mức chấm của từng lượt ôn. Khi export, mỗi lượt ôn được gắn trạng thái hiện tại của thẻ đó. Đây là giới hạn đã biết; nên lưu đủ từng lượt ôn nếu sau này muốn huấn luyện trọng số riêng.
+- Mỗi thẻ mang theo S, D, trạng thái, bước học, giờ đến hạn, lần ôn cuối và số lần quên. Các cài đặt ở mục 8 và bộ trọng số đang dùng cũng đi kèm.
+- Các lượt đã gộp vẫn được giữ ở dạng gọn trên iPhone (`OldAnswers`: thời điểm và mức chấm, 5 byte mỗi lượt), để tính trọng số riêng (Optimize). Phần này không sync, nhưng có trong backup. Huấn luyện chỉ dùng được từ nào còn đủ lượt từ lần đầu (số lượt bằng `reps` của `ReviewArchive`).
 
 ---
 
@@ -348,4 +356,4 @@ Các con số dưới đây là kết quả chạy thật (không fuzz, retentio
   - Again làm S giảm.
   - Fuzz trong khoảng 27–33 ngày cho thẻ 30 ngày.
   - Mốc 4 giờ sáng theo giờ Việt Nam.
-- **Đối chiếu với ts-fsrs**: 5 chuỗi chấm điểm khác nhau cho ra S và D **giống hệt** ts-fsrs 5.4.2 (khi tắt fuzz). Số ngày đã trôi qua có thể lệch web vài tiếng quanh mốc ngày, như đã nói ở mục 6.
+- **Đối chiếu với ts-fsrs**: 5 chuỗi chấm điểm khác nhau cho ra S và D **giống hệt** ts-fsrs 5.4.2 (khi tắt fuzz). Với một bộ trọng số riêng, 6.000 lượt ôn ngẫu nhiên cho kết quả lệch không quá 1 phần triệu (do ts-fsrs làm tròn 8 chữ số).

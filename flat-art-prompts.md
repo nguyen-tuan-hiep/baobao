@@ -1,5 +1,7 @@
 # Baobao: vẽ lại hình theo style flat
 
+> **Chỉ để tham khảo.** Nhân vật, icon và hình các cấp trong app giờ được vẽ bằng code (`Shared/BaobaoMark.swift`, `Shared/PosedBaobao.swift`, `Shared/Icons.swift`, `Baobao/Views/Scenes.swift`), không dùng ảnh từ các prompt này.
+
 Bộ prompt để nhờ ChatGPT vẽ lại toàn bộ hình trong app Baobao (iOS), theo style flat bo tròn giống Duolingo, thay cho style đất sét 3D (claymorphism) hiện tại.
 
 ## Tham khảo style

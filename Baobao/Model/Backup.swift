@@ -57,16 +57,19 @@ enum Backup {
         let cardRows = cards.map { cardRow($0, reps: (reps[$0.wordId] ?? 0) + (archives[$0.wordId]?.reps ?? 0)) }
         let firsts = Self.firstAnswers(logs)
         let reviewRows: [[String: Any]] = logs.compactMap { log in byWord[log.wordId].map { reviewRow(log, card: $0, first: firsts[log.wordId] == log.date) } }
+        // The answers themselves are this app's addition; the web ignores them.
+        let old = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<OldAnswers>()).map { ($0.wordId, $0.packed.base64EncodedString()) })
+        let archiveRows = archives.values.map { a in a.row.merging(old[a.wordId].map { ["answers": $0] } ?? [:]) { $1 } }
         let d = UserDefaults.standard
         let root: [String: Any] = [
             "format": "learn-chinese", "version": 0, "exportedAt": string(.now),
-            "cards": cardRows, "reviews": reviewRows, "archive": archives.values.map(\.row), "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
+            "cards": cardRows, "reviews": reviewRows, "archive": archiveRows, "days": days.map { ["date": $0.key, "seconds": $0.seconds] },
             // The web counts a word learned by its lesson-state row, not by its card.
             "lessons": cards.map { ["lessonId": $0.wordId, "done": ["vocab": Int($0.created.timeIntervalSince1970 * 1000)]] }, "studyPlan": NSNull(), "planDays": [], "planWeeks": [], "saved": saved, "collections": collections, "achievements": earned,
-            "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
+            "srsSettings": ["fsrsModel": "FSRS-6", "fsrsWeights": FSRS.weights.w, "desiredRetention": FSRS.retention, "newCardsPerDay": d.object(forKey: Settings.newPerDay) as? Int ?? Settings.defaultNewPerDay,
                             "maximumInterval": Int(FSRS.maxDays), "learnAheadMinutes": d.object(forKey: Settings.learnAhead) as? Int ?? Settings.defaultLearnAhead],
         ]
-        return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        return try JSONSerialization.data(withJSONObject: root, options: .sortedKeys)
     }
 
     private static func fsrs(_ c: Card) -> [String: Any] {
@@ -126,7 +129,7 @@ enum Backup {
 
     /// Checks the whole file before anything is changed.
     static func parse(_ data: Data) throws -> Contents {
-        guard data.count <= 20 * 1024 * 1024,
+        guard data.count <= 200 * 1024 * 1024,
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               root["format"] as? String == "learn-chinese", (root["version"] as? NSNumber)?.intValue == 0,
               let cards = root["cards"] as? [[String: Any]], let reviews = root["reviews"] as? [[String: Any]],
@@ -197,9 +200,12 @@ enum Backup {
                                      before: before(r)))
         }
         try ReviewArchive.take(b.archive.compactMap { ReviewArchive($0) }, in: context)
+        let answers = b.archive.compactMap { r in (r["answers"] as? String).flatMap { Data(base64Encoded: $0) }.map { (String((r["cardId"] as! String).dropFirst(6)), $0) } }
+        try OldAnswers.add(Dictionary(answers.filter { $0.1.count % 5 == 0 }, uniquingKeysWith: { $1 }), in: context)
         for d in b.days { context.insert(StudyDay(key: d["date"] as! String, seconds: Int(try num(d["seconds"])))) }
         let ud = UserDefaults.standard
         if let v = (b.settings["desiredRetention"] as? NSNumber)?.doubleValue, (0.7...0.99).contains(v) { ud.set(v, forKey: Settings.retention) }
+        if let w = Weights(b.settings["fsrsWeights"] as? [Double]), w != FSRS.weights { FSRS.adopt(w) }
         if let v = (b.settings["maximumInterval"] as? NSNumber)?.intValue, (1...36500).contains(v) { ud.set(v, forKey: Settings.maxInterval) }
         if let v = (b.settings["learnAheadMinutes"] as? NSNumber)?.intValue, (0...1440).contains(v) { ud.set(v, forKey: Settings.learnAhead) }
         if let v = (b.settings["newCardsPerDay"] as? NSNumber)?.intValue, (0...999).contains(v) { ud.set(v, forKey: Settings.newPerDay) }
@@ -212,6 +218,7 @@ enum Backup {
         for c in try context.fetch(FetchDescriptor<Card>()) { context.delete(c) }
         for l in try context.fetch(FetchDescriptor<ReviewLog>()) { context.delete(l) }
         for a in try context.fetch(FetchDescriptor<ReviewArchive>()) { context.delete(a) }
+        for a in try context.fetch(FetchDescriptor<OldAnswers>()) { context.delete(a) }
         for d in try context.fetch(FetchDescriptor<StudyDay>()) { context.delete(d) }
         for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
@@ -219,6 +226,7 @@ enum Backup {
         for l in try context.fetch(FetchDescriptor<WordList>()) { context.delete(l) }
         for e in try context.fetch(FetchDescriptor<Earned>()) { context.delete(e) }
         Achievements.startOver()
+        Optimizer.startOver()
         if save {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.

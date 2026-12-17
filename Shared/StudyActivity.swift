@@ -81,6 +81,7 @@ struct WidgetRate: AppIntent {
         guard (1...4).contains(rating), var snap = WidgetSnapshot.load(), let card = snap.card(at: now), card.id == id, snap.flipped == id else { return .result() }
         WidgetSnapshot.answers.append(.init(id: id, rating: rating, date: now))
         UserDefaults.standard.register(defaults: snap.scheduler ?? [:])
+        if let w = Weights(snap.weights), w != FSRS.weights { FSRS.adopt(w) }
         snap.answer(card, rating, at: now)
         snap.save()
         // The tapped widget redraws by itself; this one shows the count too.

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 enum Rating: Int, CaseIterable, Identifiable {
     case again = 1, hard, good, easy
@@ -19,12 +20,78 @@ struct Memory: Codable, Equatable {
     var lapses = 0
 }
 
+/// FSRS-6's 21 weights, and the formulas they enter.
+struct Weights: Equatable, Sendable {
+    let w: [Double]
+    private let decay: Double, factor: Double
+
+    /// ts-fsrs's defaults, fitted to many learners.
+    static let standard = Weights([0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
+                                   1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542])!
+    /// What ts-fsrs clamps each to, so the web schedules with exactly the same ones.
+    static let bounds: [ClosedRange<Double>] = [0.001...100, 0.001...100, 0.001...100, 0.001...100, 1...10, 0.001...4, 0.001...4, 0.001...0.75,
+                                                0...4.5, 0...0.8, 0.001...3.5, 0.001...5, 0.001...0.25, 0.001...0.9, 0...4, 0...1, 1...6, 0...2, 0...2, 0.01...0.8, 0.1...0.8]
+
+    /// Nil unless there are 21, each within its bounds.
+    init?(_ w: [Double]?) {
+        guard let w, w.count == Self.bounds.count, zip(w, Self.bounds).allSatisfy({ $1.contains($0) }) else { return nil }
+        self.init(clamping: w)
+    }
+    init(clamping w: [Double]) {
+        self.w = zip(w, Self.bounds).map { min($1.upperBound, max($1.lowerBound, $0)) }
+        decay = -self.w[20]; factor = pow(0.9, 1 / decay) - 1
+    }
+
+    func retrievability(days t: Double, stability s: Double) -> Double { pow(1 + factor * t / s, decay) }
+    /// Days until recall falls to `retention`.
+    func interval(_ s: Double, retention: Double) -> Double { s / factor * (pow(retention, 1 / decay) - 1) }
+
+    private static func clampD(_ d: Double) -> Double { min(10, max(1, d)) }
+    func initStability(_ g: Rating) -> Double { max(w[g.rawValue - 1], 0.1) }
+    private func initDifficulty(_ g: Rating) -> Double { w[4] - exp(w[5] * Double(g.rawValue - 1)) + 1 }
+    func firstDifficulty(_ g: Rating) -> Double { Self.clampD(initDifficulty(g)) }
+    func nextDifficulty(_ d: Double, _ g: Rating) -> Double {
+        let damped = d + (-w[6] * Double(g.rawValue - 3)) * (10 - d) / 9
+        return Self.clampD(w[7] * initDifficulty(.easy) + (1 - w[7]) * damped)
+    }
+    static let sMin = 0.001
+    private static func clampS(_ s: Double) -> Double { min(36500, max(sMin, s)) }
+    private func recall(_ d: Double, _ s: Double, _ r: Double, _ g: Rating) -> Double {
+        let bonus = g == .hard ? w[15] : g == .easy ? w[16] : 1
+        return Self.clampS(s * (1 + exp(w[8]) * (11 - d) * pow(s, -w[9]) * (exp(w[10] * (1 - r)) - 1) * bonus))
+    }
+    /// After a lapse: the post-lapse formula, but never above the stability a same-day Again would leave.
+    private func forget(_ d: Double, _ s: Double, _ r: Double) -> Double {
+        let after = Self.clampS(w[11] * pow(d, -w[12]) * (pow(s + 1, w[13]) - 1) * exp(w[14] * (1 - r)))
+        return min(max(s / exp(w[17] * w[18]), Self.sMin), after)
+    }
+    private func shortTerm(_ s: Double, _ g: Rating) -> Double {
+        var inc = exp(w[17] * (Double(g.rawValue) - 3 + w[18])) * pow(s, -w[19])
+        if g.rawValue >= Rating.hard.rawValue { inc = max(inc, 1) }
+        return Self.clampS(s * inc)
+    }
+    /// ts-fsrs's next_state: a same-day answer moves stability by the short-term rule, in any state. `r`: recall when answered.
+    func nextStability(_ s: Double, _ d: Double, days t: Int, _ g: Rating, _ r: Double) -> Double {
+        if t == 0 { return shortTerm(s, g) }
+        return g == .again ? forget(d, s, r) : recall(d, s, r, g)
+    }
+}
+
 /// FSRS-6, the scheduler the web app uses (retention and maximum interval from Settings; steps 1 and 10 minutes, relearn 10 minutes).
 /// Intervals are fuzzed as on the web, so words learned together spread over a few days.
-/// shortcut: no per-user weight training; add it once there are enough reviews to fit.
 enum FSRS {
-    static let w: [Double] = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796,
-                              1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542]
+    /// The weights in use: the learner's own once Optimizer has fitted them, else the defaults. Held in memory, as charts ask for
+    /// them tens of thousands of times; `adopt` changes them.
+    static var weights: Weights { inUse.withLock { $0 } }
+    private static let inUse = OSAllocatedUnfairLock(initialState: Weights(UserDefaults.standard.array(forKey: Settings.weights) as? [Double]) ?? .standard)
+    /// Uses these from the next answer on, saved for the next launch. Cards keep their memory and due dates, as when the retention changes.
+    static func adopt(_ new: Weights) {
+        inUse.withLock { $0 = new }
+        UserDefaults.standard.set(new.w, forKey: Settings.weights)
+    }
+
+    static func retrievability(days t: Double, stability s: Double) -> Double { weights.retrievability(days: t, stability: s) }
+    static func intervalDays(_ s: Double) -> Int { Int(min(maxDays, max(1, weights.interval(s, retention: retention).rounded()))) }
     /// Read from Settings on every answer, clamped to the ranges the web app accepts.
     static var retention: Double {
         let v = UserDefaults.standard.object(forKey: Settings.retention) as? Double ?? Settings.defaultRetention
@@ -34,12 +101,6 @@ enum FSRS {
         let v = UserDefaults.standard.object(forKey: Settings.maxInterval) as? Int ?? Settings.defaultMaxInterval
         return Double(min(36500, max(1, v)))
     }
-    private static var decay: Double { -w[20] }
-    private static var factor: Double { pow(0.9, 1 / decay) - 1 }
-
-    static func retrievability(days t: Double, stability s: Double) -> Double { pow(1 + factor * t / s, decay) }
-    static func intervalDays(_ s: Double) -> Int { Int(min(maxDays, max(1, (s / factor * (pow(retention, 1 / decay) - 1)).rounded()))) }
-
     /// ts-fsrs's fuzz: a spread that widens with the interval (15% of it up to a week, then 10%, then 5%), never
     /// sooner than the gap since the last review. The draw is fixed by the seed, so a button's preview matches the answer.
     static func fuzz(_ ivl: Int, elapsed: Int, seed: String) -> Int {
@@ -60,34 +121,6 @@ enum FSRS {
         return Double(h >> 11) / Double(UInt64(1) << 53)
     }
 
-    private static func clampD(_ d: Double) -> Double { min(10, max(1, d)) }
-    private static func initStability(_ g: Rating) -> Double { max(w[g.rawValue - 1], 0.1) }
-    private static func initDifficulty(_ g: Rating) -> Double { w[4] - exp(w[5] * Double(g.rawValue - 1)) + 1 }
-    private static func nextDifficulty(_ d: Double, _ g: Rating) -> Double {
-        let damped = d + (-w[6] * Double(g.rawValue - 3)) * (10 - d) / 9
-        return clampD(w[7] * initDifficulty(.easy) + (1 - w[7]) * damped)
-    }
-    private static let sMin = 0.001
-    private static func clampS(_ s: Double) -> Double { min(36500, max(sMin, s)) }
-    private static func recall(_ d: Double, _ s: Double, _ r: Double, _ g: Rating) -> Double {
-        let bonus = g == .hard ? w[15] : g == .easy ? w[16] : 1
-        return clampS(s * (1 + exp(w[8]) * (11 - d) * pow(s, -w[9]) * (exp(w[10] * (1 - r)) - 1) * bonus))
-    }
-    /// After a lapse: the post-lapse formula, but never above the stability a same-day Again would leave.
-    private static func forget(_ d: Double, _ s: Double, _ r: Double) -> Double {
-        let after = clampS(w[11] * pow(d, -w[12]) * (pow(s + 1, w[13]) - 1) * exp(w[14] * (1 - r)))
-        return min(max(s / exp(w[17] * w[18]), sMin), after)
-    }
-    private static func shortTerm(_ s: Double, _ g: Rating) -> Double {
-        var inc = exp(w[17] * (Double(g.rawValue) - 3 + w[18])) * pow(s, -w[19])
-        if g.rawValue >= Rating.hard.rawValue { inc = max(inc, 1) }
-        return clampS(s * inc)
-    }
-    /// ts-fsrs's next_state: a same-day answer moves stability by the short-term rule, in any state.
-    private static func nextStability(_ m: Memory, days t: Int, _ g: Rating, _ r: Double) -> Double {
-        if t == 0 { return shortTerm(m.stability, g) }
-        return g == .again ? forget(m.difficulty, m.stability, r) : recall(m.difficulty, m.stability, r, g)
-    }
     /// As in Anki, a study day starts at 4 a.m. local time, so a late-night session still counts as that day.
     static let rolloverHour = Date.rolloverHour
     /// The start (4 a.m.) of the study day `date` falls in.
@@ -96,7 +129,7 @@ enum FSRS {
         return cal.date(byAdding: .hour, value: rolloverHour, to: cal.startOfDay(for: shifted))!
     }
     /// Study days from one time to another: 1 means "tomorrow". Also FSRS's elapsed days, so a card due at 4 a.m.
-    /// counts a full day when reviewed then (ts-fsrs counts UTC dates instead).
+    /// counts a full day when reviewed then (ts-fsrs counts UTC dates; the web app corrects it to match).
     static func dayCount(from a: Date, to b: Date, cal: Calendar = .current) -> Int {
         cal.dateComponents([.day], from: studyDay(a, cal: cal), to: studyDay(b, cal: cal)).day ?? 0
     }
@@ -110,8 +143,9 @@ enum FSRS {
         var n = m
         n.lastReview = now
         let minutes = { (x: Double) in now.addingTimeInterval(x * 60) }
+        let w = weights
         let elapsed = m.state == .new ? 0 : max(0, m.lastReview.map { dayCount(from: $0, to: now) } ?? 0)
-        let r = retrievability(days: Double(elapsed), stability: max(m.stability, sMin))
+        let r = w.retrievability(days: Double(elapsed), stability: max(m.stability, Weights.sMin))
         // Seeded by the word and its previous review, like the web's card id + review count.
         let seed = id.isEmpty ? "" : "\(id)|\(m.lastReview?.timeIntervalSince1970 ?? 0)"
         let interval = { (s: Double) -> Int in
@@ -124,8 +158,8 @@ enum FSRS {
         }
         switch m.state {
         case .new:
-            n.stability = initStability(g)
-            n.difficulty = clampD(initDifficulty(g))
+            n.stability = w.initStability(g)
+            n.difficulty = w.firstDifficulty(g)
             switch g {
             case .again: n.state = .learning; n.step = 0; n.due = minutes(1)
             case .hard: n.state = .learning; n.step = 0; n.due = minutes(6)
@@ -134,8 +168,8 @@ enum FSRS {
             }
         case .learning, .relearning:
             // Steps 1m, 10m; relearn 10m. Hard waits the mean of the first two steps (6m), or 1.5× a single one (15m).
-            n.stability = nextStability(m, days: elapsed, g, r)
-            n.difficulty = nextDifficulty(m.difficulty, g)
+            n.stability = w.nextStability(m.stability, m.difficulty, days: elapsed, g, r)
+            n.difficulty = w.nextDifficulty(m.difficulty, g)
             let relearn = m.state == .relearning
             switch g {
             case .again: n.step = 0; n.due = minutes(relearn ? 10 : 1)
@@ -144,14 +178,14 @@ enum FSRS {
             case .good, .easy: graduate(&n)
             }
         case .review:
-            n.difficulty = nextDifficulty(m.difficulty, g)
-            n.stability = nextStability(m, days: elapsed, g, r)
+            n.difficulty = w.nextDifficulty(m.difficulty, g)
+            n.stability = w.nextStability(m.stability, m.difficulty, days: elapsed, g, r)
             if g == .again {
                 n.lapses += 1; n.state = .relearning; n.step = 0; n.due = minutes(10)
             } else {
                 n.state = .review; n.step = 0
                 // As ts-fsrs: Hard ≤ Good < Easy by at least a day each, so small intervals don't all round to 1d.
-                let ivl = [Rating.hard, .good, .easy].map { interval(nextStability(m, days: elapsed, $0, r)) }
+                let ivl = [Rating.hard, .good, .easy].map { interval(w.nextStability(m.stability, m.difficulty, days: elapsed, $0, r)) }
                 let hard = min(ivl[0], ivl[1]), good = max(ivl[1], hard + 1), easy = max(ivl[2], good + 1)
                 n.due = dueDay(now, g == .hard ? hard : g == .good ? good : easy)
             }
@@ -185,7 +219,7 @@ enum FSRS {
         return times.map { t in
             let recalls = after.values.compactMap { states -> Double? in
                 guard let last = states.last(where: { $0.date <= t }) else { return nil }
-                return retrievability(days: t.timeIntervalSince(last.date) / 86_400, stability: max(last.stability, sMin))
+                return retrievability(days: t.timeIntervalSince(last.date) / 86_400, stability: max(last.stability, Weights.sMin))
             }
             return recalls.isEmpty ? nil : recalls.reduce(0, +) / Double(recalls.count)
         }

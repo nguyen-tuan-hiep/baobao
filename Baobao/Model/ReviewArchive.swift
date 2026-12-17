@@ -95,14 +95,16 @@ import SwiftData
             } else { context.insert(r); have[r.wordId] = r }
         }
         let words = rows.map(\.wordId), last = rows.map(\.until).max()!.addingTimeInterval(1)
-        for log in try context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.date < last && words.contains($0.wordId) }))
-        where have[log.wordId]!.counts(log.date) { context.delete(log) }
+        let logs = try context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.date < last && words.contains($0.wordId) }, sortBy: [SortDescriptor(\.date)]))
+            .filter { have[$0.wordId]!.counts($0.date) }
+        try OldAnswers.add(Dictionary(grouping: logs, by: \.wordId).mapValues { OldAnswers.pack($0.map { ($0.date, $0.rating) }) }, in: context)
+        for log in logs { context.delete(log) }
     }
 
     #if DEBUG
     /// Folding changes no number and no schedule: checked on a made-up history, answered one by one.
     static func selfCheck() {
-        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, ReviewArchive.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, ReviewArchive.self, OldAnswers.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
         let now = Date(timeIntervalSince1970: 1_800_000_000), start = now.addingTimeInterval(-200 * 86_400)
         var all: [(date: Date, rating: Int, before: Memory?)] = []
         let card = Card(wordId: "w", lessonId: "l", now: start)
@@ -120,6 +122,10 @@ import SwiftData
         assert(left.allSatisfy { $0.date >= cutoff(now) }, "90 days of answers are kept whole")
         let again = FSRS.replay(left.map { ($0.date, $0.rating, $0.before) }, id: "w", created: start, from: a.memory)
         assert(again == whole && again == FSRS.replay(all, id: "w", created: start), "a schedule replayed from the fold is the same")
+        let packed = try! context.fetch(FetchDescriptor<OldAnswers>())[0].packed
+        assert(packed == OldAnswers.pack(all.prefix(6).map { ($0.date, $0.rating) }) && packed.count == a.reps * 5, "the folded answers themselves are kept")
+        let back = OldAnswers.unpack(packed)
+        assert(back.count == 6 && back[3].date == Date(timeIntervalSince1970: all[3].date.timeIntervalSince1970.rounded(.down)) && back[3].rating == 1, "and can be read back")
         let month = (-30 ... -1).map { now.addingTimeInterval(Double($0) * 86_400) }
         assert(FSRS.recallHistory(left.map { ($0.date, "w", $0.rating) }, from: ["w": a.memory], at: month) == FSRS.recallHistory(all.map { ($0.date, "w", $0.rating) }, at: month),
                "the memory chart is the same")
@@ -129,4 +135,39 @@ import SwiftData
         assert(answerCount(context) == 10, "the same fold from another device counts once")
     }
     #endif
+}
+
+/// The answers of a word that its ReviewArchive counts, five bytes each, oldest first: the time in whole seconds since 1970
+/// (four bytes, little-endian) and the rating. For fitting FSRS's weights to this learner (Optimizer), which needs a word's answers from
+/// its very first; read for nothing else. Not synced, but in backups. A word is whole when it has ReviewArchive.reps of them;
+/// with fewer, the rest were folded on another device before they reached this one.
+@Model final class OldAnswers {
+    @Attribute(.unique) var wordId: String
+    var packed: Data
+
+    init(wordId: String, packed: Data) { self.wordId = wordId; self.packed = packed }
+
+    static func pack(_ answers: [(date: Date, rating: Int)]) -> Data {
+        answers.reduce(into: Data()) { out, a in
+            withUnsafeBytes(of: UInt32(clamping: Int(a.date.timeIntervalSince1970)).littleEndian) { out.append(contentsOf: $0) }
+            out.append(UInt8(clamping: a.rating))
+        }
+    }
+
+    static func unpack(_ packed: Data) -> [(date: Date, rating: Int)] {
+        let b = [UInt8](packed)
+        return stride(from: 0, to: b.count - 4, by: 5).map { i -> (date: Date, rating: Int) in
+            let seconds = b[i..<i + 4].reversed().reduce(0) { $0 << 8 | Int($1) }
+            return (Date(timeIntervalSince1970: Double(seconds)), Int(b[i + 4]))
+        }
+    }
+
+    /// Puts these after what each word already has.
+    static func add(_ new: [String: Data], in context: ModelContext) throws {
+        let words = Array(new.keys)
+        let have = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<OldAnswers>(predicate: #Predicate { words.contains($0.wordId) })).map { ($0.wordId, $0) })
+        for (word, packed) in new {
+            if let h = have[word] { h.packed += packed } else { context.insert(OldAnswers(wordId: word, packed: packed)) }
+        }
+    }
 }

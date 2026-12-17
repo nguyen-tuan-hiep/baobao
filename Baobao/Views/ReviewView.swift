@@ -39,6 +39,7 @@ struct ReviewView: View {
     @State private var back: (id: String, reviewed: Date?)?
     @AppStorage(Settings.cardFront) private var cardFront = "hanzi"
     @AppStorage(Settings.typePinyin) private var typePinyin = false
+    @AppStorage(Optimizer.offerKey) private var offerOptimize = false
     /// The keyboard is up for typing pinyin: the header steps aside so the card keeps its size above it.
     @State private var keyboard = false
     @State private var typed = ""
@@ -70,6 +71,18 @@ struct ReviewView: View {
                                         undo: undo.isEmpty ? nil : { undoLast(mine) },
                                         custom: mine.isEmpty ? nil : { picking = true })
                     }
+                }
+                if offerOptimize && custom == nil && !keyboard {
+                    NavigationLink(value: MenuPage.optimize) {
+                        HStack(spacing: 10) {
+                            IconView(icon: .sliders, size: 24)
+                            Text("Time to optimize your reviews").font(.ui(.subheadline, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer(minLength: 0)
+                            Glyph("chevron", size: 14).foregroundStyle(Ink.tertiary)
+                        }
+                        .padding(.horizontal, 14).frame(minHeight: 44).glassCard()
+                    }
+                    .buttonStyle(.press)
                 }
                 if let deck = custom {
                     if deck.index < deck.ids.count, let entry = Catalog.wordIndex[deck.ids[deck.index]] {

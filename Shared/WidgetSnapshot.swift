@@ -58,8 +58,9 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The learn-ahead limit, in seconds.
     var aheadBy: TimeInterval? = nil
-    /// The app's scheduler settings (see FSRS.retention and maxDays), which the widget extension can't read.
+    /// The app's scheduler settings (see FSRS.retention, maxDays and weights), which the widget extension can't read.
     var scheduler: [String: Double]? = nil
+    var weights: [Double]? = nil
 
     private static let answersKey = "widgetAnswers"
     static var answers: [Answer] {

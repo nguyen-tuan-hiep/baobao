@@ -1,5 +1,12 @@
 # Widget màn hình chính và màn hình khóa: plan và design
 
+> **Đã làm xong.** Đây là bản thiết kế ban đầu, giữ để hiểu lý do. Mã hiện tại nằm ở `BaobaoWidgets/` và `Shared/WidgetSnapshot.swift`. Những điểm đã khác:
+>
+> - **Review** có thêm cỡ medium, chấm thẻ ngay trên widget. Snapshot mang theo các thẻ đến hạn trong 30 ngày tới cùng cài đặt và trọng số FSRS; app nhận lại các lượt chấm khi mở hoặc khi bấm nút sync trên widget.
+> - **Streak** có thêm cỡ medium.
+> - Đã có **Live Activity** (`StudyLiveActivity.swift`).
+> - Hình Baobao và icon được vẽ bằng code, không dùng ảnh. Màu theo giao diện mới của app (`Shared/Tokens.swift`).
+
 ## Mục tiêu
 Giúp người học thấy ngay hôm nay cần làm gì mà không phải mở app. Chạm vào widget sẽ đi thẳng tới đúng màn hình.
 
@@ -11,7 +18,7 @@ Giúp người học thấy ngay hôm nay cần làm gì mà không phải mở 
 | **Streak** | small, accessoryCircular | Vòng tròn phút học hôm nay so với mục tiêu ngày, số ngày streak ở giữa | Tab Home |
 | **Today** | medium, accessoryRectangular | Từ của ngày (chữ Hán, pinyin, nghĩa) cùng 2 ô nhỏ Due và Streak | Mở word sheet của từ đó |
 
-Không làm (YAGNI): systemLarge, widget có cấu hình (chọn HSK hay chọn từ), widget tương tác (chấm điểm thẻ ngay trên widget), Live Activity, Control Center.
+Không làm (YAGNI): systemLarge, widget có cấu hình (chọn HSK hay chọn từ), Control Center. (Chấm thẻ trên widget và Live Activity ban đầu cũng nằm ở đây, sau đó đã làm.)
 
 ## Design
 
