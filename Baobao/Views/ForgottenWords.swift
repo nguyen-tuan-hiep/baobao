@@ -12,7 +12,7 @@ extension Progress {
 
 /// The words forgotten most, and a game with them. Opened from Practice.
 struct ForgottenView: View {
-    @Query private var cards: [Card]
+    private var cards: [Card] { CardStore.shared.cards }
     @State private var open: Word?
     @State private var playing = false
 

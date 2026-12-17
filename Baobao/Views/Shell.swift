@@ -28,7 +28,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
     @AppStorage(Settings.reminders) private var reminders = true
-    @Query private var cards: [Card]
+    private var cards: [Card] { CardStore.shared.cards }
     @State private var memo = QueueMemo()
     /// A level tapped on Home, for Lessons to open.
     @State private var level: String?
@@ -252,7 +252,7 @@ struct RootView: View {
 
     private func clock() async {
         guard phase == .active else { return }
-        var last = Date.now
+        var last = Date.now, unchecked = 0
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(60))
             let now = Date.now
@@ -272,14 +272,17 @@ struct RootView: View {
             let due = dueCount()
             if due != dueSeen { dueSeen = due }
             LiveStudy.minutesChanged()
-            checkAchievements()
+            // Study time moves only the streak and hours badges: check on the day's first minute, else every 10 minutes
+            // (a whole check was ~60 ms on the main thread each minute; an hours badge can wait that long).
+            unchecked += 1
+            if (before < 60 && before + seconds >= 60) || unchecked >= 10, !keyboardUp { unchecked = 0; checkAchievements() }
         }
     }
 
     private func checkAchievements() {
         // Not over a field being typed in; the next minute asks again.
         guard !keyboardUp else { return }
-        earned += Achievements.check(context)
+        earned += Achievements.check(context, cards: cards)
     }
 
     #if DEBUG
@@ -653,9 +656,8 @@ private struct MenuPanel: View {
 
 /// Words learned in the chosen course, out of all its words.
 private struct LearnedCard: View {
-    @Query private var cards: [Card]
     var body: some View {
-        let learned = cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }.count
+        let learned = CardStore.shared.cards.filter { $0.wordId.hasPrefix(Catalog.prefix) }.count
         let total = Catalog.books.reduce(0) { $0 + $1.lessons.reduce(0) { $0 + $1.words.count } }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {

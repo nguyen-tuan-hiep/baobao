@@ -52,7 +52,7 @@ struct HomeView: View {
             }
             .syncRefreshable()
             .background(Ink.paper)
-            .rootChrome()
+            .rootChrome(.home)
             .appDestinations()
         }
         .task(id: day) {

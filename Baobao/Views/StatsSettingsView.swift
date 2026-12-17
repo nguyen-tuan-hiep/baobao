@@ -8,7 +8,7 @@ struct StatsView: View {
     @Environment(\.horizontalSizeClass) private var size
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @Query private var days: [StudyDay]
-    @Query private var cards: [Card]
+    private var cards: [Card] { CardStore.shared.cards }
     @State private var range = 30
 
     var body: some View {

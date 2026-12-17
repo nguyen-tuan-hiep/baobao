@@ -37,8 +37,10 @@ struct Achievement: Identifiable, Hashable {
     }
 
     /// How far each badge is, and the day it was reached, worked out from the progress itself.
-    static func tally(_ context: ModelContext) -> [String: (have: Int, at: Date?)] {
-        let cards = ((try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { Catalog.wordIndex[$0.wordId] != nil }
+    /// `cards`: every card, when the caller has them already. `dating`: the badges whose day reached is wanted, nil for all;
+    /// finding it for a review badge sorts every review kept.
+    static func tally(_ context: ModelContext, cards given: [Card]? = nil, dating: Set<String>? = nil) -> [String: (have: Int, at: Date?)] {
+        let cards = (given ?? (try? context.fetch(FetchDescriptor<Card>())) ?? []).filter { Catalog.wordIndex[$0.wordId] != nil }
         let days = (try? context.fetch(FetchDescriptor<StudyDay>(sortBy: [SortDescriptor(\.key)]))) ?? []
         let kept = (try? context.fetchCount(FetchDescriptor<ReviewLog>())) ?? 0, reviews = ReviewArchive.answerCount(context)
         let made = cards.map { ($0.wordId, $0.created) }.sorted { $0.1 < $1.1 }
@@ -57,7 +59,7 @@ struct Achievement: Identifiable, Hashable {
                 return (a.id, (dates.count, dates.count == a.goal ? dates.max() : nil))
             case .known: return (a.id, (known, known >= a.goal ? .now : nil))
             case .reviews:
-                guard reviews >= a.goal else { return (a.id, (reviews, nil)) }
+                guard reviews >= a.goal, dating?.contains(a.id) ?? true else { return (a.id, (reviews, nil)) }
                 // The answer that reached it gives the day, unless it is so old that it was folded away.
                 var nth = FetchDescriptor<ReviewLog>(sortBy: [SortDescriptor(\.date)])
                 let index = a.goal - 1 - (reviews - kept)
@@ -72,11 +74,11 @@ struct Achievement: Identifiable, Hashable {
 
     /// Writes down the badges reached since last time and returns them. The first time, progress from before badges existed
     /// earns its own quietly: nothing is returned.
-    static func check(_ context: ModelContext) -> [Achievement] {
+    static func check(_ context: ModelContext, cards: [Card]? = nil) -> [Achievement] {
         let had = Set(((try? context.fetch(FetchDescriptor<Earned>())) ?? []).map(\.id))
         let missing = all.filter { !had.contains($0.id) }
         guard !missing.isEmpty else { return [] }
-        let tally = tally(context)
+        let tally = tally(context, cards: cards, dating: Set(missing.map(\.id)))
         let new = missing.filter { a in
             guard let at = tally[a.id]?.at else { return false }
             context.insert(Earned(id: a.id, at: at))

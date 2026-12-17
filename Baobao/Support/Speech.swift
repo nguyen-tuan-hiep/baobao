@@ -146,9 +146,11 @@ enum AudioSession {
         // Launched in the background for a Lock Screen answer, nothing is set up yet: this one sound, mixed as usual.
         if AVAudioSession.sharedInstance().category == .soloAmbient { AudioSession.ambient() }
         guard let player = player(sound) else { return }
-        player.currentTime = 0
-        player.play()
+        // Off the main thread: starting the audio queue took ~8 ms there, as the next card was sliding in.
+        nonisolated(unsafe) let p = player
+        playing.async { p.currentTime = 0; p.play() }
     }
+    private static let playing = DispatchQueue(label: "sfx", qos: .userInteractive)
 
     static func learned() { play(.learned) }
     static func answer(_ r: Rating) { play([.again, .hard, .good, .easy][r.rawValue - 1]) }

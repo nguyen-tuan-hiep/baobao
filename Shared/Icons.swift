@@ -31,6 +31,7 @@ enum Icon: String, CaseIterable {
     case ear, mouth, warning
     case printer, eye, eyeOff, sliders
     case practice, trophy
+    case copyGlyph
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -62,10 +63,11 @@ enum Icon: String, CaseIterable {
             var a = c; a.opacity = 0.65 + 0.35 * w; a.line("M32 17Q37 23 32 30", 0xffb100, 4.5)
             var b = c; b.opacity = 0.65 + 0.35 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xffb100, 4.5)
         case .radicals:
-            c.box(5, 5, 16, 39, 5, 0xd9559f); c.box(5, 5, 16, 36, 5, 0xff86d0)
+            c.box(5, 5, 16, 39, 5, 0x00a57e); c.box(5, 5, 16, 36, 5, 0x00cd9c)
             let r = c.about(34, 14, turn: 6 * w)
+            // Teal above all, with a yellow touch: every tab and menu page has a main colour of its own.
             r.box(25, 5, 18, 18, 5, 0xc98500); r.box(25, 5, 18, 15, 5, 0xffc800)
-            c.box(25, 26, 18, 18, 5, 0x1899d6); c.box(25, 26, 18, 15, 5, 0x49c0f8)
+            c.box(25, 26, 18, 18, 5, 0x00a57e); c.box(25, 26, 18, 15, 5, 0x3fe0b8)
             c.line("M10 14H16M13 14V32", 0xffffff, 3); c.line("M30 12.5H38M30 33.5H38", 0xffffff, 3)
         case .menu:
             c.box(5, 8, 38, 10, 5, 0x1899d6); c.box(5, 8, 38, 7.5, 3.75, 0x1cb0f6)
@@ -89,15 +91,17 @@ enum Icon: String, CaseIterable {
             f.box(8, 8, 27, 36, 6, 0x1899d6); f.box(8, 8, 27, 33, 6, 0x1cb0f6)
             f.shape("M16 18Q16 14.5 19 16.2L29 22.3Q31.5 24 29 25.7L19 31.8Q16 33.500 16 30Z", 0xffffff)
         case .search:
+            // A charcoal rim, not blue: Review's cards are the blue one.
             c.line("M31 31L41 41", 0xb45309, 8); c.line("M31 30L41 40", 0xff9600, 7)
-            c.dot(20, 20, 16, 0x1899d6); c.dot(20, 19, 15, 0x1cb0f6); c.dot(20, 19, 10, 0xd9f2ff)
+            c.dot(20, 20, 16, 0x2b3237); c.dot(20, 19, 15, 0x4b5359); c.dot(20, 19, 10, 0xd9f2ff)
             c.line("M14 18Q15 14 19 13", 0xffffff, 3)
         case .bookmark:
-            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0xea2b2b)
-            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xff4b4b)
+            // Pink, not red: on a word's page it sits across from the red close button.
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V44L24 34L10 44Z", 0xd9559f)
+            c.shape("M10 9Q10 4 15 4H33Q38 4 38 9V40L24 30L10 40Z", 0xff86d0)
             c.fill(Icon.starPath(24, 17, 8), with: .color(Color(hex: 0xffd900)))
         case .chart:
-            for (i, (x, h, hi, lo)) in ([(6, 16, 0xffc800, 0xc98500), (19, 25, 0x58cc02, 0x58a700), (32, 34, 0x1cb0f6, 0x1899d6)] as [(CGFloat, CGFloat, UInt32, UInt32)]).enumerated() {
+            for (i, (x, h, hi, lo)) in ([(6, 16, 0xa9b4ff, 0x7c89e8), (19, 25, 0x7b88ff, 0x5562e0), (32, 34, 0x5262f0, 0x3442c4)] as [(CGFloat, CGFloat, UInt32, UInt32)]).enumerated() {
                 let k = h + 3 * sin(2 * .pi * (t - Double(i) * 0.2))
                 c.box(x, 43 - k, 10, k, 3.5, lo); c.box(x, 43 - k, 10, k - 3, 3.5, hi)
             }
@@ -181,6 +185,10 @@ enum Icon: String, CaseIterable {
         case .qr:
             for (x, y, hex) in [(5, 5, 0x1cb0f6), (26, 5, 0x58cc02), (5, 26, 0xff86d0)] as [(CGFloat, CGFloat, UInt32)] { c.box(x, y, 17, 17, 5, hex); c.box(x + 5, y + 5, 7, 7, 2, 0xffffff) }
             c.box(27, 27, 7, 7, 2, 0xce82ff); c.box(37, 27, 6, 7, 2, 0xffc800); c.box(27, 37, 7, 6, 2, 0xffc800); c.box(37, 37, 6, 6, 2, 0xce82ff)
+        case .copyGlyph:
+            // The copy sheets in white, for a coloured key (CopyButton).
+            var back = c; back.opacity = 0.6; back.box(16, 5, 26, 31, 6, 0xffffff)
+            c.box(6, 13, 26, 31, 6, 0xffffff); c.line("M12 22H26M12 29H22", Palette.grape, 3.5)
         case .copy:
             c.box(16, 5, 26, 31, 6, 0x1899d6); c.box(6, 13, 26, 31, 6, 0x1899d6); c.box(6, 13, 26, 28, 6, 0x84d8ff); c.line("M12 22H26M12 29H22", 0xffffff, 3.5)
         case .plus:
@@ -206,9 +214,9 @@ enum Icon: String, CaseIterable {
                 c.line("M7 \(y)H41", 0xc2ccd3, 5); c.dot(x, y + 1.5, 6.5, 0x1899d6); c.dot(x, y, 6.5, 0x1cb0f6)
             }
         case .practice:
-            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0x00a57e)
-            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0x00cd9c)
-            c.line("M16 16V26M11 21H21", 0xffffff, 4.5); c.dot(30, 24, 3, 0xffc800); c.dot(36, 18, 3, 0xff86d0)
+            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0xea2b2b)
+            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0xff4b4b)
+            c.line("M16 16V26M11 21H21", 0xffffff, 4.5); c.dot(30, 24, 3.5, 0xffc800); c.dot(36, 18, 3.5, 0x1cb0f6)
         case .trophy:
             c.line("M12 11H5Q5 23 14 24M36 11H43Q43 23 34 24", 0xe6a800, 4.5)
             c.box(13, 38, 22, 8, 3, 0x8a4b2a); c.box(20, 28, 8, 12, 2, 0xe6a800)

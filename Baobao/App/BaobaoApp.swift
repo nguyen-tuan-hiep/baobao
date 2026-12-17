@@ -39,6 +39,7 @@ struct BaobaoApp: App {
         Question.selfCheck()
         Syllable.selfCheck()
         SearchView.selfCheck()
+        CardStore.selfCheck()
         Achievements.selfCheck()
         ReviewArchive.selfCheck()
         WordMemory.selfCheck()

@@ -46,8 +46,9 @@ struct AchievementsView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            _ = Achievements.check(context)
-            tally = Achievements.tally(context)
+            let cards = CardStore.shared.cards
+            _ = Achievements.check(context, cards: cards)
+            tally = Achievements.tally(context, cards: cards, dating: []) // the page shows how far, not when
         }
     }
 

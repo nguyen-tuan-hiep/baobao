@@ -23,15 +23,35 @@ enum MenuPage: String, Hashable { case practice, radicals, saved, stats, achieve
 
 struct MenuPageView: View {
     let page: MenuPage
+    @Environment(\.horizontalSizeClass) private var size
     var body: some View {
+        Group {
+            switch page {
+            case .practice: PracticeView()
+            case .radicals: RadicalsView()
+            case .saved: SavedView()
+            case .stats: StatsView()
+            case .achievements: AchievementsView()
+            case .settings: SettingsView()
+            case .optimize: OptimizeView()
+            }
+        }
+        // The page's menu icon in the middle of the bar, as the tabs have theirs (RootChrome).
+        .toolbar {
+            if size != .regular {
+                ToolbarItem(placement: .principal) { IconView(icon: icon, size: 30) }.sharedBackgroundVisibility(.hidden)
+            }
+        }
+    }
+    private var icon: Icon {
         switch page {
-        case .practice: PracticeView()
-        case .radicals: RadicalsView()
-        case .saved: SavedView()
-        case .stats: StatsView()
-        case .achievements: AchievementsView()
-        case .settings: SettingsView()
-        case .optimize: OptimizeView()
+        case .practice: .practice
+        case .radicals: .radicals
+        case .saved: .bookmark
+        case .stats: .chart
+        case .achievements: .trophy
+        case .settings: .gear
+        case .optimize: .sliders
         }
     }
 }
@@ -66,9 +86,10 @@ struct CloseButton: View {
     }
 }
 
-/// The phone header of the web app: the menu button on the left. Titles and Baobao live in the page.
-/// On iPad the sidebar takes the menu's place, so there is no menu button.
+/// The phone header of the web app: the menu button on the left, the tab's icon in the middle. Titles and Baobao live
+/// in the page. On iPad the sidebar, with the icons, takes the menu's place, so there is neither.
 struct RootChrome: ViewModifier {
+    let tab: AppTab
     @Environment(\.menu) private var menu
     @Environment(\.horizontalSizeClass) private var size
     func body(content: Content) -> some View {
@@ -80,6 +101,8 @@ struct RootChrome: ViewModifier {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { menu.open() } label: { IconView(icon: .menu, size: 26) }.accessibilityLabel("Menu")
                     }
+                    ToolbarItem(placement: .principal) { IconView(icon: tab.drawing, size: 30) }
+                        .sharedBackgroundVisibility(.hidden)
                 }
             }
     }
@@ -125,7 +148,7 @@ private struct PlainBack: UIViewRepresentable {
 }
 
 extension View {
-    func rootChrome() -> some View { modifier(RootChrome()) }
+    func rootChrome(_ tab: AppTab) -> some View { modifier(RootChrome(tab: tab)) }
     func appDestinations() -> some View { modifier(AppDestinations()) }
     /// A tab's scrolling page: paper behind it, room above the floating dock.
     func page() -> some View { padding(.bottom, 24).readable() }
@@ -366,11 +389,13 @@ struct CopyButton: View {
     var body: some View {
         Button { UIPasteboard.general.string = text; copied += 1; withAnimation(.snappy) { done = true } } label: {
             ZStack {
-                if done { CheckTick(size: size * 0.5).foregroundStyle(Palette.good) } else { IconView(icon: .copy, size: size * 0.56) }
+                if done { CheckTick(size: size * 0.5).foregroundStyle(.white) } else { IconView(icon: .copyGlyph, size: size * 0.56) }
             }
             .frame(width: size, height: size)
         }
-        .buttonStyle(SoftStyle(radius: size * 0.32))
+        // A key like SpeakButton's, in its own colour.
+        .buttonStyle(Chunky(face: Color(hex: Palette.grape), edge: Palette.edge(Palette.grape),
+                            shape: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous), depth: 3))
         .accessibilityLabel(done ? "Copied" : "Copy \(text)")
         .sensoryFeedback(.success, trigger: copied)
         .task(id: copied) {

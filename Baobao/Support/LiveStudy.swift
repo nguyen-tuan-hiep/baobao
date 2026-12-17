@@ -41,8 +41,9 @@ import WidgetKit
     /// Plans the next reminders, a banner and notifications, for the cards as they are now.
     static func planReminders(_ cards: [Card]) {
         let on = UserDefaults.standard.object(forKey: Settings.reminders) as? Bool ?? true
-        planDue(enabled: on)
-        Reminders.schedule(Progress.scheduled(cards, prefix: prefix).map { ($0.due, $0.state == .review) }, enabled: on)
+        let scheduled = Progress.scheduled(cards, prefix: prefix)
+        planDue(cards, scheduled: scheduled, enabled: on)
+        Reminders.schedule(scheduled.map { ($0.due, $0.state == .review) }, enabled: on)
     }
 
     /// Counts the answers given on the medium Review widget (WidgetRate), each at the time it was given.
@@ -97,10 +98,16 @@ import WidgetKit
             // "All caught up" lingers only when finished on the Lock Screen; in the app it would pop up on leaving.
             let dismissal: ActivityUIDismissalPolicy = UIApplication.shared.applicationState == .active ? .immediate : .after(.now.addingTimeInterval(30))
             Task { q.isEmpty ? await current.end(content, dismissalPolicy: dismissal) : await current.update(content) }
-        } else if !q.isEmpty {
-            _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content)
+        } else if !q.isEmpty, !requesting {
+            // Off the main thread: the request waits on the system for ~0.1 s. The flag stops a second one meanwhile.
+            requesting = true
+            Task.detached {
+                _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content)
+                await MainActor.run { requesting = false }
+            }
         }
     }
+    private static var requesting = false
 
     private static func flip() {
         guard let current = current() else { return }
@@ -138,16 +145,16 @@ import WidgetKit
 
     /// Schedules the review banner for the next reminder (the same time Reminders would notify), with the first card
     /// and how many are due by then; iOS starts it on its own. Call on leaving the app.
-    static func planDue(enabled: Bool, now: Date = .now) {
+    /// `cards`, `scheduled`: the caller's, so leaving the app doesn't fetch every card again.
+    static func planDue(_ all: [Card], scheduled cards: [Card], enabled: Bool, now: Date = .now) {
         // A pending one is replaced; a session left hours ago (stale) gives way to the new one.
         for a in live(.review) where a.activityState != .active { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         // Not over a session still open, and not without the reminders or Live Activities turned on.
         guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let cards = Progress.scheduled((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)
         let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
         guard let start = Reminders.slots(cards.map { ($0.due, $0.state == .review) }, now: now, time: time >= 0 ? time : nil, limit: 1).first?.0
         else { return }
-        let q = queue(at: start)
+        let q = Progress.queue(all, prefix: prefix, now: start)
         guard let card = q.first, let entry = Catalog.wordIndex[card.wordId] else { return }
         var s = StudyActivity.ContentState()
         s.hanzi = entry.word.hanzi; s.pinyin = entry.word.pinyin; s.meaning = entry.word.meaning

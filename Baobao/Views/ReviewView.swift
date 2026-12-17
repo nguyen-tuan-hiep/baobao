@@ -194,7 +194,7 @@ struct ReviewView: View {
                     .accessibilityLabel("Card options")
                 }
             }
-            .rootChrome()
+            .rootChrome(.review)
             .appDestinations()
             .sensoryFeedback(.impact(weight: .light), trigger: graded)
             // The field is on the front: turned on with the answer showing, the card turns back to it.

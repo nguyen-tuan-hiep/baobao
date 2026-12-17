@@ -46,12 +46,12 @@ struct SearchView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .safeAreaInset(edge: .top, spacing: 0) {
-                SearchField(text: $query, focused: $focused, opening: $opening)
+                SearchField(text: $query, focused: $focused, opening: $opening, magnifier: false)
                     .readable().padding(.top, 4).padding(.bottom, 12)
                     .background(Ink.paper)
             }
             .background(Ink.paper)
-            .rootChrome()
+            .rootChrome(.search)
             .appDestinations()
         }
         // Each time the tab opens: ready to type, unless a page is open on it.
@@ -167,12 +167,14 @@ struct SearchField: View {
     var focused: FocusState<Bool>.Binding
     /// Shows the field as being typed in before the keyboard is up.
     var opening: Binding<Bool> = .constant(false)
+    /// Off on the Search tab, whose bar already shows the magnifier.
+    var magnifier = true
 
     var body: some View {
         let on = focused.wrappedValue || opening.wrappedValue
         HStack(spacing: 14) {
             HStack(spacing: 10) {
-                IconView(icon: .search, size: 24)
+                if magnifier { IconView(icon: .search, size: 24) }
                 TextField("Search", text: $text, prompt: Text(prompt).foregroundStyle(Ink.tertiary))
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Ink.label)

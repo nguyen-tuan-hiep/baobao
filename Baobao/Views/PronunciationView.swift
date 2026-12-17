@@ -71,7 +71,7 @@ struct PronunciationView: View {
                 .page()
             }
             .background(Ink.paper)
-            .rootChrome()
+            .rootChrome(.pronunciation)
             .appDestinations()
             .sheet(item: $open) { SoundSheet(sound: $0) }
         }

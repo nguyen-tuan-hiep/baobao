@@ -196,26 +196,27 @@ enum Progress {
     /// Every way of marking words learned comes through here, so the chime and knock play once per action, not per word.
     @MainActor static func learn(_ words: [Word], lessonId: String, existing: Set<String>, in context: ModelContext) {
         let new = words.filter { !existing.contains($0.id) }
-        let now = Date.now
+        let now = Date.now, ids = new.map(\.id)
+        // One fetch for the lesson, not one per word.
+        for f in (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { ids.contains($0.wordId) }))) ?? [] { context.delete(f) }
         for word in new {
             let card = Card(wordId: word.id, lessonId: lessonId, now: now)
             card.updatedAt = now
             context.insert(card)
-            let id = word.id
-            for f in (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id }))) ?? [] { context.delete(f) }
         }
-        if !new.isEmpty { Sfx.learned(); Haptics.learned(); Sync.soon() }
+        if !new.isEmpty { Sfx.learned(); Haptics.learned(); Sync.soon(); try? context.save() } // saved: CardStore reloads on a save
     }
 
     @MainActor static func forget(_ wordIds: Set<String>, cards: [Card], in context: ModelContext) {
-        let now = Date.now
+        let now = Date.now, ids = Array(wordIds)
+        let had = Dictionary(((try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { ids.contains($0.wordId) }))) ?? []).map { ($0.wordId, $0) }, uniquingKeysWith: { a, _ in a })
         for card in cards where wordIds.contains(card.wordId) {
             let id = card.wordId
-            if let f = (try? context.fetch(FetchDescriptor<Forgotten>(predicate: #Predicate { $0.wordId == id })))?.first { f.at = now }
-            else { context.insert(Forgotten(wordId: id, at: now)) }
+            if let f = had[id] { f.at = now } else { context.insert(Forgotten(wordId: id, at: now)) }
             context.delete(card)
         }
         Sync.soon()
+        try? context.save() // gone from CardStore at once
     }
 
     /// Puts a word in exactly these collections; none unsaves it. It keeps its first save time while it stays saved.
@@ -362,6 +363,45 @@ enum Progress {
         if g.log.modelContext != nil { context.delete(g.log) }
         Sync.soon()
     }
+}
+
+/// Every card, fetched again only when a save adds or removes one. Under a @Query the root fetched all of them again after
+/// every answer (about 35 ms for 1,500 cards), as an answer also saves a review; a card's own changes reach the views
+/// through the card itself.
+@MainActor @Observable final class CardStore {
+    static let shared = CardStore(BaobaoApp.container.mainContext)
+    private(set) var cards: [Card]
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var watch: NSObjectProtocol?
+
+    init(_ context: ModelContext) {
+        self.context = context
+        cards = (try? context.fetch(FetchDescriptor<Card>())) ?? []
+        // Posted on the thread that saved: the main one, as every card is written through the main context.
+        watch = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] n in
+            let keys = [ModelContext.NotificationKey.insertedIdentifiers, .deletedIdentifiers].map(\.rawValue)
+            let ids = keys.flatMap { n.userInfo?[$0] as? [PersistentIdentifier] ?? [] }
+            guard ids.contains(where: { $0.entityName == "Card" }) else { return }
+            MainActor.assumeIsolated { self?.reload() }
+        }
+    }
+
+    func reload() { cards = (try? context.fetch(FetchDescriptor<Card>())) ?? [] }
+
+    #if DEBUG
+    static func selfCheck() {
+        let context = ModelContext(try! ModelContainer(for: Card.self, ReviewLog.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)))
+        let store = CardStore(context)
+        let card = Card(wordId: "check-1", lessonId: "check", now: .now)
+        context.insert(card); try! context.save()
+        assert(store.cards.count == 1, "a new card is listed")
+        let before = store.cards
+        Progress.grade(card, .good, in: context); try! context.save()
+        assert(zip(before, store.cards).allSatisfy { $0 === $1 } && store.cards.count == 1, "an answer doesn't fetch again")
+        context.delete(card); try! context.save()
+        assert(store.cards.isEmpty, "a deleted card goes")
+    }
+    #endif
 }
 
 /// `Progress.queue`, kept between redraws. It reads every card (about 10 ms for 1,400 of them), and one answer redraws

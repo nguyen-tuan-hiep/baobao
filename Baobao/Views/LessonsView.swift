@@ -47,7 +47,7 @@ struct LessonsView: View {
             }
             .syncRefreshable()
             .background(Ink.paper)
-            .rootChrome()
+            .rootChrome(.lessons)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

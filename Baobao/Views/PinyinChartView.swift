@@ -52,11 +52,14 @@ private struct SyllableCell: View {
     var body: some View {
         VStack(spacing: 5) {
             Text(syllable.id).font(.pinyin(.body, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
-            HStack(spacing: 3) {
-                ForEach(1...4, id: \.self) { t in
-                    Circle().fill(syllable.tones[t - 1].isEmpty ? Ink.separator : Palette.tone(t)).frame(width: 6, height: 6)
+            // One Canvas, not four Circles: the chart shows a few hundred of these at once.
+            Canvas { g, _ in
+                for t in 1...4 {
+                    g.fill(Circle().path(in: CGRect(x: CGFloat(t - 1) * 9, y: 0, width: 6, height: 6)),
+                           with: .color(syllable.tones[t - 1].isEmpty ? Ink.separator : Palette.tone(t)))
                 }
             }
+            .frame(width: 33, height: 6)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(syllable.id)
