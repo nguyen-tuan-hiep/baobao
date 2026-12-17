@@ -282,7 +282,7 @@ enum Icon: String, CaseIterable {
         let picture = kept[id] ?? {
             let r = ImageRenderer(content: Canvas { c, s in draw(c, s) }.frame(width: size, height: size))
             r.scale = 3
-            let i = r.uiImage ?? UIImage()
+            let i = (r.uiImage ?? UIImage()).withRenderingMode(template ? .alwaysTemplate : .alwaysOriginal)
             kept[id] = i
             return i
         }()

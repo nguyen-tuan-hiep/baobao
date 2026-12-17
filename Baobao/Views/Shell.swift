@@ -557,27 +557,29 @@ private struct Sidebar: View {
             Group {
             Section {
                 ForEach(AppTab.allCases, id: \.self) { t in
-                    Label { Text(t.title) } icon: { Image(uiImage: DockIcon.image(t, active: selection == .tab(t))) }
+                    row(t.title) { Image(uiImage: DockIcon.image(t, active: selection == .tab(t))) }
                         .badge(t == .review ? due : 0)
                         .tag(Item.tab(t))
                 }
             }
             Section {
-                Label("Practice", icon: .practice).tag(Item.page(.practice))
-                Label("Radicals", icon: .radicals).tag(Item.page(.radicals))
-                Label("Saved", icon: .bookmark).tag(Item.page(.saved))
-                Label("Stats", icon: .chart).tag(Item.page(.stats))
-                Label("Achievements", icon: .trophy).tag(Item.page(.achievements))
-                Label("Settings", icon: .gear).tag(Item.page(.settings))
+                row("Practice") { IconView(icon: .practice, size: 28) }.tag(Item.page(.practice))
+                row("Radicals") { IconView(icon: .radicals, size: 28) }.tag(Item.page(.radicals))
+                row("Saved") { IconView(icon: .bookmark, size: 28) }.tag(Item.page(.saved))
+                row("Stats") { IconView(icon: .chart, size: 28) }.tag(Item.page(.stats))
+                row("Achievements") { IconView(icon: .trophy, size: 28) }.tag(Item.page(.achievements))
+                row("Settings") { IconView(icon: .gear, size: 28) }.tag(Item.page(.settings))
             } header: {
-                Text("Library").font(.ui(.subheadline, .heavy)).foregroundStyle(Ink.tertiary)
+                HStack {
+                    Text("Library").font(.ui(.subheadline, .heavy)).foregroundStyle(Ink.tertiary)
+                    Spacer(minLength: 0)
+                }
             }
             }
             // The app's ink, as in the phone menu: the sidebar's own was black, and grey only on the chosen row.
             .foregroundStyle(Ink.label)
         }
         .listStyle(.sidebar)
-        .font(.ui(.headline, .heavy))
         // Every row in sight on an 11-inch iPad held sideways.
         .environment(\.defaultMinListRowHeight, 44)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -596,6 +598,14 @@ private struct Sidebar: View {
         }
         .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 340)
         .tint(Ink.label)
+    }
+
+    // HStack instead of Label: `.listStyle(.sidebar)` overrides `.font(...)` on bare Label/Text rows with SF Pro.
+    private func row<I: View>(_ title: String, @ViewBuilder icon: () -> I) -> some View {
+        HStack(spacing: 12) {
+            icon().frame(width: 32)
+            Text(title).font(.ui(.headline, .heavy))
+        }
     }
 }
 

@@ -134,12 +134,13 @@ struct ReviewView: View {
                 }
             }
             .foregroundStyle(Ink.label)
-            // Room for the dock, which the keyboard covers while it's up.
-            .padding(.bottom, keyboard ? 0 : size == .regular ? 24 : 96)
+            // Room for the dock, which the keyboard covers while it's up; on iPad, keep room for the tone keys above the keyboard.
+            .padding(.bottom, keyboard ? (size == .regular && typePinyin && !flipped ? 92 : 0) : size == .regular ? 24 : 96)
             .readable()
             .frame(maxHeight: .infinity, alignment: .top)
-            // The card would shrink to fit above the keyboard; the header makes the room instead.
-            .ignoresSafeArea(.keyboard)
+            // On compact screens the card would shrink too much above the keyboard (the header makes the room instead);
+            // on iPad the card is taller and must shrink to stay above the keyboard so the pinyin field isn't covered.
+            .ignoresSafeArea(size == .regular ? [] : .keyboard)
             // Tone keys just above the keyboard, under the thumb, so marking a tone doesn't mean switching to the digit keys.
             .overlay(alignment: .bottom) {
                 if keyboard && typePinyin && !flipped {
@@ -170,7 +171,7 @@ struct ReviewView: View {
                             .accessibilityLabel("Hide keyboard")
                         }
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 8)
+                    .padding(.horizontal, 12).padding(.bottom, size == .regular ? 40 : 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -332,17 +333,20 @@ struct ReviewView: View {
     }
 
     /// The one action while the front is up, in the spot the answers will take (both 62pt tall).
-    private var showAnswer: some View {
-        // Animated so the buttons under the card swap in place, the old blurring out as the new blur in.
-        Button { withAnimation(.smooth(duration: 0.35)) { flipped = true } } label: {
-            Label("Show answer", glyph: "flip", size: 20).frame(minHeight: 58)
+    @ViewBuilder private var showAnswer: some View {
+        // On iPad, don't reserve 62pt for the hidden button while typing so the card has room above the keyboard.
+        if !(size == .regular && keyboard && typePinyin) {
+            // Animated so the buttons under the card swap in place, the old blurring out as the new blur in.
+            Button { withAnimation(.smooth(duration: 0.35)) { flipped = true } } label: {
+                Label("Show answer", glyph: "flip", size: 20).frame(minHeight: 58)
+            }
+            .buttonStyle(.inkPillFull)
+            // Space on a hardware keyboard, unless pinyin is being typed (there the return key turns the card).
+            .keyboardShortcut(keyboard && typePinyin ? nil : KeyboardShortcut(.space, modifiers: []))
+            // Under the tone keys while typing; the keyboard's return key turns the card.
+            .opacity(keyboard && typePinyin ? 0 : 1)
+            .transition(.blurReplace)
         }
-        .buttonStyle(.inkPillFull)
-        // Space on a hardware keyboard, unless pinyin is being typed (there the return key turns the card).
-        .keyboardShortcut(keyboard && typePinyin ? nil : KeyboardShortcut(.space, modifiers: []))
-        // Under the tone keys while typing; the keyboard's return key turns the card.
-        .opacity(keyboard && typePinyin ? 0 : 1)
-        .transition(.blurReplace)
     }
 
     fileprivate static func tint(_ r: Rating) -> UInt32 { [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][r.rawValue - 1] }
@@ -589,10 +593,11 @@ private struct Flashcard: View {
                         Text(word.meaning).font(.display(20, .heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
                         if let e = word.emoji { Text(e).font(.title3) }
                     }
-                    if !typing { Text(word.pinyin).font(.pinyin(.headline, .bold)).foregroundStyle(Palette.accentInk).lineLimit(1) }
+                    .allowsHitTesting(false)
+                    if !typing { Text(word.pinyin).font(.pinyin(.headline, .bold)).foregroundStyle(Palette.accentInk).lineLimit(1).allowsHitTesting(false) }
                     // A square for each character, side by side.
                     HStack(spacing: 8) {
-                        ForEach(drawings.indices, id: \.self) { i in WritingPad(drawing: cell(i)) }
+                        ForEach(drawings.indices, id: \.self) { i in WritingPad(drawing: cell(i), active: !flipped) }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -688,6 +693,12 @@ private struct Flashcard: View {
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 22).padding(.vertical, vertical)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                // Outside the writing pads, tapping the card's blank area still flips it; the pads stay above this so dot strokes don't.
+                if writing && !flipped {
+                    Color.clear.contentShape(.rect).onTapGesture { withAnimation(.smooth(duration: 0.35)) { flipped = true } }
+                }
+            }
             .glassCard(radius: 36)
     }
 }
