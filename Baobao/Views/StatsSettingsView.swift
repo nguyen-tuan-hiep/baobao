@@ -456,8 +456,9 @@ struct SettingsView: View {
                 Section {
                     dialRow("Daily goal", .target, "\(goal) min", .goal)
                 } header: {
+                    // No header insets, so it sits where the other pages' headers do.
                     PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .steamer)
-                        .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)
+                        .textCase(nil).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
                 }
 
                 Section {
@@ -966,8 +967,9 @@ private struct ReminderTimeSheet: View {
     var body: some View {
         let fixed = time >= 0
         VStack(spacing: 0) {
-            Segmented(options: [(false, "When due"), (true, "Set time")], selection: Binding(get: { fixed }, set: { time = $0 ? index * 15 : -1 }))
-            .frame(width: 240)
+            Segmented(options: [(false, "When due"), (true, "Set time")], selection: Binding(get: { fixed }, set: { time = $0 ? index * 15 : -1 }),
+                      glyphs: [false: "stack", true: "clock"])
+            .frame(width: 260)
             .padding(.top, 28)
             Spacer(minLength: 0)
             MovingIcon(.clock, size: 64).padding(.bottom, 8)

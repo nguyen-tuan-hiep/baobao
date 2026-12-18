@@ -45,13 +45,21 @@ struct PosedBaobao: View {
     var t = 0.0
     var blink = false
 
+    /// Where the 200-point body box sits in the view, and how big the view is around it.
+    static let inset = CGPoint(x: 30, y: 20)
+    static func frame(_ size: CGFloat) -> CGSize { CGSize(width: size * 1.3, height: size * 1.15) }
+    /// The top of his head (the knot, drawn from y 45) below the view's top: above it is only room for props, steam and
+    /// raised arms, which a layout can let reach over what's above.
+    static func headroom(_ size: CGFloat) -> CGFloat { (inset.y + knotTop) / 200 * size }
+    private static let knotTop: CGFloat = 45
+
     var body: some View {
         Canvas { ctx, _ in
             ctx.scaleBy(x: size / 200, y: size / 200)
-            ctx.translateBy(x: 30, y: 20)
+            ctx.translateBy(x: Self.inset.x, y: Self.inset.y)
             Self.draw(pose, in: &ctx, w: sin(2 * .pi * t), t: t, blink: blink)
         }
-        .frame(width: size * 1.3, height: size * 1.15)
+        .frame(width: Self.frame(size).width, height: Self.frame(size).height)
         .accessibilityHidden(true)
     }
 
@@ -117,7 +125,7 @@ struct PosedBaobao: View {
             p.rotate(by: .degrees(turn))
             p.fill(Path(roundedRect: CGRect(x: -8, y: 2, width: 16, height: 34), cornerRadius: 8), with: .color(petal))
         }
-        ctx.fill(ellipse(100, 56, 13, 11), with: .color(knot))
+        ctx.fill(ellipse(100, knotTop + 11, 13, 11), with: .color(knot))
         ctx.fill(ellipse(96, 52, 4, 2.5), with: .color(.white.opacity(0.5)))
         hat(&ctx)
         drawEyes(&ctx, eyes)

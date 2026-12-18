@@ -471,7 +471,7 @@ struct LessonDetailView: View {
 
                 Segmented(options: Filter.allCases.map { f in
                     (f, "\(f.rawValue) \(f == .all ? lesson.words.count : f == .learned ? done : lesson.words.count - done)")
-                }, selection: $filter)
+                }, selection: $filter, glyphs: [.all: "stack", .toLearn: "sparkle", .learned: "tick"])
 
                 ToneKey()
 
@@ -738,13 +738,21 @@ private struct CelebrateWhenDone: ViewModifier {
 }
 
 /// A word up close: sound, meaning and the stroke order of each character.
+/// The sheet's writing square, holding its own drawing: each stroke redraws this, not the whole sheet.
+/// A new character (`.id`) starts it empty.
+private struct PracticePad: View {
+    let char: String
+    @Binding var trace: Bool
+    @State private var drawing = PKDrawing()
+    var body: some View { WritingPad(drawing: $drawing, trace: trace ? char : nil, tracing: $trace) }
+}
+
 struct WordSheet: View {
     let word: Word
     /// Opened from a radical's page: its strokes show in colour.
     var radical: Radical? = nil
     @State private var pick = 0
     @State private var saving = false
-    @State private var practice = PKDrawing()
     /// Watch the strokes drawn, or write the character in the same square. Remembered, for practising word after word.
     @AppStorage("strokeWriting") private var writing = false
     @AppStorage("traceHanzi") private var trace = true
@@ -776,9 +784,9 @@ struct WordSheet: View {
 
                 if let char {
                     VStack(spacing: 14) {
-                        Segmented(options: [(false, "Watch"), (true, "Write")], selection: $writing).frame(width: 200)
+                        Segmented(options: [(false, "Watch"), (true, "Write")], selection: $writing, glyphs: [false: "eye", true: "pencil"]).frame(width: 220)
                         Group {
-                            if writing { WritingPad(drawing: $practice, trace: trace ? char : nil, tracing: $trace) }
+                            if writing { PracticePad(char: char, trace: $trace).id(char) }
                             else { StrokeOrderView(char: char, highlightRadical: radical != nil).id(char) }
                         }
                         // The iPad's page-sized sheet has room for a bigger one to write along with.
@@ -797,7 +805,6 @@ struct WordSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     StrokeSequence(char: char, hidden: writing ? $orderHidden : nil)
-                        .onChange(of: char) { practice = PKDrawing() }
                 }
                 if savable { WordMemory(wordId: word.id) }
             }
@@ -841,8 +848,8 @@ enum LessonLayout: String {
     struct Switch: View {
         @AppStorage(LessonLayout.key) private var layout = LessonLayout.path
         var body: some View {
-            Segmented(options: [(LessonLayout.path, "Path"), (.list, "List")], selection: $layout)
-                .frame(width: 168)
+            Segmented(options: [(LessonLayout.path, "Path"), (.list, "List")], selection: $layout, glyphs: [.path: "path", .list: "lines"], iconOnly: true)
+                .frame(width: 112)
                 .accessibilityLabel("Lesson layout")
         }
     }

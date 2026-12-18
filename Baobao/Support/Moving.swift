@@ -68,7 +68,7 @@ import SwiftUI
 
     /// Baobao busy with something; `size` is his body, the props reach outside it.
     static func pose(_ pose: Pose, size: CGFloat) -> Film {
-        Film(key: "pose-\(pose.rawValue)", size: CGSize(width: size * 1.3, height: size * 1.15), count: 20, seconds: pose == .asleep ? 3 : 1.8, blinks: true) { t, blink in
+        Film(key: "pose-\(pose.rawValue)", size: PosedBaobao.frame(size), count: 20, seconds: pose == .asleep ? 3 : 1.8, blinks: true) { t, blink in
             AnyView(PosedBaobao(pose: pose, size: size, t: t, blink: blink))
         }
     }
@@ -137,9 +137,15 @@ struct Moving: UIViewRepresentable {
         let layer = box.image.layer
         let key = "\(film.key) \(film.size.width) \(reduce)"
         if box.key != key {
+            // A new film in place of another (a new face): crossfaded, not snapped.
+            let swap = !box.key.isEmpty
             box.key = key
             box.loading?.cancel()
             layer.removeAllAnimations()
+            if swap && !reduce {
+                let fade = CATransition(); fade.type = .fade; fade.duration = 0.18
+                layer.add(fade, forKey: "swap")
+            }
             box.image.image = film.frame(0)
             if film.count > 1 && !reduce { box.loading = Task { await play(on: layer) } }
         }

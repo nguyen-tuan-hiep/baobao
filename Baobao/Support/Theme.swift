@@ -51,6 +51,9 @@ extension ButtonStyle where Self == PressStyle { static var press: PressStyle { 
 struct Segmented<T: Hashable>: View {
     let options: [(T, String)]
     @Binding var selection: T
+    /// A mark beside each label; with `iconOnly`, in its place (the label is still read out).
+    var glyphs: [T: String] = [:]
+    var iconOnly = false
     var font = Font.ui(.subheadline, .heavy)
     @Namespace private var slot
     private let slide = Animation.snappy(duration: 0.3, extraBounce: 0.12)
@@ -60,7 +63,10 @@ struct Segmented<T: Hashable>: View {
             ForEach(options, id: \.0) { value, label in
                 let on = value == selection
                 Button { selection = value } label: {
-                    Text(label).font(font).lineLimit(1).minimumScaleFactor(0.7)
+                    HStack(spacing: 6) {
+                        if let g = glyphs[value] { Glyph(g, size: iconOnly ? 20 : 16) }
+                        if !iconOnly { Text(label).font(font).lineLimit(1).minimumScaleFactor(0.7) }
+                    }
                         .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
                         .padding(.horizontal, 10)
                         .frame(maxWidth: .infinity, minHeight: 36)
@@ -68,6 +74,7 @@ struct Segmented<T: Hashable>: View {
                 }
                 .buttonStyle(.press)
                 .matchedGeometryEffect(id: value, in: slot)
+                .accessibilityLabel(label)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -93,6 +100,10 @@ struct PageHeader: View {
     let eyebrow: String
     let title: String
     let pose: Pose
+    /// In place of the posing Baobao, for a page whose Baobao does more (Review's reacts to answers).
+    var mascot: AnyView? = nil
+    /// Every page header's Baobao, posing or not.
+    static let mascot: CGFloat = 100
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
@@ -101,7 +112,13 @@ struct PageHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 6)
-            LiveBaobao(pose, size: 84)
+            // The header is as tall as the title and Baobao from his head down; his props, steam and raised arms reach up
+            // over the space above instead of pushing the title down.
+            // Laid over a space as big as Baobao from his head down, not pulled up with a negative padding: a Form's header
+            // (Settings) ignores that.
+            let box = PosedBaobao.frame(Self.mascot)
+            Color.clear.frame(width: box.width, height: box.height - PosedBaobao.headroom(Self.mascot))
+                .overlay(alignment: .bottom) { if let mascot { mascot } else { LiveBaobao(pose, size: Self.mascot) } }
         }
     }
 }

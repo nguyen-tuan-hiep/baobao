@@ -8,7 +8,7 @@ struct RadicalsView: View {
         let shown = group == "all" ? Catalog.radicalGroups : Catalog.radicalGroups.filter { $0.id == group }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(eyebrow: "Building blocks of characters", title: "Radicals", pose: .steamer)
+                PageHeader(eyebrow: "Building blocks of characters", title: "Radicals", pose: .reading)
                 RadicalOfDay().popIn(1)
                 HStack {
                     Text("All radicals").font(.display(22, .heavy))

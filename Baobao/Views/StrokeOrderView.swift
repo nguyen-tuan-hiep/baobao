@@ -178,6 +178,9 @@ struct StrokeSequence: View {
                     }
                     .buttonStyle(.press)
                     .accessibilityLabel(hidden.wrappedValue ? "Show stroke order" : "Hide stroke order")
+                } else {
+                    // The eye's room kept, so switching Watch and Write doesn't move the frames below.
+                    Color.clear.frame(width: 44, height: 32)
                 }
             }
             let folded = hidden?.wrappedValue == true

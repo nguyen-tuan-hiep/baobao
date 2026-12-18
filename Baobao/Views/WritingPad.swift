@@ -145,6 +145,8 @@ private struct InkCanvas: UIViewRepresentable {
             let scale = side / Self.canonical
             canvas.center = CGPoint(x: bounds.midX, y: bounds.midY)
             canvas.transform = CGAffineTransform(scaleX: scale, y: scale)
+            // The phone's pen looks 8 points wide whatever the square's size (the iPad's picker sets its own).
+            if canvas.traitCollection.userInterfaceIdiom != .pad { canvas.tool = PKInkingTool(.pen, color: .label, width: 8 / scale) }
         }
     }
 
@@ -172,7 +174,8 @@ private struct InkCanvas: UIViewRepresentable {
             // Otherwise the page gets a moment to start scrolling before the canvas hears the touch.
             page?.delaysContentTouches = false
 
-            guard let window else { return }
+            // The phone's picker docks over the bottom of the screen, on top of the answer buttons and the tabs.
+            guard let window, traitCollection.userInterfaceIdiom == .pad else { return }
             let picker = Picker.forWindow(window)
             activePicker = picker
             picker.addObserver(self)
@@ -187,19 +190,14 @@ private struct InkCanvas: UIViewRepresentable {
 
         private func applyPickerActive(_ active: Bool) {
             guard let picker = activePicker else { return }
+            // Shown once writing starts (touchesBegan makes the canvas first responder), not as soon as the pad appears.
             picker.setVisible(active, forFirstResponder: self)
-            if active {
-                if window?.firstResponderTextInput == nil && !isFirstResponder {
-                    becomeFirstResponder()
-                }
-            } else if isFirstResponder {
-                resignFirstResponder()
-            }
+            if !active && isFirstResponder { resignFirstResponder() }
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             page?.isScrollEnabled = false
-            if isActive && !isFirstResponder { becomeFirstResponder() }
+            if isActive && activePicker != nil && !isFirstResponder { becomeFirstResponder() }
             super.touchesBegan(touches, with: event)
         }
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { page?.isScrollEnabled = true; super.touchesEnded(touches, with: event) }
@@ -210,17 +208,5 @@ private struct InkCanvas: UIViewRepresentable {
         var drawing: Binding<PKDrawing>
         init(drawing: Binding<PKDrawing>) { self.drawing = drawing }
         func canvasViewDrawingDidChange(_ v: PKCanvasView) { if drawing.wrappedValue != v.drawing { drawing.wrappedValue = v.drawing } }
-    }
-}
-
-private extension UIWindow {
-    /// True when a text field is currently focused, so the writing pad doesn't steal focus from the pinyin keyboard.
-    var firstResponderTextInput: UIView? {
-        func find(in view: UIView) -> UIView? {
-            if view.isFirstResponder && (view is UITextField || view is UITextView) { return view }
-            for sub in view.subviews { if let found = find(in: sub) { return found } }
-            return nil
-        }
-        return find(in: self)
     }
 }

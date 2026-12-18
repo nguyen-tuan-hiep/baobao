@@ -39,8 +39,11 @@ struct RootView: View {
     /// The cards each tab last saw while on screen. A tab out of sight keeps them, so an answer in Review doesn't
     /// redraw Home and Lessons too; back on screen it gets the current ones.
     @State private var held: [AppTab: [Card]] = [:]
+    /// The app's views are built only once the splash is moving (it plays on its own, so the build doesn't stall it):
+    /// the launch screen goes as soon as the splash's first frame is drawn.
+    @State private var built = false
     var body: some View {
-        shell
+        ZStack { Color.clear; if built { shell } }
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
         .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
         .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
@@ -50,7 +53,7 @@ struct RootView: View {
             held[old] = cards
             if old == menuTab { paths[old] = NavigationPath(); menuTab = nil }
         }
-        .overlay { if splash { SplashView { splash = false } } }
+        .overlay { if splash { SplashView(started: { built = true }) { built = true; splash = false } } }
         // In a window above the app's, so they cover an open sheet (the stroke sheet, a word) too.
         .background { TopWindow(shown: celebrating != nil || goalCard || streakCard || !earned.isEmpty) { celebrations } }
         .preferredColorScheme(scheme)

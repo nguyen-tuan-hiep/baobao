@@ -115,13 +115,35 @@ struct RatingReaction: View {
     }
 
     /// Squash, then tilt (both about his feet, the layer's anchor), then spin, then the offset.
-    static func transform(_ m: Motion) -> CATransform3D {
+    /// `k` scales the distances, for a Baobao other than the 130 pt one the moves were made for.
+    static func transform(_ m: Motion, k: Double = 1) -> CATransform3D {
         let squash = CATransform3DMakeScale(1 + m.squash, 1 - m.squash, 1)
         let tilt = CATransform3DMakeRotation(m.tilt * .pi / 180, 0, 0, 1)
         // His middle is about 45 pt above his feet in the 130 pt reaction.
-        let spin = CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(0, 45, 0), CATransform3DMakeRotation(m.spin * .pi / 180, 0, 0, 1)),
-                                       CATransform3DMakeTranslation(0, -45, 0))
-        return CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(squash, tilt), spin), CATransform3DMakeTranslation(m.x, m.y, 0))
+        let mid = 45 * k
+        let spin = CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(0, mid, 0), CATransform3DMakeRotation(m.spin * .pi / 180, 0, 0, 1)),
+                                       CATransform3DMakeTranslation(0, -mid, 0))
+        return CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(squash, tilt), spin), CATransform3DMakeTranslation(m.x * k, m.y * k, 0))
+    }
+
+    /// A clip as a Core Animation transform, sampled finely enough that Easy's turn moves under 10° a step.
+    static func keyframes(_ clip: Clip, k: Double = 1) -> CAKeyframeAnimation {
+        let steps = max(24, Int(clip.duration * 90))
+        let a = CAKeyframeAnimation(keyPath: "transform")
+        a.values = (0...steps).map { NSValue(caTransform3D: transform(clip.at(clip.duration * Double($0) / Double(steps)), k: k)) }
+        a.duration = clip.duration; a.calculationMode = .linear
+        return a
+    }
+
+    /// Runs a rating's moves on `layer` (anchored at his feet): its intro once, then its loop until taken off.
+    static func play(_ rating: Rating, on layer: CALayer, k: Double = 1) {
+        let first = intro(rating), then = keyframes(loop(rating), k: k)
+        let start = keyframes(first, k: k)
+        start.fillMode = .forwards; start.isRemovedOnCompletion = false
+        then.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + first.duration
+        then.repeatCount = .infinity; then.isRemovedOnCompletion = false
+        layer.add(start, forKey: "intro")
+        layer.add(then, forKey: "loop")
     }
 
     /// The mark in a UIKit view: the outer layer pops in, the inner one (anchored at his feet) loops the motion.
@@ -161,24 +183,7 @@ struct RatingReaction: View {
             let fade = CABasicAnimation(keyPath: "opacity")
             (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.15)
             host.layer.add(pop, forKey: "pop"); host.layer.add(fade, forKey: "fade")
-            if let motion {
-                let layer = host.inner.layer
-                func animation(_ clip: Clip) -> CAKeyframeAnimation {
-                    // Sampled finely enough that Easy's turn moves under 10° a step.
-                    let steps = max(24, Int(clip.duration * 90))
-                    let a = CAKeyframeAnimation(keyPath: "transform")
-                    a.values = (0...steps).map { NSValue(caTransform3D: RatingReaction.transform(clip.at(clip.duration * Double($0) / Double(steps)))) }
-                    a.duration = clip.duration; a.calculationMode = .linear
-                    return a
-                }
-                let first = RatingReaction.intro(motion), then = animation(RatingReaction.loop(motion))
-                let intro = animation(first)
-                intro.fillMode = .forwards; intro.isRemovedOnCompletion = false
-                then.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + first.duration
-                then.repeatCount = .infinity; then.isRemovedOnCompletion = false
-                layer.add(intro, forKey: "intro")
-                layer.add(then, forKey: "loop")
-            }
+            if let motion { RatingReaction.play(motion, on: host.inner.layer) }
             return host
         }
 
