@@ -75,6 +75,52 @@ Bước và thời gian chờ là hai chuyện riêng: **thời gian chờ do n�
 
 Hard nghĩa là nhớ được nhưng chật vật: không cho lên bước, nhưng cũng không bắt chờ ngắn như Again. Ví dụ đang ở bước 2 mà bấm Hard thì vẫn ở bước 2 và gặp lại sau 6 phút, không phải 10 phút.
 
+Sơ đồ từng nút ở từng bước (số phút là thời gian chờ tới lần gặp lại):
+
+**Từ mới**
+
+```mermaid
+flowchart LR
+    S(("Từ mới"))
+    S -- Again --> R1["Bước 1 · 1 phút"]
+    S -- Hard --> R2["Bước 1 · 6 phút"]
+    S -- Good --> R3["Bước 2 · 10 phút"]
+    S -- Easy --> R4["Review · hẹn theo ngày"]
+```
+
+**Đang ở bước 1**
+
+```mermaid
+flowchart LR
+    S(("Bước 1"))
+    S -- Again --> R1["Bước 1 · 1 phút"]
+    S -- Hard --> R2["Bước 1 · 6 phút"]
+    S -- Good --> R3["Bước 2 · 10 phút"]
+    S -- Easy --> R4["Review · hẹn theo ngày"]
+```
+
+**Đang ở bước 2** (bước cuối)
+
+```mermaid
+flowchart LR
+    S(("Bước 2"))
+    S -- Again --> R1["Bước 1 · 1 phút"]
+    S -- Hard --> R2["Bước 2 · 6 phút"]
+    S -- Good --> R3["Review · hẹn theo ngày"]
+    S -- Easy --> R4["Review · hẹn theo ngày"]
+```
+
+**Relearning** (từ bị quên khi ôn, một bước 10 phút)
+
+```mermaid
+flowchart LR
+    S(("Relearning"))
+    S -- Again --> R1["Relearning · 10 phút"]
+    S -- Hard --> R2["Relearning · 15 phút"]
+    S -- Good --> R3["Review · hẹn theo ngày"]
+    S -- Easy --> R4["Review · hẹn theo ngày"]
+```
+
 Ví dụ, học từ 你好 lúc 10:00:
 
 | Trường hợp | Diễn biến |
