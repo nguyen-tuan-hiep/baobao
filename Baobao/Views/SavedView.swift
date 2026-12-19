@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// The saved words' collections, one under another: All (every saved word) first, then Default and the learner's. Opened from the menu.
+/// The saved words' collections, one under another: All (every saved word) first, then Default and the learner's. A tab of its own.
 struct SavedView: View {
     @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
     @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]

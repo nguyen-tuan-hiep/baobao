@@ -62,14 +62,15 @@ enum Icon: String, CaseIterable {
             c.shape("M4 19Q4 16 7 16H14L26 7V41L14 34H7Q4 34 4 31Z", 0xa568cc)
             c.shape("M4 19Q4 16 7 16H14L26 7V37L14 30H7Q4 30 4 27Z", 0xce82ff)
             c.shape("M14 16L26 7V37L14 30Z", 0xe5b8ff)
-            var a = c; a.opacity = 0.65 + 0.35 * w; a.line("M32 17Q37 23 32 30", 0xffb100, 4.5)
-            var b = c; b.opacity = 0.65 + 0.35 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xffb100, 4.5)
+            // Waves at full strength when still (the dock's image), so they read yellow and orange, not brown.
+            var a = c; a.opacity = 0.85 + 0.15 * w; a.line("M32 17Q37 23 32 30", 0xffc800, 4.5)
+            var b = c; b.opacity = 0.85 + 0.15 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xff9600, 4.5)
         case .radicals:
-            c.box(5, 5, 16, 39, 5, 0xd9559f); c.box(5, 5, 16, 36, 5, 0xff86d0)
+            // Three blocks, three colours: green, blue and orange, as parts that build a character.
+            c.box(5, 5, 16, 39, 5, 0x58a700); c.box(5, 5, 16, 36, 5, 0x58cc02)
             let r = c.about(34, 14, turn: 6 * w)
-            // Pink above all, with a blue touch: every tab and menu page has a main colour of its own.
             r.box(25, 5, 18, 18, 5, 0x1899d6); r.box(25, 5, 18, 15, 5, 0x1cb0f6)
-            c.box(25, 26, 18, 18, 5, 0xd9559f); c.box(25, 26, 18, 15, 5, 0xffaee0)
+            c.box(25, 26, 18, 18, 5, 0xe07b00); c.box(25, 26, 18, 15, 5, 0xff9600)
             c.line("M10 14H16M13 14V32", 0xffffff, 3); c.line("M30 12.5H38M30 33.5H38", 0xffffff, 3)
         case .menu:
             c.box(5, 8, 38, 10, 5, 0x1899d6); c.box(5, 8, 38, 7.5, 3.75, 0x1cb0f6)
@@ -110,7 +111,7 @@ enum Icon: String, CaseIterable {
         case .gear:
             let g = c.about(24, 24, turn: 45 * t)
             for i in 0..<8 { g.about(24, 24, turn: Double(i) * 45).box(20, 3, 8, 12, 3, 0x7d8c96) }
-            c.dot(24, 25, 15, 0x7d8c96); c.dot(24, 24, 15, 0xa9b6be); c.dot(24, 24, 6.5, 0xffffff)
+            c.dot(24, 25, 15, 0x7d8c96); c.dot(24, 24, 15, 0xa9b6be); c.dot(24, 24.8, 9, 0x1899d6); c.dot(24, 24, 9, 0x1cb0f6); c.dot(24, 24, 4.5, 0xffffff)
         case .flame: Icon.flamePaint(c, t, outer: 0xff9600, side: 0xff9600, core: 0xffd900)
         case .flameOff: Icon.flamePaint(c, 0, outer: 0xaebbc4, side: 0x9aa8b2, core: 0xd5dee4)
         case .book:
@@ -222,14 +223,9 @@ enum Icon: String, CaseIterable {
                 c.line("M7 \(y)H41", 0xc2ccd3, 5); c.dot(x, y + 1.5, 6.5, 0x1899d6); c.dot(x, y, 6.5, 0x1cb0f6)
             }
         case .practice:
-            // A white pad with grey bumpers, d-pad and sticks, and four coloured buttons.
-            c.box(7, 6, 12, 8, 4, 0x4b4b4b); c.box(29, 6, 12, 8, 4, 0x4b4b4b)
-            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0xc9d3d9)
-            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0xffffff)
-            c.line("M13 17V25M9 21H17", 0x4b4b4b, 3.6)
-            c.line("M20.5 16.5H22M26 16.5H27.5", 0xafafaf, 2.2)
-            for x in [19, 29] as [CGFloat] { c.dot(x, 27.5, 4.2, 0xe5ebee); c.dot(x, 27.5, 3, 0x4b4b4b) }
-            c.dot(35, 16.5, 2.3, 0xffc800); c.dot(31, 20.5, 2.3, 0x1cb0f6); c.dot(39, 20.5, 2.3, 0xff4b4b); c.dot(35, 24.5, 2.3, 0x58cc02)
+            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0xea2b2b)
+            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0xff4b4b)
+            c.line("M16 16V26M11 21H21", 0xffffff, 4.5); c.dot(30, 24, 3.5, 0xffc800); c.dot(36, 18, 3.5, 0x1cb0f6)
         case .trophy:
             c.line("M12 11H5Q5 23 14 24M36 11H43Q43 23 34 24", 0xe6a800, 4.5)
             c.box(13, 38, 22, 8, 3, 0x8a4b2a); c.box(20, 28, 8, 12, 2, 0xe6a800)

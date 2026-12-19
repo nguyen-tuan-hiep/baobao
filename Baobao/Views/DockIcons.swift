@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension AppTab {
-    var drawing: Icon { switch self { case .home: .home; case .review: .cards; case .lessons: .lessons; case .pronunciation: .speaker; case .search: .search } }
+    var drawing: Icon { switch self { case .home: .home; case .review: .cards; case .lessons: .lessons; case .saved: .bookmark; case .search: .search } }
 }
 
 /// The tab icons as images: the system tab bar only takes images. The open tab's is larger.

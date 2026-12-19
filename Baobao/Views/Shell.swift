@@ -209,7 +209,8 @@ struct RootView: View {
             case .home: HomeView(path: path, cards: shown)
             case .review: ReviewView(path: path, cards: shown)
             case .lessons: LessonsView(path: path, cards: shown, level: $level)
-            case .pronunciation: PronunciationView(path: path)
+            // Saved was a menu page, so it brings no stack of its own: the tab gives it one, with the tabs' bar.
+            case .saved: NavigationStack(path: path) { SavedView().rootChrome(.saved).appDestinations() }
             case .search: SearchView(path: path)
             }
         }
@@ -297,7 +298,7 @@ struct RootView: View {
         if d.bool(forKey: "streakCard") { Task { try? await Task.sleep(for: .seconds(2.5)); streakCard = true } }
         if d.bool(forKey: "badgeCard") { Task { try? await Task.sleep(for: .seconds(4)); earned = Array(Achievements.all.suffix(3)) } }
         if d.bool(forKey: "celebrate") { Task { try? await Task.sleep(for: .seconds(4)); celebrating = Catalog.books.first?.lessons.first } }
-        if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t == "sounds" ? "pronunciation" : t) ?? .home }
+        if let t = d.string(forKey: "startTab") { tab = AppTab(rawValue: t) ?? .home }
         if let p = d.string(forKey: "startPage") { menuPage = MenuPage(rawValue: p) }
         if let f = d.string(forKey: "restore") {
             do { try Backup.restore(try Backup.parse(try Data(contentsOf: URL(fileURLWithPath: f))), in: context); print("restore: ok") }
@@ -568,7 +569,7 @@ private struct Sidebar: View {
             Section {
                 row("Practice") { IconView(icon: .practice, size: 28) }.tag(Item.page(.practice))
                 row("Radicals") { IconView(icon: .radicals, size: 28) }.tag(Item.page(.radicals))
-                row("Saved") { IconView(icon: .bookmark, size: 28) }.tag(Item.page(.saved))
+                row("Pronunciation") { IconView(icon: .speaker, size: 28) }.tag(Item.page(.pronunciation))
                 row("Stats") { IconView(icon: .chart, size: 28) }.tag(Item.page(.stats))
                 row("Achievements") { IconView(icon: .trophy, size: 28) }.tag(Item.page(.achievements))
                 row("Settings") { IconView(icon: .gear, size: 28) }.tag(Item.page(.settings))
@@ -628,17 +629,17 @@ private struct MenuPanel: View {
                 TodayCard().padding(.top, 24)
                 LearnedCard().padding(.top, 12)
                 VStack(spacing: 0) {
-                    row("Practice", "Quick games with your words", .practice, .practice)
+                    row("Practice", "Games with your words", .practice, .practice)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
-                    row("Radicals", "Building blocks of characters", .radicals, .radicals)
+                    row("Radicals", "Parts of characters", .radicals, .radicals)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
-                    row("Saved", "Words you saved to come back to", .bookmark, .saved)
+                    row("Pronunciation", "Tones and pinyin", .speaker, .pronunciation)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Stats", "Study time and progress", .chart, .stats)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Achievements", "Badges you have earned", .trophy, .achievements)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
-                    row("Settings", "Daily goal, review scheduling, speech", .gear, .settings)
+                    row("Settings", "Goal, reviews, speech", .gear, .settings)
                 }
                 .glassCard()
                 .padding(.top, 24)
@@ -660,7 +661,7 @@ private struct MenuPanel: View {
                 IconView(icon: icon, size: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.ui(.headline, .heavy))
-                    Text(sub).font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
+                    Text(sub).font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)

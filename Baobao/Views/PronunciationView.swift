@@ -2,79 +2,75 @@ import SwiftUI
 
 struct PronunciationView: View {
     @Environment(\.horizontalSizeClass) private var size
-    @Binding var path: NavigationPath
     @State private var kind = "initials"
     @State private var open: Sound?
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation", pose: .lantern)
-                    SectionTitle(text: "The tones")
-                    // A plain Grid: the lazy one misjudged the last row with one card, which then spilled over the section below.
-                    // A lone last card spans the row instead of leaving half of it empty.
-                    let perRow = size == .regular ? 3 : 2, tones = Catalog.tones
-                    Grid(horizontalSpacing: 12, verticalSpacing: 16) {
-                        ForEach(Array(stride(from: 0, to: tones.count, by: perRow)), id: \.self) { start in
-                            let row = tones[start..<min(start + perRow, tones.count)]
-                            GridRow {
-                                ForEach(row) { tone in
-                                    ToneCard(tone: tone).popIn(tone.tone).gridCellColumns(row.count == 1 ? perRow : 1)
-                                }
+        // A menu page now: it opens over the current tab, in that tab's stack.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation", pose: .lantern)
+                SectionTitle(text: "The tones")
+                // A plain Grid: the lazy one misjudged the last row with one card, which then spilled over the section below.
+                // A lone last card spans the row instead of leaving half of it empty.
+                let perRow = size == .regular ? 3 : 2, tones = Catalog.tones
+                Grid(horizontalSpacing: 12, verticalSpacing: 16) {
+                    ForEach(Array(stride(from: 0, to: tones.count, by: perRow)), id: \.self) { start in
+                        let row = tones[start..<min(start + perRow, tones.count)]
+                        GridRow {
+                            ForEach(row) { tone in
+                                ToneCard(tone: tone).popIn(tone.tone).gridCellColumns(row.count == 1 ? perRow : 1)
                             }
-                        }
-                    }
-
-                    NavigationLink { PinyinChartView() } label: {
-                        HStack(spacing: 14) {
-                            Text("pīn").font(.pinyin(.headline, .heavy)).foregroundStyle(.white)
-                                .frame(width: 48, height: 48).background(Color(hex: Palette.accent), in: .rect(cornerRadius: 14, style: .continuous))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Pinyin chart").font(.display(19, .black, relativeTo: .headline))
-                                Text("Every syllable, in each of its tones").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
-                        }
-                        .padding(14)
-                    }
-                    .buttonStyle(SoftStyle())
-                    .padding(.top, 8)
-
-                    SectionTitle(text: "Sounds")
-                    Segmented(options: [("initials", "Initials"), ("finals", "Finals")], selection: $kind)
-                    ForEach(Catalog.soundGroups) { group in
-                        let sounds = Catalog.sounds.filter { $0.group == group.id && $0.kind == kind }
-                        if !sounds.isEmpty {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text(group.title).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary).padding(.leading, 4)
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 10)], spacing: 14) {
-                                    ForEach(sounds) { sound in
-                                        Button { open = sound; Speech.shared.say(sound.say) } label: {
-                                            VStack(spacing: 2) {
-                                                Text(sound.label).font(.display(22, .heavy))
-                                                Text(sound.say).font(.han(15)).foregroundStyle(Ink.secondary)
-                                            }
-                                            .frame(maxWidth: .infinity, minHeight: 68)
-                                        }
-                                        .buttonStyle(SoftStyle(radius: 20))
-                                        .accessibilityLabel("\(sound.label), as in \(sound.pinyin)")
-                                    }
-                                }
-                            }
-                            .padding(.top, 4)
                         }
                     }
                 }
-                .foregroundStyle(Ink.label)
-                .page()
+
+                NavigationLink { PinyinChartView() } label: {
+                    HStack(spacing: 14) {
+                        Text("pīn").font(.pinyin(.headline, .heavy)).foregroundStyle(.white)
+                            .frame(width: 48, height: 48).background(Color(hex: Palette.accent), in: .rect(cornerRadius: 14, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pinyin chart").font(.display(19, .black, relativeTo: .headline))
+                            Text("Every syllable, in each of its tones").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                    }
+                    .padding(14)
+                }
+                .buttonStyle(SoftStyle())
+                .padding(.top, 8)
+
+                SectionTitle(text: "Sounds")
+                Segmented(options: [("initials", "Initials"), ("finals", "Finals")], selection: $kind)
+                ForEach(Catalog.soundGroups) { group in
+                    let sounds = Catalog.sounds.filter { $0.group == group.id && $0.kind == kind }
+                    if !sounds.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(group.title).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary).padding(.leading, 4)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 10)], spacing: 14) {
+                                ForEach(sounds) { sound in
+                                    Button { open = sound; Speech.shared.say(sound.say) } label: {
+                                        VStack(spacing: 2) {
+                                            Text(sound.label).font(.display(22, .heavy))
+                                            Text(sound.say).font(.han(15)).foregroundStyle(Ink.secondary)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 68)
+                                    }
+                                    .buttonStyle(SoftStyle(radius: 20))
+                                    .accessibilityLabel("\(sound.label), as in \(sound.pinyin)")
+                                }
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
+                }
             }
-            .background(Ink.paper)
-            .rootChrome(.pronunciation)
-            .appDestinations()
-            .sheet(item: $open) { SoundSheet(sound: $0) }
+            .foregroundStyle(Ink.label)
+            .page()
         }
+        .background(Ink.paper)
+        .sheet(item: $open) { SoundSheet(sound: $0) }
     }
 }
 
