@@ -34,16 +34,15 @@ Trên màn Review, bạn bấm nút hoặc vuốt: trái = Again, xuống = Hard
 
 ## 2. Bốn trạng thái của thẻ
 
-```
-           Again / Hard / Good (bước 1)              Good (bước cuối) / Easy
-  New ───────────────────────────────► Learning ─────────────────────────────► Review
-   │                                    ▲   │                                  │   ▲
-   │ Easy                               └───┘ Again / Hard                     │   │ Hard / Good / Easy
-   └───────────────────────────────────────────────────────────────────────────┘   │ (hẹn theo ngày)
-                                                                         Again │   │
-                                                                               ▼   │
-                                                                         Relearning┘
-                                                                          (Good / Easy)
+```mermaid
+flowchart LR
+    New([New]) -- "Again / Hard / Good<br>(bước 1)" --> Learning([Learning])
+    Learning -- "Again / Hard" --> Learning
+    Learning -- "Good (bước cuối) / Easy" --> Review([Review])
+    New -- Easy --> Review
+    Review -- "Hard / Good / Easy<br>(hẹn theo ngày)" --> Review
+    Review -- Again --> Relearning([Relearning])
+    Relearning -- "Good / Easy" --> Review
 ```
 
 | Trạng thái | Khi nào | Hẹn lại theo |
@@ -113,17 +112,19 @@ App có thể tính bộ trọng số riêng cho bạn từ lịch sử ôn (Set
 - **Kiểm tra trước khi dùng:** chia từ thành 5 nhóm, lần lượt tính trên 4 nhóm và thử trên nhóm còn lại; chỉ dùng bộ mới nếu nó đoán đúng hơn bộ đang dùng.
 - **Áp dụng:** từ lượt chấm kế tiếp, các thẻ đã xếp lịch giữ nguyên ngày. Bộ trọng số được sync sang web, có trong backup, và widget cũng dùng.
 
-Kí hiệu: G là mức bấm (Again = 1, Hard = 2, Good = 3, Easy = 4), t là số ngày đã trôi qua kể từ lần ôn trước.
+Kí hiệu: $G$ là mức bấm (Again = 1, Hard = 2, Good = 3, Easy = 4), $t$ là số ngày đã trôi qua kể từ lần ôn trước, $w_i$ là trọng số thứ $i$ trong mảng trên (đếm từ 0).
 
 ### 4.2. Đường quên (retrievability)
 
-```
-DECAY  = −w[20] = −0.1542
-FACTOR = 0.9^(1/DECAY) − 1
-R(t, S) = (1 + FACTOR · t / S)^DECAY
+```math
+\begin{aligned}
+\text{DECAY} &= -w_{20} = -0.1542 \\
+\text{FACTOR} &= 0.9^{1/\text{DECAY}} - 1 \\
+R(t, S) &= \left(1 + \text{FACTOR} \cdot \frac{t}{S}\right)^{\text{DECAY}}
+\end{aligned}
 ```
 
-FACTOR được chọn để **R(S, S) = 90%**. Ví dụ với S = 10 ngày:
+FACTOR được chọn để **$R(S, S) = 90\%$**. Ví dụ với S = 10 ngày:
 
 | t (ngày) | 1 | 2 | 5 | 10 | 20 |
 |---|---|---|---|---|---|
@@ -133,9 +134,11 @@ Trang của từng từ có thẻ **Memory** (`WordMemory`) vẽ đường này:
 
 ### 4.3. Lần chấm đầu tiên (thẻ New)
 
-```
-S₀(G) = max(w[G−1], 0.1)
-D₀(G) = clamp(w[4] − e^(w[5]·(G−1)) + 1, 1, 10)
+```math
+\begin{aligned}
+S_0(G) &= \max\left(w_{G-1},\ 0.1\right) \\
+D_0(G) &= \operatorname{clamp}\left(w_4 - e^{w_5 (G-1)} + 1,\ 1,\ 10\right)
+\end{aligned}
 ```
 
 | Bấm | S₀ (ngày) | D₀ |
@@ -147,13 +150,19 @@ D₀(G) = clamp(w[4] − e^(w[5]·(G−1)) + 1, 1, 10)
 
 ### 4.4. Difficulty sau mỗi lần chấm
 
-```
-ΔD      = −w[6] · (G − 3)                  (Again/Hard làm D tăng, Easy làm D giảm, Good giữ nguyên)
-D'      = D + ΔD · (10 − D) / 9            (càng gần 10 càng khó tăng thêm)
-D_mới   = clamp(w[7] · D₀(Easy) + (1 − w[7]) · D', 1, 10)
+```math
+\begin{aligned}
+\Delta D &= -w_6 \, (G - 3) \\
+D' &= D + \Delta D \cdot \frac{10 - D}{9} \\
+D^{+} &= \operatorname{clamp}\left(w_7 \, D_0(\text{Easy}) + (1 - w_7) \, D',\ 1,\ 10\right)
+\end{aligned}
 ```
 
-Dòng cuối kéo D rất nhẹ về mức của Easy (w[7] = 0,001), để D không bị kẹt mãi ở 10.
+$D^{+}$ là Difficulty mới sau lần chấm.
+
+- Dòng đầu: Again/Hard làm D tăng, Easy làm D giảm, Good giữ nguyên.
+- Dòng hai: D càng gần 10 thì càng khó tăng thêm.
+- Dòng cuối kéo D rất nhẹ về mức của Easy ($w_7 = 0{,}001$), để D không bị kẹt mãi ở 10.
 
 ### 4.5. Stability sau mỗi lần chấm
 
@@ -161,17 +170,26 @@ Có ba trường hợp. Trường hợp nào được dùng phụ thuộc vào *
 
 **a) Ôn trong cùng ngày (t = 0)**, áp dụng cho mọi trạng thái:
 
+```math
+\begin{aligned}
+\text{SInc} &= e^{w_{17} (G - 3 + w_{18})} \cdot S^{-w_{19}} \\
+\text{SInc} &= \max(\text{SInc},\ 1) \quad (G \ge \text{Hard}) \\
+S^{+} &= S \cdot \text{SInc}
+\end{aligned}
 ```
-SInc = e^(w[17] · (G − 3 + w[18])) · S^(−w[19])
-nếu G ≥ Hard: SInc = max(SInc, 1)        (Hard/Good/Easy trong ngày không bao giờ làm giảm S)
-S_mới = S · SInc
-```
+
+$S^{+}$ là Stability mới sau lần chấm. Dòng giữa bảo đảm Hard/Good/Easy trong ngày không bao giờ làm giảm S.
 
 **b) Nhớ được (Hard/Good/Easy) sau ít nhất 1 ngày:**
 
-```
-S_mới = S · (1 + e^w[8] · (11 − D) · S^(−w[9]) · (e^(w[10]·(1 − R)) − 1) · hệ_số)
-hệ_số = w[15] = 0,60 nếu Hard;  w[16] = 1,87 nếu Easy;  1 nếu Good
+```math
+S^{+} = S \left(1 + e^{w_8} \, (11 - D) \, S^{-w_9} \left(e^{w_{10} (1 - R)} - 1\right) \cdot k\right),
+\qquad
+k = \begin{cases}
+w_{15} = 0{,}60 & \text{Hard} \\
+1 & \text{Good} \\
+w_{16} = 1{,}87 & \text{Easy}
+\end{cases}
 ```
 
 Theo công thức này, S tăng nhiều hơn khi:
@@ -181,19 +199,25 @@ Theo công thức này, S tăng nhiều hơn khi:
 
 **c) Quên (Again) sau ít nhất 1 ngày:**
 
-```
-S_sau_quên = w[11] · D^(−w[12]) · ((S + 1)^w[13] − 1) · e^(w[14]·(1 − R))
-S_mới      = min(max(S / e^(w[17]·w[18]), 0.001), S_sau_quên)
+```math
+\begin{aligned}
+S_f &= w_{11} \, D^{-w_{12}} \left((S + 1)^{w_{13}} - 1\right) e^{w_{14} (1 - R)} \\
+S^{+} &= \min\left(\max\left(\frac{S}{e^{w_{17} w_{18}}},\ 0.001\right),\ S_f\right)
+\end{aligned}
 ```
 
 Tất cả giá trị S đều bị chặn trong khoảng 0,001 – 36500.
 
 ### 4.6. Từ Stability ra khoảng hẹn (số ngày)
 
+```math
+\begin{aligned}
+I &= \operatorname{round}\left(\frac{S}{\text{FACTOR}} \left(r^{1/\text{DECAY}} - 1\right)\right) \\
+I &= \operatorname{clamp}\left(I,\ 1,\ I_{\max}\right)
+\end{aligned}
 ```
-khoảng = round( S / FACTOR · (retention^(1/DECAY) − 1) )
-khoảng = clamp(khoảng, 1, Maximum interval)
-```
+
+$I$ là khoảng hẹn (ngày), $r$ là Desired retention, $I_{\max}$ là Maximum interval.
 
 Với retention 90%, khoảng hẹn **bằng đúng S** (làm tròn). Retention khác thì nhân thêm một hệ số:
 
@@ -207,10 +231,12 @@ Ví dụ: thẻ có S = 30 ngày, ở 95% sẽ hẹn sau khoảng 12 ngày; ở 
 
 Khi thẻ Review được ôn, app tính khoảng hẹn cho cả ba nút rồi ép:
 
-```
-hard = min(hard, good)
-good = max(good, hard + 1)
-easy = max(easy, good + 1)
+```math
+\begin{aligned}
+I_{\text{hard}} &= \min\left(I_{\text{hard}},\ I_{\text{good}}\right) \\
+I_{\text{good}} &= \max\left(I_{\text{good}},\ I_{\text{hard}} + 1\right) \\
+I_{\text{easy}} &= \max\left(I_{\text{easy}},\ I_{\text{good}} + 1\right)
+\end{aligned}
 ```
 
 Nhờ vậy, ba nút luôn cách nhau ít nhất 1 ngày (ví dụ `1d / 2d / 3d`), kể cả khi S còn nhỏ và cả ba cùng làm tròn về 1.
@@ -221,14 +247,16 @@ Nhờ vậy, ba nút luôn cách nhau ít nhất 1 ngày (ví dụ `1d / 2d / 3d
 
 Nếu không có fuzz, 20 từ học cùng một buổi sẽ luôn quay lại cùng một ngày. Fuzz cộng hoặc trừ ngẫu nhiên vài ngày, giống ts-fsrs:
 
+```math
+\begin{aligned}
+\delta &= 1 + 0{,}15 \, \ell_{[2.5,\,7)} + 0{,}10 \, \ell_{[7,\,20)} + 0{,}05 \, \ell_{[20,\,\infty)} \\
+\text{lo} &= \max\left(2,\ \operatorname{round}(I - \delta)\right), \qquad \text{hi} = \min\left(\operatorname{round}(I + \delta),\ I_{\max}\right) \\
+\text{lo} &\ge t + 1 \quad (I > t) \\
+I^{*} &= \operatorname{randint}\left(\text{lo},\ \text{hi}\right)
+\end{aligned}
 ```
-delta = 1 + 0,15 · (phần của khoảng hẹn nằm trong 2,5–7 ngày)
-          + 0,10 · (phần nằm trong 7–20 ngày)
-          + 0,05 · (phần trên 20 ngày)
-min = max(2, round(khoảng − delta)),  max = min(round(khoảng + delta), Maximum interval)
-nếu khoảng > t: min ≥ t + 1          (không hẹn sớm hơn lần trước)
-khoảng_thật = số nguyên ngẫu nhiên trong [min, max]
-```
+
+$I^{*}$ là khoảng hẹn thật: một số nguyên ngẫu nhiên từ lo tới hi. $\ell_{[a,\,b)}$ là phần của khoảng hẹn $I$ nằm trong khoảng $a$–$b$ ngày. Dòng thứ ba bảo đảm thẻ không bị hẹn sớm hơn lần trước.
 
 - Khoảng hẹn **dưới 2,5 ngày không bị fuzz**: lệch ±1 ngày đã là ±50%, quá nhiều.
 - Ví dụ: 3 ngày → 2–4; 7 ngày → 5–9; 30 ngày → 27–33; 100 ngày → 93–107.
