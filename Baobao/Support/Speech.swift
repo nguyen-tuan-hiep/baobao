@@ -108,7 +108,7 @@ enum AudioSession {
     }
 }
 
-/// Short interface sounds, made by tools/make-sounds.py. Played as media in the ambient session (see AudioSession):
+/// Short interface sounds, synthesised soft bells. Played as media in the ambient session (see AudioSession):
 /// they follow the volume buttons, mix with the learner's music instead of stopping it, and stay quiet with the silent
 /// switch. Off when the learner turns Sound effects off in Settings.
 @MainActor enum Sfx {

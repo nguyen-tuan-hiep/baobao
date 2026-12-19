@@ -66,7 +66,7 @@ enum Palette {
 // MARK: - Type
 
 enum Fonts {
-    /// Nunito (display) and LXGW WenKai GB (hanzi) ship in the app; see tools/build-font.py.
+    /// Nunito (display) and LXGW WenKai GB (hanzi, cut down to the characters the app uses) ship in the app.
     static func register() {
         for name in ["Nunito-VariableFont_wght", "LXGWWenKaiGB-Baobao"] {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }

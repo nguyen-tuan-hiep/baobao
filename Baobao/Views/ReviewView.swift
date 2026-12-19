@@ -432,9 +432,6 @@ private struct SessionProgress: View {
         let undo = swipe.flying ? nil : undo
         VStack(spacing: 12) {
         HStack(spacing: 8) {
-            stat(learning, "Learning", Palette.tone(1))
-            stat(review, "Due", Palette.accentInk)
-            stat(done, "Done", Palette.good)
             if custom != nil {
                 // Always there, dim until there is an answer to take back, so the counts never move.
                 Button { undo?() } label: {
@@ -447,6 +444,9 @@ private struct SessionProgress: View {
                 .disabled(undo == nil)
                 .accessibilityLabel("Undo last answer")
             }
+            stat(learning, "Learning", Palette.tone(1))
+            stat(review, "Due", Palette.accentInk)
+            stat(done, "Done", Palette.good)
             if let custom {
                 Button(action: custom) {
                     IconView(icon: .study, size: 30).frame(width: 48, height: 56)

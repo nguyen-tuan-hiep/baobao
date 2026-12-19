@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 // The course: one file per textbook in Resources/Data (hsk1.json, hsk2.json, hsk4a.json, …), read by Catalog.books.
-// The radical and pronunciation content, exported from the web app by tools/export-data.mjs.
+// The radical and pronunciation content, exported from the web app.
 
 struct Word: Codable, Identifiable, Hashable {
     let id, hanzi, pinyin, pos, meaning: String
@@ -58,7 +58,7 @@ struct Sound: Codable, Identifiable, Hashable {
     let id, group, kind, label, pinyin, say, approximate, mouth, caution: String
 }
 
-/// A syllable of the pinyin chart (syllables.json, made by tools/make-syllables.swift).
+/// A syllable of the pinyin chart (syllables.json).
 struct Syllable: Codable, Identifiable, Hashable {
     /// The syllable as written, without its tone; `initial` is "" when it starts with the final.
     let id, initial, final: String

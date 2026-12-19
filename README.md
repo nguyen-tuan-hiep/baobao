@@ -72,14 +72,12 @@ Baobao/Views/       các màn hình
 Baobao/Resources/   dữ liệu giáo trình và âm thanh
 BaobaoWidgets/      widget và Live Activity
 Shared/             dùng chung cho app và widget: FSRS, cài đặt, icon, màu, font
-tools/              xuất dữ liệu từ repo web, tạo font và âm thanh
 ```
 
 Tài liệu khác:
 
 - [fsrs.md](fsrs.md): thuật toán và lịch ôn
 - [widgets-plan.md](widgets-plan.md): thiết kế widget
-- [flat-art-prompts.md](flat-art-prompts.md): prompt vẽ hình cũ, để tham khảo
 
 ## Công nghệ
 
