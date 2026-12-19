@@ -61,17 +61,19 @@ Một thẻ được coi là **"known" (đã nhớ lâu)** khi ở trạng thái
 
 Giống mặc định của ts-fsrs, web và Anki: **bước học 1 phút, 10 phút**; **bước học lại 10 phút**.
 
-**Bước là gì:** là lần thứ mấy bạn gặp lại một từ trong buổi học hôm đó, trước khi app hẹn nó sang ngày khác. Từ mới có hai bước:
+**Bước là gì:** bước cho biết từ đã đi được bao xa trong buổi học hôm đó, tức còn mấy lần bấm Good nữa thì app hẹn nó sang ngày khác. Từ mới có hai bước: bước 1 và bước 2 (bước cuối). Bấm **Good ở bước cuối** thì từ "tốt nghiệp" và được hẹn theo ngày.
 
-- **Bước 1:** gặp lại sau **1 phút**.
-- **Bước 2 (bước cuối):** gặp lại sau **10 phút**.
+Bước và thời gian chờ là hai chuyện riêng: **thời gian chờ do nút bạn bấm quyết định**.
 
-Bấm **Good ở bước cuối** thì từ "tốt nghiệp" và được hẹn theo ngày. Các nút làm gì với bước:
+| Nút | Bước | Gặp lại sau |
+|---|---|---|
+| Again | về bước 1 | **1 phút** |
+| Hard | đứng yên ở bước hiện tại (bước 1 hay bước 2 đều vậy) | **6 phút**, trung bình của 1 và 10 phút |
+| Good | lên bước 2 | **10 phút** |
+| Good ở bước 2 | tốt nghiệp | hẹn theo ngày |
+| Easy | bỏ qua mọi bước | hẹn theo ngày |
 
-- **Good:** lên một bước; đang ở bước cuối thì tốt nghiệp.
-- **Again:** quay về bước 1.
-- **Hard:** đứng yên ở bước hiện tại, gặp lại sau 6 phút.
-- **Easy:** bỏ qua mọi bước, hẹn theo ngày luôn.
+Hard nghĩa là nhớ được nhưng chật vật: không cho lên bước, nhưng cũng không bắt chờ ngắn như Again. Ví dụ đang ở bước 2 mà bấm Hard thì vẫn ở bước 2 và gặp lại sau 6 phút, không phải 10 phút.
 
 Ví dụ, học từ 你好 lúc 10:00:
 
