@@ -137,7 +137,7 @@ Trang của từng từ có thẻ **Memory** (`WordMemory`) vẽ đường này:
 ```math
 \begin{aligned}
 S_0(G) &= \max\left(w_{G-1},\ 0.1\right) \\
-D_0(G) &= \operatorname{clamp}\left(w_4 - e^{w_5 (G-1)} + 1,\ 1,\ 10\right)
+D_0(G) &= \mathrm{clamp}\left(w_4 - e^{w_5 (G-1)} + 1,\ 1,\ 10\right)
 \end{aligned}
 ```
 
@@ -154,7 +154,7 @@ D_0(G) &= \operatorname{clamp}\left(w_4 - e^{w_5 (G-1)} + 1,\ 1,\ 10\right)
 \begin{aligned}
 \Delta D &= -w_6 \, (G - 3) \\
 D' &= D + \Delta D \cdot \frac{10 - D}{9} \\
-D^{+} &= \operatorname{clamp}\left(w_7 \, D_0(\text{Easy}) + (1 - w_7) \, D',\ 1,\ 10\right)
+D^{+} &= \mathrm{clamp}\left(w_7 \, D_0(\text{Easy}) + (1 - w_7) \, D',\ 1,\ 10\right)
 \end{aligned}
 ```
 
@@ -212,8 +212,8 @@ Tất cả giá trị S đều bị chặn trong khoảng 0,001 – 36500.
 
 ```math
 \begin{aligned}
-I &= \operatorname{round}\left(\frac{S}{\text{FACTOR}} \left(r^{1/\text{DECAY}} - 1\right)\right) \\
-I &= \operatorname{clamp}\left(I,\ 1,\ I_{\max}\right)
+I &= \mathrm{round}\left(\frac{S}{\text{FACTOR}} \left(r^{1/\text{DECAY}} - 1\right)\right) \\
+I &= \mathrm{clamp}\left(I,\ 1,\ I_{\max}\right)
 \end{aligned}
 ```
 
@@ -250,9 +250,9 @@ Nếu không có fuzz, 20 từ học cùng một buổi sẽ luôn quay lại c�
 ```math
 \begin{aligned}
 \delta &= 1 + 0{,}15 \, \ell_{[2.5,\,7)} + 0{,}10 \, \ell_{[7,\,20)} + 0{,}05 \, \ell_{[20,\,\infty)} \\
-\text{lo} &= \max\left(2,\ \operatorname{round}(I - \delta)\right), \qquad \text{hi} = \min\left(\operatorname{round}(I + \delta),\ I_{\max}\right) \\
+\text{lo} &= \max\left(2,\ \mathrm{round}(I - \delta)\right), \qquad \text{hi} = \min\left(\mathrm{round}(I + \delta),\ I_{\max}\right) \\
 \text{lo} &\ge t + 1 \quad (I > t) \\
-I^{*} &= \operatorname{randint}\left(\text{lo},\ \text{hi}\right)
+I^{*} &= \mathrm{randint}\left(\text{lo},\ \text{hi}\right)
 \end{aligned}
 ```
 
