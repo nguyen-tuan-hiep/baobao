@@ -47,9 +47,9 @@ enum Icon: String, CaseIterable {
             c.line("M6 25L24 10L42 25", 0x1899d6, 7); c.line("M6 23L24 8L42 23", 0x1cb0f6, 7)
         case .cards:
             let b = c.about(24, 40, turn: 10 + 3 * w)
-            b.box(15, 5, 24, 34, 6, 0xd9559f); b.box(15, 5, 24, 31, 6, 0xffc4e0)
+            b.box(15, 5, 24, 34, 6, 0xd33131); b.box(15, 5, 24, 31, 6, 0xffb4b4)
             let f = c.about(24, 42, turn: -8 - 2 * w)
-            f.box(9, 10, 25, 34, 6, 0xd9559f); f.box(9, 10, 25, 31, 6, 0xff86d0)
+            f.box(9, 10, 25, 34, 6, 0xd33131); f.box(9, 10, 25, 31, 6, 0xff5c5c)
             f.line("M15 20H28M21.5 17V20M17 20Q18 29 28 32M26 20Q25 29 15 32", 0xffffff, 3)
         case .lessons:
             c.shape("M12 22V35Q12 41 24 41Q36 41 36 35V22Z", 0x58a700)
@@ -65,11 +65,11 @@ enum Icon: String, CaseIterable {
             var a = c; a.opacity = 0.65 + 0.35 * w; a.line("M32 17Q37 23 32 30", 0xffb100, 4.5)
             var b = c; b.opacity = 0.65 + 0.35 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xffb100, 4.5)
         case .radicals:
-            c.box(5, 5, 16, 39, 5, 0x00a57e); c.box(5, 5, 16, 36, 5, 0x00cd9c)
+            c.box(5, 5, 16, 39, 5, 0xd9559f); c.box(5, 5, 16, 36, 5, 0xff86d0)
             let r = c.about(34, 14, turn: 6 * w)
-            // Teal above all, with a yellow touch: every tab and menu page has a main colour of its own.
-            r.box(25, 5, 18, 18, 5, 0xc98500); r.box(25, 5, 18, 15, 5, 0xffc800)
-            c.box(25, 26, 18, 18, 5, 0x00a57e); c.box(25, 26, 18, 15, 5, 0x3fe0b8)
+            // Pink above all, with a blue touch: every tab and menu page has a main colour of its own.
+            r.box(25, 5, 18, 18, 5, 0x1899d6); r.box(25, 5, 18, 15, 5, 0x1cb0f6)
+            c.box(25, 26, 18, 18, 5, 0xd9559f); c.box(25, 26, 18, 15, 5, 0xffaee0)
             c.line("M10 14H16M13 14V32", 0xffffff, 3); c.line("M30 12.5H38M30 33.5H38", 0xffffff, 3)
         case .menu:
             c.box(5, 8, 38, 10, 5, 0x1899d6); c.box(5, 8, 38, 7.5, 3.75, 0x1cb0f6)
@@ -139,9 +139,9 @@ enum Icon: String, CaseIterable {
             b.shape("M24 7Q36 7 36 20Q36 28 41 32Q41 35 38 35H10Q7 35 7 32Q12 28 12 20Q12 7 24 7Z", 0xffc800)
             b.line("M18 14Q16 17 16 22", 0xffe89a, 3)
         case .brain:
-            c.oval(24, 27, 20, 17, 0xd9559f)
-            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xff8cc3) }
-            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xd9549a, 2.6)
+            c.oval(24, 27, 20, 17, 0xf09cc6)
+            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xffd1e6) }
+            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xf09cc6, 2.6)
         case .calendar:
             c.box(6, 8, 36, 36, 7, 0xb9c6cf); c.box(6, 8, 36, 33, 7, 0xffffff)
             c.shape("M6 18V14Q6 8 12 8H36Q42 8 42 14V18Z", 0xff4b4b)
@@ -155,8 +155,8 @@ enum Icon: String, CaseIterable {
             c.line("M13.5 28Q12 17 20 13.5", 0x58cc02, 3.5); c.line("M28 13.5Q36 17 34.5 28", 0xff4b4b, 3.5)
             c.line("M24 26L31 18", 0x37464f, 4); c.dot(24, 26, 3.5, 0x37464f)
         case .note:
-            c.line("M18 37V12L38 8V33", 0xd9559f, 5); c.line("M18 34V11L38 7V30", 0xff86d0, 5); c.line("M18 14L38 10", 0xff86d0, 7)
-            c.oval(13, 37, 7, 5.5, 0xd9559f); c.oval(13, 35.5, 7, 5.5, 0xff86d0); c.oval(33, 33, 7, 5.5, 0xd9559f); c.oval(33, 31.5, 7, 5.5, 0xff86d0)
+            c.line("M18 37V12L38 8V33", 0x1899d6, 5); c.line("M18 34V11L38 7V30", 0x1cb0f6, 5); c.line("M18 14L38 10", 0x1cb0f6, 7)
+            c.oval(13, 37, 7, 5.5, 0x1899d6); c.oval(13, 35.5, 7, 5.5, 0x1cb0f6); c.oval(33, 33, 7, 5.5, 0x1899d6); c.oval(33, 31.5, 7, 5.5, 0x1cb0f6)
         case .theme:
             c.dot(24, 26, 19, 0x2258a5); c.dot(24, 24, 19, 0xffc800)
             c.shape("M24 5Q43 5 43 24Q43 43 24 43Z", 0x2b70c9)
@@ -222,9 +222,14 @@ enum Icon: String, CaseIterable {
                 c.line("M7 \(y)H41", 0xc2ccd3, 5); c.dot(x, y + 1.5, 6.5, 0x1899d6); c.dot(x, y, 6.5, 0x1cb0f6)
             }
         case .practice:
-            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0xea2b2b)
-            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0xff4b4b)
-            c.line("M16 16V26M11 21H21", 0xffffff, 4.5); c.dot(30, 24, 3.5, 0xffc800); c.dot(36, 18, 3.5, 0x1cb0f6)
+            // A white pad with grey bumpers, d-pad and sticks, and four coloured buttons.
+            c.box(7, 6, 12, 8, 4, 0x4b4b4b); c.box(29, 6, 12, 8, 4, 0x4b4b4b)
+            c.shape("M14 13H34Q42 13 44 25L46 36Q47 44 40 43Q36 42 32 35H16Q12 42 8 43Q1 44 2 36L4 25Q6 13 14 13Z", 0xc9d3d9)
+            c.shape("M14 10H34Q42 10 44 22L46 33Q47 41 40 40Q36 39 32 32H16Q12 39 8 40Q1 41 2 33L4 22Q6 10 14 10Z", 0xffffff)
+            c.line("M13 17V25M9 21H17", 0x4b4b4b, 3.6)
+            c.line("M20.5 16.5H22M26 16.5H27.5", 0xafafaf, 2.2)
+            for x in [19, 29] as [CGFloat] { c.dot(x, 27.5, 4.2, 0xe5ebee); c.dot(x, 27.5, 3, 0x4b4b4b) }
+            c.dot(35, 16.5, 2.3, 0xffc800); c.dot(31, 20.5, 2.3, 0x1cb0f6); c.dot(39, 20.5, 2.3, 0xff4b4b); c.dot(35, 24.5, 2.3, 0x58cc02)
         case .trophy:
             c.line("M12 11H5Q5 23 14 24M36 11H43Q43 23 34 24", 0xe6a800, 4.5)
             c.box(13, 38, 22, 8, 3, 0x8a4b2a); c.box(20, 28, 8, 12, 2, 0xe6a800)

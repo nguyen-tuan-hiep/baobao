@@ -138,7 +138,8 @@ struct ReviewView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.smooth) { keyboard = false } }
             // The keyboard goes away with a tap on the page around the card, or a swipe down anywhere on it.
-            .background(Ink.paper.onTapGesture { hideKeyboard() })
+            // Under the bars too: the tap gesture would otherwise keep the colour inside the safe area (black edges in dark mode).
+            .background(Ink.paper.ignoresSafeArea().onTapGesture { hideKeyboard() })
             .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { d in
                 if d.translation.height > 60 && d.translation.height > abs(d.translation.width) * 2 { hideKeyboard() }
             }, including: keyboard ? .all : .subviews)
