@@ -36,13 +36,14 @@ Trên màn Review, bạn bấm nút hoặc vuốt: trái = Again, xuống = Hard
 
 ```mermaid
 flowchart LR
-    New([New]) -- "Again / Hard / Good<br>(bước 1)" --> Learning([Learning])
-    Learning -- "Again / Hard" --> Learning
+    New([New]) -- "Again / Hard / Good" --> Learning([Learning])
+    Learning -- "Again / Hard /<br>Good (bước 1)" --> Learning
     Learning -- "Good (bước cuối) / Easy" --> Review([Review])
     New -- Easy --> Review
     Review -- "Hard / Good / Easy<br>(hẹn theo ngày)" --> Review
     Review -- Again --> Relearning([Relearning])
     Relearning -- "Good / Easy" --> Review
+    Relearning -- "Again / Hard" --> Relearning
 ```
 
 | Trạng thái | Khi nào | Hẹn lại theo |
@@ -59,6 +60,30 @@ Một thẻ được coi là **"known" (đã nhớ lâu)** khi ở trạng thái
 ## 3. Các bước học ngắn (tính bằng phút)
 
 Giống mặc định của ts-fsrs, web và Anki: **bước học 1 phút, 10 phút**; **bước học lại 10 phút**.
+
+**Bước là gì:** là lần thứ mấy bạn gặp lại một từ trong buổi học hôm đó, trước khi app hẹn nó sang ngày khác. Từ mới có hai bước:
+
+- **Bước 1:** gặp lại sau **1 phút**.
+- **Bước 2 (bước cuối):** gặp lại sau **10 phút**.
+
+Bấm **Good ở bước cuối** thì từ "tốt nghiệp" và được hẹn theo ngày. Các nút làm gì với bước:
+
+- **Good:** lên một bước; đang ở bước cuối thì tốt nghiệp.
+- **Again:** quay về bước 1.
+- **Hard:** đứng yên ở bước hiện tại, gặp lại sau 6 phút.
+- **Easy:** bỏ qua mọi bước, hẹn theo ngày luôn.
+
+Ví dụ, học từ 你好 lúc 10:00:
+
+| Trường hợp | Diễn biến |
+|---|---|
+| Nhớ ngay | 10:00 **Good** → bước 2 (bỏ qua bước 1), gặp lại 10:10 · 10:10 **Good** → tốt nghiệp, gặp lại khoảng 2 ngày sau |
+| Lần đầu chưa nhớ | 10:00 **Again** → bước 1, gặp lại 10:01 · 10:01 **Good** → bước 2, gặp lại 10:11 · 10:11 **Good** → tốt nghiệp |
+| Quên giữa chừng | 10:00 **Good** → bước 2 · 10:10 **Again** → về bước 1, gặp lại 10:11 · 10:11 **Good** → bước 2 · 10:21 **Good** → tốt nghiệp |
+
+Từ đã hẹn theo ngày mà bạn quên (bấm Again khi ôn) sang **Relearning**, chỉ có **một bước 10 phút**: bấm Good là được hẹn theo ngày trở lại.
+
+Chi tiết từng nút theo trạng thái:
 
 ### Thẻ New
 
