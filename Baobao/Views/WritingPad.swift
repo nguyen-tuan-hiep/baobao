@@ -145,8 +145,6 @@ private struct InkCanvas: UIViewRepresentable {
             let scale = side / Self.canonical
             canvas.center = CGPoint(x: bounds.midX, y: bounds.midY)
             canvas.transform = CGAffineTransform(scaleX: scale, y: scale)
-            // The phone's pen looks 8 points wide whatever the square's size (the iPad's picker sets its own).
-            if canvas.traitCollection.userInterfaceIdiom != .pad { canvas.tool = PKInkingTool(.pen, color: .label, width: 8 / scale) }
         }
     }
 
@@ -174,8 +172,7 @@ private struct InkCanvas: UIViewRepresentable {
             // Otherwise the page gets a moment to start scrolling before the canvas hears the touch.
             page?.delaysContentTouches = false
 
-            // The phone's picker docks over the bottom of the screen, on top of the answer buttons and the tabs.
-            guard let window, traitCollection.userInterfaceIdiom == .pad else { return }
+            guard let window else { return }
             let picker = Picker.forWindow(window)
             activePicker = picker
             picker.addObserver(self)
