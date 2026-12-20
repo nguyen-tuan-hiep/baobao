@@ -39,9 +39,7 @@ struct Medal: View {
         var well = c
         well.clip(to: inner)
         if let book = badge.book {
-            well.fill(inner, with: .color(Color(hex: book.scene.sky)))
-            well.translateBy(x: 10, y: 6); well.scaleBy(x: 0.8, y: 0.8)
-            book.scene.draw(well)
+            well.draw(book.scene.picture, in: inner.boundingRect)
         } else {
             well.fill(inner, with: .color(Color(hex: hex))); well.fill(inner, with: .color(.white.opacity(0.62)))
             well.line("M14 74L70 4", 0xffffff, 12); well.line("M36 84L96 10", 0xffffff, 5)
