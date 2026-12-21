@@ -14,7 +14,7 @@ struct OptimizeView: View {
         let m = material, ready = m?.ready == true
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                PageHeader(eyebrow: "Spaced repetition", title: "Optimize", pose: .brush)
+                PageHeader(eyebrow: "Spaced repetition", title: "Optimize", pose: .clock)
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(m.map(verdict) ?? "Counting your reviews…").font(.display(22, .black, relativeTo: .title2)).accessibilityAddTraits(.isHeader)

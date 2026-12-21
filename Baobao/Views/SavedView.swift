@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// The saved words' collections, one under another: All (every saved word) first, then Default and the learner's. A tab of its own.
+/// The saved words' collections, one under another: All (every saved word) first, then Default and the learner's. Opened from the menu.
 struct SavedView: View {
     @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }) private var saved: [SavedWord]
     @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
@@ -28,7 +28,7 @@ struct SavedView: View {
                 Section {
                     row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count)
                 } header: {
-                    PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .fan)
+                    PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .saved)
                         .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)
                 }
                 Section {
@@ -116,7 +116,7 @@ struct SavedView: View {
 }
 
 /// A List row drawn as a raised card of its own.
-private struct RaisedRow: View {
+struct RaisedRow: View {
     var body: some View {
         // As round as the section, which clips its first and last rows.
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -155,7 +155,7 @@ struct SavedWordsView: View {
         .compactMap { s in Catalog.wordIndex[s.wordId].map { (s, $0) } }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(eyebrow: "\(words.count) \(words.count == 1 ? "word" : "words")", title: pick.title, pose: .fan)
+                PageHeader(eyebrow: "\(words.count) \(words.count == 1 ? "word" : "words")", title: pick.title, pose: .saved)
                 if words.isEmpty {
                     VStack(spacing: 10) {
                         LiveBaobao(.searching, size: 96)

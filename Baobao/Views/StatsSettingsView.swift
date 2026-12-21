@@ -36,7 +36,7 @@ struct StatsView: View {
         ScrollView {
             // Lazy: five charts at once held the page up as it opened.
             LazyVStack(alignment: .leading, spacing: 28) {
-                PageHeader(eyebrow: "Your progress", title: "Stats", pose: .hello)
+                PageHeader(eyebrow: "Your progress", title: "Stats", pose: .stats)
 
                 StatSection("Today") {
                     ProgressBar(value: Double(today) / Double(max(1, goal)), fill: AnyShapeStyle(Palette.chart))
@@ -457,7 +457,7 @@ struct SettingsView: View {
                     dialRow("Daily goal", .target, "\(goal) min", .goal)
                 } header: {
                     // No header insets, so it sits where the other pages' headers do.
-                    PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .steamer)
+                    PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .settings)
                         .textCase(nil).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
                 }
 
@@ -504,6 +504,16 @@ struct SettingsView: View {
                     Button("Test Voice", icon: .speaker) { Speech.shared.say("你好，欢迎学习中文。") }
                 } header: { Text("Speech") } footer: { Group {
                     Text("Uses the Chinese voice on this device. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
+                }.font(.ui(.footnote)) }
+
+                Section {
+                    NavigationLink { AISettingsView() } label: {
+                        LabeledContent {
+                            Text(Gemini.shared.key == nil ? "Off" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
+                        } label: { Label("Gemini", icon: .ai) }
+                    }
+                } header: { Text("AI") } footer: { Group {
+                    Text("Explanations and example sentences for words, with your own free Gemini key.")
                 }.font(.ui(.footnote)) }
 
                 Section {

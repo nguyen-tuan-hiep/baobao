@@ -12,8 +12,9 @@ App tự học từ vựng tiếng Trung cho iPhone và iPad: học từ theo gi
 | **Home** | Từ của ngày, chuỗi ngày học, bài học tiếp theo và tiến độ từng cấp. |
 | **Review** | Ôn các từ đến hạn bằng nút hoặc vuốt. Có thể hiện nghĩa trước, gõ pinyin trước khi lật thẻ, và ôn tự do (Custom study) mà không đổi lịch. |
 | **Lessons** | Các bài theo cấp, xem dạng đường đi hoặc danh sách. Mỗi từ có âm đọc, nghĩa tiếng Việt và thứ tự nét; in được phiếu tập viết. |
-| **Saved** | Từ đã lưu, theo bộ sưu tập. |
+| **Chat** | Hỏi Baobao (AI Gemini, cần API key miễn phí) bất cứ điều gì về tiếng Trung; mỗi câu hỏi gửi kèm 5 tin nhắn gần nhất. |
 | **Search** | Tìm theo chữ Hán, pinyin hoặc nghĩa. |
+| **Saved** | Từ đã lưu, theo bộ sưu tập. |
 | **Practice** | Trò chơi ngắn: ghép cặp, nghe, thanh điệu và các từ hay quên. Không đổi lịch ôn. |
 | **Radicals, Pronunciation** | Bộ thủ; thanh mẫu, vận mẫu, thanh điệu và bảng pinyin. |
 | **Stats, Achievements** | Thời gian học, số từ, đường cong trí nhớ; huy hiệu. |

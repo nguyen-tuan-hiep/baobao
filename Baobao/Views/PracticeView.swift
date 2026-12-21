@@ -32,7 +32,7 @@ struct PracticeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageHeader(eyebrow: "Play with words you know", title: "Practice", pose: .fan)
+                PageHeader(eyebrow: "Play with words you know", title: "Practice", pose: .play)
                 if loaded && words.count < Game.length {
                     VStack(spacing: 12) {
                         Text("Learn a lesson first, then come back to play with its words.")

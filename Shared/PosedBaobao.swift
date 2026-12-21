@@ -34,7 +34,7 @@ enum DayTheme: Int, CaseIterable {
     }
 }
 
-enum Pose: String { case reading, lantern, fan, hello, steamer, brush, asleep, cheer, searching }
+enum Pose: String { case reading, lantern, fan, hello, steamer, brush, asleep, cheer, searching, play, saved, stats, settings, ai, clock, tones, graduate }
 
 /// Baobao in the flat, big-eyed style, busy with something. `size` is the 200-point body box; props reach outside it,
 /// so the view is 1.3 × 1.15 of that, with the box 15% in from the left and 10% from the top.
@@ -99,6 +99,22 @@ struct PosedBaobao: View {
             body(&ctx, eyes: .happy, mouth: .open, arms: [(34, 100 - 4 * w, 140), (166, 100 - 4 * w, -140)]) { medal(&$0, w) }
         case .searching:
             body(&ctx, eyes: open(-5, 2 * w), mouth: .o, arms: [(150, 142, -18)]) { var m = $0; m.translateBy(x: 6 * w, y: 0); magnifier(&m); question(&$0, w) }
+        case .play:
+            body(&ctx, eyes: open(4 * cos(2 * .pi * t), -7), mouth: .open, arms: [(36, 104 + 6 * w, 130), (164, 104 - 6 * w, -130)]) { juggle($0, t) }
+        case .saved:
+            body(&ctx, eyes: .happy, mouth: .smile, arms: [(46, 140, 18)]) { hug(&$0, t, w) }
+        case .stats:
+            body(&ctx, eyes: open(7, 3), mouth: .open, arms: [(46, 140, 18)]) { chart(&$0, t) }
+        case .settings:
+            body(&ctx, eyes: open(5, -6), mouth: .smile, arms: [(46, 140, 18), (152, 108, -140)], back: { gears($0, t) }) { _ in }
+        case .ai:
+            body(&ctx, eyes: open(5, -5), mouth: .open, arms: [(46, 140, 18)]) { wand(&$0, t, w) }
+        case .clock:
+            body(&ctx, eyes: open(6, 2), mouth: .o, arms: [(46, 140, 18)]) { alarm(&$0, t, w) }
+        case .graduate:
+            body(&ctx, eyes: .happy, mouth: .open, arms: [(46, 140, 18)], hat: { mortarboard($0, w) }) { diploma(&$0, w) }
+        case .tones:
+            body(&ctx, eyes: .happy, mouth: .open, arms: [(46, 140, 18), (150, 130, -70)]) { tones($0, t) }
         }
     }
 
@@ -305,6 +321,141 @@ struct PosedBaobao: View {
     private static func question(_ ctx: inout GraphicsContext, _ w: Double) {
         let q = ctx.about(176, 50, turn: 10 * w)
         q.line("M160 34Q162 16 178 18Q196 22 190 38Q186 46 176 50V58", 0x9c6bff, 11); q.dot(176, 76, 6.5, 0x9c6bff)
+    }
+
+    /// Practice: three word tiles juggled round over his head.
+    private static func juggle(_ ctx: GraphicsContext, _ t: Double) {
+        let tiles: [(String, UInt32, UInt32)] = [("字", 0x58cc02, 0x58a700), ("词", 0x1cb0f6, 0x1899d6), ("玩", 0xff9600, 0xcd7900)]
+        for (i, (s, face, edge)) in tiles.enumerated() {
+            let a = 2 * .pi * (t + Double(i) / 3)
+            let x = 100 + 80 * cos(a), y = 22 + 26 * sin(a)
+            let tile = ctx.about(x, y, turn: 14 * sin(a))
+            tile.box(x - 17, y - 13, 34, 34, 9, edge)
+            tile.box(x - 17, y - 17, 34, 34, 9, face)
+            tile.draw(Text(s).font(.custom("LXGW WenKai GB", size: 22)).foregroundColor(.white), at: CGPoint(x: x, y: y))
+        }
+    }
+
+    /// Saved: a big gold star hugged close, beating, with sparkles twinkling.
+    private static func hug(_ ctx: inout GraphicsContext, _ t: Double, _ w: Double) {
+        let r = 34 * (1 + 0.06 * w)
+        ctx.fill(Icon.starPath(150, 154, r), with: .color(Color(hex: 0xe0a100)))
+        ctx.fill(Icon.starPath(150, 150, r), with: .color(Color(hex: 0xffc83d)))
+        ctx.fill(Icon.starPath(144, 144, r * 0.32), with: .color(Color(hex: 0xfff3c4)))
+        arm(&ctx, 124, 170, 30)
+        sparkle(ctx, 196, 104, 11 * twinkle(t, 0), 0xffc83d)
+        sparkle(ctx, 112, 96, 8 * twinkle(t, 0.5), 0xff63b4)
+    }
+
+    /// Stats: a card of three bars growing and shrinking in turn, which he points at.
+    private static func chart(_ ctx: inout GraphicsContext, _ t: Double) {
+        ctx.box(126, 112, 92, 84, 14, 0xd9dee6)
+        ctx.box(126, 108, 92, 84, 14, 0xffffff)
+        let bars: [(CGFloat, UInt32, UInt32)] = [(30, 0x58cc02, 0x58a700), (46, 0x1cb0f6, 0x1899d6), (60, 0xff9600, 0xcd7900)]
+        for (i, (base, face, edge)) in bars.enumerated() {
+            let h = base * (0.75 + 0.25 * sin(2 * .pi * (t - Double(i) * 0.2)))
+            let x = 138 + CGFloat(i) * 24
+            ctx.box(x, 180 - h, 18, h, 5, edge)
+            ctx.box(x, 180 - h, 18, h - 4, 5, face)
+        }
+        arm(&ctx, 132, 150, -60)
+    }
+
+    /// Settings: two gears turning behind him, one he reaches up to.
+    private static func gears(_ ctx: GraphicsContext, _ t: Double) {
+        gear(ctx, 178, 70, 28, teeth: 8, turn: 45 * t, 0x8a9bb0, 0x6b7c91)
+        gear(ctx, 134, 24, 17, teeth: 6, turn: -60 * t, 0xffc83d, 0xe0a100)
+    }
+
+    private static func gear(_ ctx: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, teeth: Int, turn: Double, _ face: UInt32, _ edge: UInt32) {
+        for (dy, hex) in [(CGFloat(4), edge), (0, face)] {
+            for i in 0..<teeth {
+                let tooth = ctx.about(x, y + dy, turn: turn + Double(i) * 360 / Double(teeth))
+                tooth.box(x - r * 0.24, y + dy - r * 1.28, r * 0.48, r * 0.6, 3, hex)
+            }
+            ctx.dot(x, y + dy, r, hex)
+        }
+        ctx.dot(x, y, r * 0.4, edge)
+    }
+
+    /// Chat and AI: a magic wand, its gold star glowing, sparkles twinkling round it.
+    private static func wand(_ ctx: inout GraphicsContext, _ t: Double, _ w: Double) {
+        let bits: [(CGFloat, CGFloat, CGFloat, UInt32)] = [(146, 44, 13, 0xa560f8), (222, 40, 10, 0xff63b4), (116, 20, 8, 0x1cb0f6), (226, 116, 9, 0xa560f8)]
+        for (i, (x, y, r, hex)) in bits.enumerated() { sparkle(ctx, x, y, r * twinkle(t, Double(i) / 4), hex) }
+        var m = ctx.about(154, 162, turn: 10 * w)
+        m.fill(circle(194, 80, 28 + 4 * w), with: .color(Color(hex: 0xffd24a).opacity(0.28)))
+        m.line("M156 164L188 100", 0x3d2a7a, 12)
+        m.line("M155 161L187 97", 0x7352d6, 8)
+        m.line("M161 144L176 114", 0xa58cff, 2.5)
+        m.line("M182 108L186 100", 0xffffff, 8)
+        let star = m.about(194, 80, turn: 14 * w)
+        star.fill(Icon.starPath(194, 84, 23), with: .color(Color(hex: 0xe0a100)))
+        star.fill(Icon.starPath(194, 80, 23), with: .color(Color(hex: 0xffc83d)))
+        star.fill(Icon.starPath(190, 76, 8), with: .color(Color(hex: 0xfff3c4)))
+        arm(&m, 156, 158, -20)
+    }
+
+    /// Optimize (when cards come back): an alarm clock, its hand going round, ringing.
+    private static func alarm(_ ctx: inout GraphicsContext, _ t: Double, _ w: Double) {
+        let c = ctx.about(154, 150, turn: 5 * sin(8 * .pi * t))
+        c.line("M134 184L126 194M174 184L182 194", 0x8a4b2a, 6)
+        c.dot(130, 116, 12, 0xffc83d); c.dot(178, 116, 12, 0xffc83d)
+        c.dot(154, 154, 36, 0xc42a2a); c.dot(154, 150, 36, 0xef4136)
+        c.dot(154, 150, 28, 0xffffff)
+        for (x, y) in [(154.0, 128.0), (176, 150), (154, 172), (132, 150)] { c.dot(x, y, 2.6, 0xc5cbe0) }
+        c.line("M154 150L166 157", 0x3a2418, 5)
+        c.about(154, 150, turn: 360 * t).line("M154 150V130", 0x3a2418, 4)
+        c.dot(154, 150, 4, 0x3a2418)
+        var ring = ctx
+        ring.opacity = max(0, w)
+        ring.line("M112 104L104 96M196 104L204 96", 0xffc83d, 4)
+        arm(&ctx, 124, 166, 24)
+    }
+
+    /// Pronunciation: the four tones floating up from his song, each in its tone colour.
+    private static func tones(_ ctx: GraphicsContext, _ t: Double) {
+        let marks: [(String, CGFloat, CGFloat, UInt32)] = [("ā", 150, 92, 0x1cb0f6), ("á", 170, 66, 0x58cc02), ("ǎ", 190, 40, 0xff9600), ("à", 208, 14, 0xff4b4b)]
+        for (i, (s, x, y, hex)) in marks.enumerated() {
+            let w = sin(2 * .pi * (t - Double(i) * 0.15))
+            var m = ctx
+            m.opacity = 0.7 + 0.3 * w
+            m.draw(Text(s).font(.display(30, .black)).foregroundColor(Color(hex: hex)), at: CGPoint(x: x, y: y - 6 * w), anchor: .bottomLeading)
+        }
+    }
+
+    /// Lessons: a graduation cap, its tassel swinging.
+    private static func mortarboard(_ ctx: GraphicsContext, _ w: Double) {
+        ctx.shape("M72 60Q100 46 128 60V72Q100 62 72 72Z", 0x26323a)
+        ctx.shape("M100 33L156 49L100 65L44 49Z", 0x26323a)
+        ctx.shape("M100 30L156 46L100 62L44 46Z", 0x37464f)
+        ctx.line("M100 46L148 50L\(148 + 4 * w) 78", 0xffc83d, 3.5)
+        ctx.dot(148 + 4 * w, 80, 5, 0xffc83d)
+        ctx.dot(100, 46, 4.5, 0xffc83d)
+    }
+
+    /// Lessons: a rolled diploma held up, tied in red.
+    private static func diploma(_ ctx: inout GraphicsContext, _ w: Double) {
+        let d = ctx.about(160, 122, turn: -35 + 8 * w)
+        d.box(130, 116, 60, 20, 10, 0xe3d3b0)
+        d.box(130, 112, 60, 20, 10, 0xfff8ea)
+        d.box(156, 110, 9, 24, 2, 0xef4136)
+        arm(&ctx, 158, 134, -30)
+    }
+
+    /// 0 to 1 and back once a loop, `phase` of a loop late.
+    private static func twinkle(_ t: Double, _ phase: Double) -> CGFloat { 0.5 + 0.5 * sin(2 * .pi * (t + phase)) }
+
+    /// A four-pointed sparkle of radius `r`.
+    private static func sparkle(_ ctx: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ hex: UInt32) {
+        guard r > 0.5 else { return }
+        let q = r * 0.25
+        ctx.fill(Path { p in
+            p.move(to: CGPoint(x: x, y: y - r))
+            p.addQuadCurve(to: CGPoint(x: x + r, y: y), control: CGPoint(x: x + q, y: y - q))
+            p.addQuadCurve(to: CGPoint(x: x, y: y + r), control: CGPoint(x: x + q, y: y + q))
+            p.addQuadCurve(to: CGPoint(x: x - r, y: y), control: CGPoint(x: x - q, y: y + q))
+            p.addQuadCurve(to: CGPoint(x: x, y: y - r), control: CGPoint(x: x - q, y: y - q))
+        }, with: .color(Color(hex: hex)))
     }
 
     // MARK: Shapes

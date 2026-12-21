@@ -209,8 +209,8 @@ struct RootView: View {
             case .home: HomeView(path: path, cards: shown)
             case .review: ReviewView(path: path, cards: shown)
             case .lessons: LessonsView(path: path, cards: shown, level: $level)
-            // Saved was a menu page, so it brings no stack of its own: the tab gives it one, with the tabs' bar.
-            case .saved: NavigationStack(path: path) { SavedView().rootChrome(.saved).appDestinations() }
+            // Chat has no stack of its own: the tab gives it one, with the tabs' bar.
+            case .chat: NavigationStack(path: path) { ChatView() }
             case .search: SearchView(path: path)
             }
         }
@@ -570,6 +570,7 @@ private struct Sidebar: View {
                 row("Practice") { IconView(icon: .practice, size: 28) }.tag(Item.page(.practice))
                 row("Radicals") { IconView(icon: .radicals, size: 28) }.tag(Item.page(.radicals))
                 row("Pronunciation") { IconView(icon: .speaker, size: 28) }.tag(Item.page(.pronunciation))
+                row("Saved") { IconView(icon: .bookmark, size: 28) }.tag(Item.page(.saved))
                 row("Stats") { IconView(icon: .chart, size: 28) }.tag(Item.page(.stats))
                 row("Achievements") { IconView(icon: .trophy, size: 28) }.tag(Item.page(.achievements))
                 row("Settings") { IconView(icon: .gear, size: 28) }.tag(Item.page(.settings))
@@ -634,6 +635,8 @@ private struct MenuPanel: View {
                     row("Radicals", "Parts of characters", .radicals, .radicals)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Pronunciation", "Tones and pinyin", .speaker, .pronunciation)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    row("Saved", "Words you saved", .bookmark, .saved)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Stats", "Study time and progress", .chart, .stats)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)

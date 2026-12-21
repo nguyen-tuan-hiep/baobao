@@ -169,7 +169,8 @@ struct StrokeSequence: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 6) {
+                IconView(icon: .brush, size: 24)
                 Text("\(Text("Stroke order").font(.ui(.headline, .heavy)))\(Text(shapes.isEmpty ? "" : " · \(shapes.count) stroke\(shapes.count == 1 ? "" : "s")").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary))")
                 Spacer(minLength: 0)
                 if let hidden {

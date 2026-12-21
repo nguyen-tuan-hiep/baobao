@@ -43,6 +43,7 @@ struct BaobaoApp: App {
         Achievements.selfCheck()
         ReviewArchive.selfCheck()
         WordMemory.selfCheck()
+        Gemini.selfCheck()
         Task.detached(priority: .background) { Optimizer.selfCheck() } // seconds in a Debug build
     }
     #endif

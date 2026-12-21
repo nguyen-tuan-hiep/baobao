@@ -22,7 +22,7 @@ struct LessonsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     let lessons = books.flatMap(\.lessons)
-                    PageHeader(eyebrow: "New HSK 3.0 · \(lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count)/\(lessons.count) lessons", title: "Lessons", pose: .brush)
+                    PageHeader(eyebrow: "New HSK 3.0 · \(lessons.filter { $0.words.allSatisfy { learned.contains($0.id) } }.count)/\(lessons.count) lessons", title: "Lessons", pose: .graduate)
                     if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned) } else { FinishedHero() }
                     HStack {
                         SectionTitle(text: "Levels")
@@ -508,6 +508,7 @@ struct LessonDetailView: View {
                         }
                     }
                 }
+                LessonPassage(lesson: lesson, book: book, open: $open)
                 if let next = nextLesson { NextLesson(lesson: next.lesson, book: next.book).padding(.top, 6) }
             }
             .foregroundStyle(Ink.label)
@@ -634,7 +635,6 @@ private struct WordCard: View {
     let showPinyin: Bool
     /// Marks the word learned; without it the card has no circle (a proper noun, shown but not studied).
     var toggle: (() -> Void)? = nil
-    @State private var bursts = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
@@ -655,31 +655,7 @@ private struct WordCard: View {
                     Text(word.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
-                if let toggle { Button(action: toggle) {
-                    ZStack {
-                        if learned {
-                            // Stamped on: lands from large and faint, with one small bounce.
-                            CheckTick(size: 20).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(Color(hex: Palette.grass), in: .circle)
-                                .transition(.asymmetric(insertion: .scale(scale: 1.35).combined(with: .opacity), removal: .opacity))
-                        } else {
-                            Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                .transition(.opacity)
-                        }
-                    }
-                    .animation(.snappy(duration: 0.2, extraBounce: 0.12), value: learned)
-                    .overlay { if bursts > 0 { Burst(reach: 70).id(bursts) } }
-                    .onChange(of: learned) { _, on in if on { bursts += 1 } }
-                    .frame(width: 38, height: 38)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.press)
-                .padding(.trailing, -3).padding(.bottom, -3)
-                .accessibilityLabel(learned ? "Learned" : "Not learned")
-                .accessibilityHint("Double tap to change")
-                }
+                if let toggle { LearnedCheck(learned: learned, toggle: toggle).padding(.trailing, -3).padding(.bottom, -3) }
             }
         }
         .padding(14)
@@ -687,6 +663,63 @@ private struct WordCard: View {
         .glassCard(radius: 22, tint: learned ? Palette.grass : nil)
         .contentShape(.rect(cornerRadius: 22))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The learned circle: dashed while not, a green tick stamped on with a burst once it is.
+struct LearnedCheck: View {
+    let learned: Bool
+    let toggle: () -> Void
+    @State private var bursts = 0
+    var body: some View {
+        Button(action: toggle) {
+            ZStack {
+                if learned {
+                    // Stamped on: lands from large and faint, with one small bounce.
+                    CheckTick(size: 20).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(hex: Palette.grass), in: .circle)
+                        .transition(.asymmetric(insertion: .scale(scale: 1.35).combined(with: .opacity), removal: .opacity))
+                } else {
+                    Circle().strokeBorder(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .transition(.opacity)
+                }
+            }
+            .animation(.snappy(duration: 0.2, extraBounce: 0.12), value: learned)
+            .overlay { if bursts > 0 { Burst(reach: 70).id(bursts) } }
+            .onChange(of: learned) { _, on in if on { bursts += 1 } }
+            .frame(width: 38, height: 38)
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(learned ? "Learned" : "Not learned")
+        .accessibilityHint("Double tap to change")
+    }
+}
+
+/// A course word's learned circle, on its own: it reads and changes the word's card.
+private struct WordLearned: View {
+    let word: Word
+    let lessonId: String
+    @Query private var cards: [Card]
+    @Environment(\.modelContext) private var context
+
+    init(word: Word, lessonId: String) {
+        self.word = word
+        self.lessonId = lessonId
+        let id = word.id
+        _cards = Query(filter: #Predicate { $0.wordId == id })
+    }
+
+    var body: some View {
+        let learned = !cards.isEmpty
+        LearnedCheck(learned: learned) {
+            withAnimation(.snappy(duration: 0.25)) {
+                if learned { Progress.forget([word.id], cards: cards, in: context) }
+                else { Progress.learn([word], lessonId: lessonId, existing: [], in: context) }
+            }
+        }
     }
 }
 
@@ -775,10 +808,14 @@ struct WordSheet: View {
                     Text(word.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 let hanzi = Text(word.hanzi).font(.han(chars.count > 2 ? 48 : 64))
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 16) { hanzi.lineLimit(1); reading; Spacer(minLength: 0) }
-                    VStack(alignment: .leading, spacing: 8) { hanzi.lineLimit(1).minimumScaleFactor(0.5); reading }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // A course word's learned circle level with the word, under the close button.
+                HStack(alignment: .center, spacing: 8) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 16) { hanzi.lineLimit(1); reading; Spacer(minLength: 0) }
+                        VStack(alignment: .leading, spacing: 8) { hanzi.lineLimit(1).minimumScaleFactor(0.5); reading }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if savable, let lesson = Catalog.wordIndex[word.id]?.lesson { WordLearned(word: word, lessonId: lesson.id).padding(.trailing, -4) }
                 }
                 .padding(.top, 8)
 
@@ -806,6 +843,7 @@ struct WordSheet: View {
                     .frame(maxWidth: .infinity)
                     StrokeSequence(char: char, hidden: writing ? $orderHidden : nil)
                 }
+                if radical == nil { WordAI(word: word) }
                 if savable { WordMemory(wordId: word.id) }
             }
             .foregroundStyle(Ink.label)

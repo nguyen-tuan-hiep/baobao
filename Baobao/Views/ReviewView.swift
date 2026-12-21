@@ -722,7 +722,10 @@ private struct Flashcard: View {
                     if let e = word.emoji { Text(e).font(.ui(.title2, .semibold)) }
                 }
                 .layoutPriority(1)
-                SpeakButton(text: word.hanzi, size: 40 * k)
+                HStack(spacing: 12) {
+                    SpeakButton(text: word.hanzi, size: 40 * k)
+                    AIButton(word: word, size: 40 * k)
+                }
                 Spacer(minLength: 0)
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: true))

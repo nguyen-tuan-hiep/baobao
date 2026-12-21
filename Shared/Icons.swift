@@ -32,6 +32,7 @@ enum Icon: String, CaseIterable {
     case printer, eye, eyeOff, sliders
     case practice, trophy
     case copyGlyph, trace
+    case ai, aiGlyph, translate, translateOff, brush, me
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -171,8 +172,25 @@ enum Icon: String, CaseIterable {
             c.shape("M13 38Q3 38 3 28Q3 20 11 19Q13 7 25 7Q36 7 38 18Q46 19 46 28Q46 38 36 38Z", 0x84d8ff)
             c.line("M16 18Q18 13 24 13", 0xffffff, 3)
         case .sync:
-            c.line("M40 21Q36 9 24 9Q14 9 10 17", 0x1cb0f6, 6); c.shape("M4 14L17 13L10 25Z", 0x1cb0f6)
-            c.line("M8 27Q12 39 24 39Q34 39 38 31", 0x58cc02, 6); c.shape("M44 34L31 35L38 23Z", 0x58cc02)
+            // Two arrows chasing round one circle, blue over the top and green under, each on a darker edge.
+            for (from, to, face, edge) in [(200.0, 330.0, 0x1cb0f6, 0x1899d6), (20.0, 150.0, 0x58cc02, 0x58a700)] as [(Double, Double, UInt32, UInt32)] {
+                for (dy, hex) in [(2.5, edge), (0, face)] as [(CGFloat, UInt32)] {
+                    let o = CGPoint(x: 24, y: 23 + dy), r: CGFloat = 15
+                    var arc = Path()
+                    arc.addArc(center: o, radius: r, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false)
+                    c.stroke(arc, with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    // The head at the arc's end, pointing on round the circle.
+                    let a = to * .pi / 180, p = CGPoint(x: o.x + r * cos(a), y: o.y + r * sin(a))
+                    let t = CGPoint(x: -sin(a), y: cos(a)), n = CGPoint(x: cos(a), y: sin(a))
+                    var head = Path()
+                    head.move(to: CGPoint(x: p.x + 8 * t.x, y: p.y + 8 * t.y))
+                    head.addLine(to: CGPoint(x: p.x + 8 * n.x - 2 * t.x, y: p.y + 8 * n.y - 2 * t.y))
+                    head.addLine(to: CGPoint(x: p.x - 8 * n.x - 2 * t.x, y: p.y - 8 * n.y - 2 * t.y))
+                    head.closeSubpath()
+                    c.fill(head, with: .color(Color(hex: hex)))
+                    c.stroke(head, with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+                }
+            }
         case .upload, .download:
             c.line("M8 30V40H40V30", 0x7d8c96, 6)
             let a = self == .upload ? c : c.about(24, 18, sy: -1)
@@ -232,6 +250,44 @@ enum Icon: String, CaseIterable {
             c.shape("M11 8Q11 5 14 5H34Q37 5 37 8V19Q37 33 24 33Q11 33 11 19Z", 0xe6a800)
             c.shape("M11 6Q11 3 14 3H34Q37 3 37 6V17Q37 30 24 30Q11 30 11 17Z", 0xffc800)
             c.fill(Icon.softStar(24, 15.5, 6.3), with: .color(Color(hex: 0xffffff)))
+        case .ai:
+            // A big lilac sparkle that twinkles, with a small yellow one and a pink dot: made by AI.
+            let s = c.about(20, 27, sx: 1 + 0.05 * w, sy: 1 + 0.05 * w)
+            s.fill(Icon.sparkle(20, 29, 17), with: .color(Color(hex: 0xa568cc))); s.fill(Icon.sparkle(20, 27, 17), with: .color(Color(hex: 0xce82ff)))
+            s.fill(Icon.sparkle(17, 23, 5), with: .color(Color(hex: 0xf0d4ff)))
+            c.about(37, 11, sx: 1 - 0.12 * w, sy: 1 - 0.12 * w).fill(Icon.sparkle(37, 11, 9), with: .color(Color(hex: 0xffc800)))
+            c.dot(39, 36, 3.5, 0xff86d0)
+        case .aiGlyph:
+            // The sparkles in white, for a coloured key (AIButton) or the green pill.
+            c.fill(Icon.sparkle(20, 27, 17), with: .color(.white))
+            var small = c; small.opacity = 0.8; small.fill(Icon.sparkle(37, 11, 9), with: .color(.white)); small.dot(39, 36, 3.5, 0xffffff)
+        case .me:
+            // The learner across from Baobao in a chat: a round-faced kid in a blue top, drawn like the other icons,
+            // each part on a darker edge with a light highlight.
+            c.shape("M5 48Q5 33 24 33Q43 33 43 48Z", 0x1899d6); c.shape("M5 46Q5 31 24 31Q43 31 43 46Z", 0x1cb0f6)
+            c.shape("M18 31.5L24 38.5L30 31.5Z", 0xffffff)
+            c.dot(11, 20, 3.2, 0xf3b98a); c.dot(37, 20, 3.2, 0xf3b98a)
+            c.dot(24, 20.5, 13, 0xf3b98a); c.dot(24, 19, 13, 0xffd9b3)
+            c.shape("M10.5 19Q9.5 5.5 24 5.5Q38.5 5.5 37.5 19Q35.5 12 28.5 11.5Q25 15.5 17 15Q13 15 10.5 19Z", 0x26323a)
+            c.shape("M10.5 17Q9.5 4 24 4Q38.5 4 37.5 17Q35.5 10.5 28.5 10Q25 14 17 13.5Q13 13.5 10.5 17Z", 0x37464f)
+            c.line("M16.5 8.5Q19.5 6.8 23.5 6.8", 0x5b6b75, 2.4)
+            c.dot(19, 21, 2.2, 0x37464f); c.dot(29, 21, 2.2, 0x37464f)
+            c.dot(19.7, 20.2, 0.75, 0xffffff); c.dot(29.7, 20.2, 0.75, 0xffffff)
+            c.oval(15, 25.5, 2.8, 1.7, 0xffa8a8); c.oval(33, 25.5, 2.8, 1.7, 0xffa8a8)
+            c.line("M21.5 26Q24 28.6 26.5 26", 0x37464f, 1.8)
+        case .translate, .translateOff:
+            // 文 on a blue card, A on a green one: Chinese into your language.
+            c.box(3, 5, 28, 29, 7, 0x1899d6); c.box(3, 5, 28, 27, 7, 0x1cb0f6)
+            c.line("M10 13H24M17 9.5V13M11.5 13Q13 23 24 26M22.5 13Q21 23 10 26", 0xffffff, 3)
+            c.box(21, 19, 24, 26, 7, 0x58a700); c.box(21, 19, 24, 24, 7, 0x58cc02)
+            c.line("M27.5 37.5L33 24.5L38.5 37.5M29.5 33H36.5", 0xffffff, 3.2)
+            if self == .translateOff { c.line("M8 42L40 6", 0xffffff, 10); c.line("M8 42L40 6", 0xff4b4b, 5.5) }
+        case .brush:
+            // A writing brush whose tip has just laid an orange stroke, as the stroke-order tiles show the next one.
+            c.line("M10 42H40", 0xff9600, 4.5)
+            c.line("M42 6L25 24", 0x8a4b2a, 7); c.line("M41.5 4.5L24.5 22.5", 0xdc8a5a, 6)
+            c.line("M26.5 21.5L22.5 25.5", 0xffc800, 8)
+            c.shape("M19 24Q25 28 24 31Q20 38 8 40Q12 31 19 24Z", 0x4b4b4b); c.shape("M19 24Q23 26.5 22.5 29Q18 35 8 40Q13 31 19 24Z", 0x777777)
         case .warning:
             c.shape("M20 8Q24 2 28 8L45 37Q48 44 41 44H7Q0 44 3 37Z", 0xe6a800); c.shape("M20 6Q24 0 28 6L45 34Q48 41 41 41H7Q0 41 3 34Z", 0xffc800)
             c.line("M24 15V26", 0x7a4a00, 5.5); c.dot(24, 34, 3.2, 0x7a4a00)
@@ -247,6 +303,17 @@ enum Icon: String, CaseIterable {
         var lit = f; lit.clip(to: SVGPath.parse(body)); lit.translateBy(x: -2.4, y: -0.8); lit.shape(body, outer)
         f.about(13, 28, turn: -4 * w, sy: 1 + 0.12 * sin(2 * .pi * (t + 0.3)))
             .shape("M13 14C14.3 17.2 17.9 18.6 17.9 22.6C17.9 25.4 15.7 27.4 13 27.4C10.3 27.4 8.1 25.4 8.1 22.6C8.1 19.7 10.8 17.8 13 14Z", core)
+    }
+
+    /// A four-point sparkle with curved sides, `r` from its middle to a tip.
+    static func sparkle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+        var p = Path(), k = r * 0.16
+        p.move(to: CGPoint(x: x, y: y - r))
+        p.addQuadCurve(to: CGPoint(x: x + r, y: y), control: CGPoint(x: x + k, y: y - k))
+        p.addQuadCurve(to: CGPoint(x: x, y: y + r), control: CGPoint(x: x + k, y: y + k))
+        p.addQuadCurve(to: CGPoint(x: x - r, y: y), control: CGPoint(x: x - k, y: y + k))
+        p.addQuadCurve(to: CGPoint(x: x, y: y - r), control: CGPoint(x: x - k, y: y - k))
+        return p
     }
 
     /// A plump five-point star.

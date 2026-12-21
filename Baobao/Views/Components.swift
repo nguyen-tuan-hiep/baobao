@@ -5,8 +5,8 @@ import SwiftData
 
 enum AppTab: String, CaseIterable, Hashable {
     /// Search is last: the system sets it apart from the bar, in a circle of its own.
-    case home, review, lessons, saved, search
-    var title: String { ["Home", "Review", "Lessons", "Saved", "Search"][AppTab.allCases.firstIndex(of: self)!] }
+    case home, review, lessons, chat, search
+    var title: String { ["Home", "Review", "Lessons", "Chat", "Search"][AppTab.allCases.firstIndex(of: self)!] }
 }
 
 /// A callback the root passes down the environment. Always equal to itself: the root makes a new one on every redraw,
@@ -19,7 +19,7 @@ struct Action<Input>: Equatable {
 }
 
 /// Pages reached from the slide-out menu; they open on top of the current tab.
-enum MenuPage: String, Hashable { case practice, radicals, pronunciation, stats, achievements, settings, optimize }
+enum MenuPage: String, Hashable { case practice, radicals, pronunciation, saved, stats, achievements, settings, optimize }
 
 struct MenuPageView: View {
     let page: MenuPage
@@ -30,6 +30,7 @@ struct MenuPageView: View {
             case .practice: PracticeView()
             case .radicals: RadicalsView()
             case .pronunciation: PronunciationView()
+            case .saved: SavedView()
             case .stats: StatsView()
             case .achievements: AchievementsView()
             case .settings: SettingsView()
@@ -48,6 +49,7 @@ struct MenuPageView: View {
         case .practice: .practice
         case .radicals: .radicals
         case .pronunciation: .speaker
+        case .saved: .bookmark
         case .stats: .chart
         case .achievements: .trophy
         case .settings: .gear

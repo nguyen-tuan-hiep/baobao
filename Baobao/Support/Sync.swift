@@ -134,14 +134,14 @@ import UIKit
 
     fileprivate static let keyService = "app.baobao.hanyu.sync", previousService = "app.baobao.hanyu.sync.previous"
 
-    fileprivate static func stored(_ service: String) -> String? {
+    static func stored(_ service: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecReturnData as String: true]
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    private static func store(_ value: String?, _ service: String) {
+    static func store(_ value: String?, _ service: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         SecItemDelete(q as CFDictionary)
         guard let value else { return }

@@ -9,7 +9,7 @@ struct PronunciationView: View {
         // A menu page now: it opens over the current tab, in that tab's stack.
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation", pose: .lantern)
+                PageHeader(eyebrow: "Tones and pinyin", title: "Pronunciation", pose: .tones)
                 SectionTitle(text: "The tones")
                 // A plain Grid: the lazy one misjudged the last row with one card, which then spilled over the section below.
                 // A lone last card spans the row instead of leaving half of it empty.
