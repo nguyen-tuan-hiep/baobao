@@ -10,8 +10,9 @@ struct AISettingsView: View {
     @State private var perMinute = ""
 
     var body: some View {
-        // Only models that answered: failed tries (retired models, model tests) aren't use.
-        let today = ai.usage(days: 1).filter { $0.value.requests > 0 }, month = ai.usage(days: 30).filter { $0.value.requests > 0 }
+        // Only models that answered, and only those the picker offers: tests of other models aren't use.
+        let today = ai.usage(days: 1).filter { $0.value.requests > 0 && Gemini.suits($0.key) }
+        let month = ai.usage(days: 30).filter { $0.value.requests > 0 && Gemini.suits($0.key) }
         Form {
             Group {
                 Section {
@@ -32,6 +33,16 @@ struct AISettingsView: View {
                     Text("Explains words with example sentences in the How to Write sheet. The key stays in this device's Keychain; it isn't synced or backed up.")
                 }.font(.ui(.footnote)) }
 
+                Section {
+                    // Off and greyed where the device can't: the footer says why.
+                    Toggle(isOn: $ai.onDevice) { Label("Apple Intelligence", icon: .ai) }
+                        .disabled(!OnDevice.available && !ai.onDevice)
+                } header: { Text("On This Device") } footer: { Group {
+                    if let why = OnDevice.unavailableReason { Text(why) }
+                    else if !OnDevice.speaksVietnamese { Text("Apple Intelligence on this device doesn't write Vietnamese yet, so its answers may fail or read poorly.") }
+                    else { Text("Free, offline and private: no key and no daily limit. Instead of Gemini when on. A smaller model than Gemini: check Hán Việt readings and look-alikes against the course.") }
+                }.font(.ui(.footnote)) }
+
                 if ai.key != nil {
                     Section {
                         if ai.checking {
@@ -42,13 +53,12 @@ struct AISettingsView: View {
                             Picker(selection: $ai.model) {
                                 ForEach(ai.models) { Text($0.displayName ?? $0.id).tag($0.id) }
                             } label: { Label("Model", icon: .sliders) }
-                            Button("Test Models Again", icon: .sync) { Task { await ai.test(again: true) } }
                         }
                     } header: { Text("Model") } footer: { Group {
                         if let error = ai.lastError { Text(error).foregroundStyle(.red) }
                         else { Text("Only models that answered a test request from this key are listed: one request each, once a week. Lighter models (Flash-Lite) usually allow the most free requests a day.\(ai.model.isEmpty ? "" : " Now: \(ai.model).")") }
                     }.font(.ui(.footnote)) }
-                    .task { if ai.models.isEmpty { await ai.loadModels() } }
+                    .task { if ai.models.isEmpty || ai.stale { await ai.loadModels() } }
 
                     if !ai.model.isEmpty {
                         let used = today[ai.model]?.requests ?? 0, limit = ai.limit(ai.model)
@@ -88,7 +98,6 @@ struct AISettingsView: View {
             .listRowBackground(Ink.group)
         }
         .tint(Ink.label)
-        .modifier(ReadableList())
         .scrollContentBackground(.hidden)
         .background(Ink.paper)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -155,21 +164,21 @@ struct WordAI: View {
             HStack {
                 HStack(spacing: 6) { IconView(icon: .ai, size: 24); Text("Ask AI").font(.ui(.headline, .heavy)) }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if answer != nil && !asking && ai.key != nil {
+                if answer != nil && !asking && ai.ready {
                     AITools { AILink("Ask Again", icon: .sync) { ask() } }
                 }
             }
             VStack(alignment: .leading, spacing: 14) {
                 if asking && answer == nil { Loading(size: 40).frame(maxWidth: .infinity) }
                 if let answer { content(answer) }
-                else if ai.key == nil {
+                else if !ai.ready {
                     Text("Add a free Gemini key in Settings › AI to get an explanation, example sentences and a memory tip for this word.")
                         .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
                 } else if !asking {
                     Button { ask() } label: { Label { Text("Explain This Word") } icon: { IconView(icon: .aiGlyph, size: 24) } }.buttonStyle(.inkPillFull)
                 }
                 if let error { Text(error).font(.ui(.footnote, .semibold)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
-                if ai.key != nil, let limit = ai.limit(ai.model) {
+                if !ai.usesOnDevice, ai.key != nil, let limit = ai.limit(ai.model) {
                     let used = ai.usage(days: 1)[ai.model]?.requests ?? 0
                     Text("\(used) / \(limit.perDay) free requests today").font(.ui(.caption, .semibold)).foregroundStyle(used >= limit.perDay ? .red : Ink.secondary)
                 }
@@ -178,7 +187,7 @@ struct WordAI: View {
         }
         .task(id: word.id) {
             answer = Gemini.kept(word.id); error = nil
-            if auto && answer == nil && ai.key != nil { ask() }
+            if auto && answer == nil && ai.ready { ask() }
         }
     }
 
@@ -265,7 +274,7 @@ struct AIButton: View {
     var size: CGFloat = 40
     @State private var open = false
     var body: some View {
-        if Gemini.shared.key != nil {
+        if Gemini.shared.ready {
             Button { open = true } label: { IconView(icon: .aiGlyph, size: size * 0.6).frame(width: size, height: size) }
                 .buttonStyle(Chunky(face: Color(hex: Palette.grape), edge: Palette.edge(Palette.grape),
                                     shape: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous), depth: 3))
@@ -317,7 +326,7 @@ struct LessonPassage: View {
     private var ai: Gemini { .shared }
 
     var body: some View {
-        if ai.key != nil {
+        if ai.ready {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Read").font(.ui(.title3, .heavy)).accessibilityAddTraits(.isHeader)

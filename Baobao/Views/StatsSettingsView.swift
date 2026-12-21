@@ -451,14 +451,12 @@ struct SettingsView: View {
             : "One notification at \(clock(reminderTime)) on days with words to review."
         let defaults = retention == Settings.defaultRetention && maxInterval == Settings.defaultMaxInterval && learnAhead == Settings.defaultLearnAhead
             && newPerDay == Settings.defaultNewPerDay
-        Form {
-            Group {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .settings).padding(.bottom, 10)
+                FormStack {
                 Section {
                     dialRow("Daily goal", .target, "\(goal) min", .goal)
-                } header: {
-                    // No header insets, so it sits where the other pages' headers do.
-                    PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .settings)
-                        .textCase(nil).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
                 }
 
                 Section {
@@ -479,7 +477,6 @@ struct SettingsView: View {
                 } footer: { Group {
                     Text(reminders ? blocked ?? when : when)
                 }.font(.ui(.footnote)) }
-                .task(id: phase) { await checkNotifications() }
 
                 Section {
                     dialRow("Desired retention", .brain, Self.percent(retention), .retention)
@@ -487,7 +484,7 @@ struct SettingsView: View {
                     dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
                     dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
                     NavigationLink { OptimizeView() } label: {
-                        LabeledContent { Text(optimizing) } label: { Label("Optimize", icon: .sliders) }
+                        LabeledContent { HStack(spacing: 8) { Text(optimizing); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) } } label: { Label("Optimize", icon: .sliders) }
                     }
                     .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
                     Button("Restore Defaults", icon: .reset) {
@@ -509,7 +506,10 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { AISettingsView() } label: {
                         LabeledContent {
-                            Text(Gemini.shared.key == nil ? "Off" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
+                            HStack(spacing: 8) {
+                                Text(Gemini.shared.usesOnDevice ? "On Device" : Gemini.shared.key == nil ? "Off" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
+                                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                            }
                         } label: { Label("Gemini", icon: .ai) }
                     }
                 } header: { Text("AI") } footer: { Group {
@@ -545,19 +545,18 @@ struct SettingsView: View {
                 } header: { Text("Data") } footer: { Group {
                     Text("A JSON file in the same format as the web app, so you can move progress between them. Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0").")
                 }.font(.ui(.footnote)) }
+                }
+                .font(.ui(.body, .bold))
             }
-            .font(.ui(.body, .bold))
-            .listRowBackground(Ink.group)
-            .listItemTint(Color(hex: Palette.accent))
+            .page()
         }
         .tint(Ink.label)
         .toggleStyle(SwitchToggleStyle(tint: Palette.switchOn))
+        // On the page, not the reminders section: FormStack redraws sections, and a section's own task may not run.
+        .task(id: phase) { await checkNotifications() }
         .contentMargins(.bottom, 90, for: .scrollContent)
-        .modifier(ReadableList())
         .onGeometryChange(for: Bool.self) { $0.size.width + $0.safeAreaInsets.leading > $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { wide = $0 }
-        .scrollContentBackground(.hidden)
         .background(Ink.paper)
-        .contentMargins(.top, 0, for: .scrollContent)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $dial) { dialSheet($0) }

@@ -30,6 +30,11 @@ private struct HeavyIcon: LabelStyle {
     }
 }
 
+/// No press look at all: for rows whose own card shows the result at once (picked, or the page it opens).
+struct StillStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 /// Press feedback for tiles that are links.
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

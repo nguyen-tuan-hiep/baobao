@@ -17,6 +17,9 @@ struct ChatView: View {
     @FocusState private var blank: Int?
     /// A new chat opened from the box, with its question.
     @State private var asked: Route?
+    /// Picking chats to delete several, or all, at once.
+    @State private var selecting = false
+    @State private var picked: Set<UUID> = []
 
     /// A chat's page; a new chat's id is not among the kept ones until its first question is sent.
     struct Route: Hashable { let id: UUID; var question: String? = nil }
@@ -26,12 +29,15 @@ struct ChatView: View {
         var lead: String
         var tail = ""
         var list = false
+        /// The blank is a sentence, asked in quotes: “…” nói bằng tiếng Trung thế nào?
+        var quote = false
         /// How it reads in the card, the blanks drawn as lines.
         var shown: String { [lead, list ? "___ và ___" : "___", tail].filter { !$0.isEmpty }.joined(separator: " ") }
         /// The question once the blanks are filled.
         func question(_ fills: [String]) -> String {
             let f = fills.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            let middle = f.count < 2 ? f.joined() : f.dropLast().joined(separator: ", ") + " và " + f.last!
+            var middle = f.count < 2 ? f.joined() : f.dropLast().joined(separator: ", ") + " và " + f.last!
+            if quote, !middle.isEmpty { middle = "“\(middle)”" }
             return [lead, middle, tail].filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
@@ -41,24 +47,23 @@ struct ChatView: View {
         Template(lead: "Phân biệt", list: true),
         Template(lead: "Cách dùng"),
         Template(lead: "Đặt câu với"),
-        Template(lead: "", tail: "nói bằng tiếng Trung thế nào?"),
+        Template(lead: "", tail: "nói bằng tiếng Trung thế nào?", quote: true),
     ]
 
     var body: some View {
         Group {
-            if ai.key == nil { setup } else { list }
+            if !ai.ready { setup } else { list }
         }
         .rootChrome(.chat)
         .appDestinations()
         .toolbar {
-            if ai.key != nil {
+            if ai.ready {
                 // The model, the key and today's free requests, one tap from the chats.
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { AISettingsView() } label: { IconView(icon: .gear, size: 26) }.accessibilityLabel("AI Settings")
                 }
             }
         }
-        .navigationDestination(for: Route.self) { ChatThread(id: $0.id, first: $0.question, chats: $chats, askingIn: $askingIn, typed: typed) }
         .navigationDestination(item: $asked) { ChatThread(id: $0.id, first: $0.question, chats: $chats, askingIn: $askingIn, typed: typed) }
     }
 
@@ -66,7 +71,7 @@ struct ChatView: View {
         VStack(spacing: 16) {
             LiveBaobao(.searching, size: 110)
             Text("Chat with Baobao").font(.ui(.title2, .heavy))
-            Text("Add a free Gemini API key in Settings, then ask Baobao anything about Chinese.")
+            Text("Add a free Gemini API key in Settings, or turn on Apple Intelligence there, then ask Baobao anything about Chinese.")
                 .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
             NavigationLink { AISettingsView() } label: {
                 Label { Text("Set Up Gemini") } icon: { IconView(icon: .key, size: 24) }
@@ -76,61 +81,62 @@ struct ChatView: View {
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Laid out as Saved is: a grouped List of raised rows, swiped left to delete.
+    /// Laid out as Saved is: raised rows in a ScrollView, held to delete. Not a List: beside the iPad sidebar
+    /// a List took the sidebar's width only at the end of its slide, and jumped.
     private var list: some View {
-        List {
-            Group {
-                Section {
-                    ForEach(chats.sorted { $0.updated > $1.updated }) { chat in
-                        row(chat)
-                            .swipeActions {
-                                // Not role: .destructive, which would take the row away before the alert is answered.
-                                Button { confirmDelete(chat) } label: { Glyph.image("trash", size: 24, white: true) }.tint(.red).accessibilityLabel("Delete")
-                            }
-                            .contextMenu {
-                                Button(role: .destructive) { confirmDelete(chat) } label: { Label("Delete", menuGlyph: "trash") }
-                            }
-                    }
-                } header: {
-                    VStack(alignment: .leading, spacing: 24) {
-                        // A List's first section header sits 10 points lower than a ScrollView's top: pulled up to line up with the other tabs.
-                        PageHeader(eyebrow: "Ask anything about Chinese", title: "Chat", pose: .ai).padding(.top, -10)
-                        if !chats.isEmpty { SectionTitle(text: "Recent", trailing: "\(chats.count)") }
-                    }
-                    .textCase(nil).padding(.horizontal, -16).padding(.bottom, 4)
-                } footer: {
-                    if !chats.isEmpty { Text("Swipe left on a chat to delete it.").font(.ui(.footnote)) }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 24) {
+                    PageHeader(eyebrow: "Ask anything about Chinese", title: "Chat", pose: .ai)
+                    if !chats.isEmpty { recentTitle }
+                }
+                .padding(.bottom, 4)
+                // A tap off the box lets it go, and the starters with it. Only here: on the rows it took their taps.
+                .contentShape(.rect)
+                .onTapGesture { boxFocused = false; blank = nil }
+                ForEach(chats.sorted { $0.updated > $1.updated }) { chat in
+                    row(chat)
+                        .padding(.horizontal, 16).padding(.vertical, 6)
+                        .background(RaisedRow(picked: selecting && picked.contains(chat.id)))
+                        .contextMenu {
+                            Button(role: .destructive) { confirmDelete(chat) } label: { Label("Delete", menuGlyph: "trash") }
+                        }
+                }
+                if !chats.isEmpty && !selecting {
+                    Text("Tap Select to delete several chats, or touch and hold one.").font(.ui(.footnote)).foregroundStyle(Ink.secondary)
+                        .padding(.horizontal, 16).padding(.top, 4)
                 }
             }
-            .listRowBackground(RaisedRow())
-            .listRowSeparator(.hidden)
+            .page()
         }
-        .listRowSpacing(8)
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(24)
-        .modifier(ReadableList())
-        .scrollContentBackground(.hidden)
-        .contentMargins(.top, 0, for: .scrollContent)
         .background(Ink.paper)
-        .scrollDismissesKeyboard(.interactively)
-        // A tap anywhere off the box lets it go, and the starters with it.
-        .simultaneousGesture(TapGesture().onEnded { boxFocused = false; blank = nil })
-        .safeAreaInset(edge: .bottom) { ask }
-        // As Saved: a List under the automatic title mode keeps room for a large title above the header.
+        .scrollDismissesKeyboard(.immediately)
+        // Over the list, not an inset: the starters opening and closing then never relay the list out under the glass.
+        .contentMargins(.bottom, 80, for: .scrollContent)
+        .sensoryFeedback(.selection, trigger: picked)
+        .overlay(alignment: .bottom) {
+            if selecting {
+                SelectActions(total: chats.count, picked: picked.count, toggleAll: {
+                withAnimation(.smooth(duration: 0.2)) { picked = picked.count == chats.count ? [] : Set(chats.map(\.id)) }
+            }, delete: confirmDeletePicked)
+                // Both fade where they stand: sliding down, the bar crossed the box fading in under it.
+                .transition(.opacity)
+            } else { ask.transition(.opacity) }
+        }
+        // Outside the overlay, so the box's place on screen moves on the same curve as what is inside it.
+        // The keyboard's own curve: the starters mostly open and close with it, and on another curve the glass
+        // shrank against the keyboard's slide.
+        .animation(.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500), value: showsStarters)
+        .animation(.smooth(duration: 0.35), value: draft.isEmpty)
+        // As Saved: no title in the bar; the page draws its own header.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// The starters in one glass card over the box: a tap puts one in the box, to be finished and sent.
+    /// The starters, grown out of the box's own glass: a tap puts one in the box, to be finished and sent.
     private var starters: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Try asking").font(.ui(.subheadline, .heavy)).foregroundStyle(Ink.secondary)
-                Spacer()
-                Button { withAnimation(.smooth) { startersClosed = true } } label: { Glyph("clear", size: 22) }
-                    .buttonStyle(.press).accessibilityLabel("Close")
-            }
-            .padding(.bottom, 4)
+        // No title, little space between: the starters cover as few chats as they can.
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Self.starters, id: \.self) { t in
                 // The template takes the box's place, the cursor in its first blank.
                 Button { use(t) } label: {
@@ -141,86 +147,133 @@ struct ChatView: View {
                 .buttonStyle(.press)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
-        .readable()
+        .padding(.bottom, 2)
     }
 
-    /// The box under the page that starts a new chat, as a chat's own box sits under its messages.
+    /// While the box is tapped and still empty, until closed; typing puts them away.
+    private var showsStarters: Bool { boxFocused && draft.isEmpty && template == nil && !startersClosed }
+
+    /// The box under the page that starts a new chat, as a chat's own box sits under its messages: the starters,
+    /// the field and Send in one glass, which grows up to hold the starters and shrinks back when they close.
     private var ask: some View {
-        VStack(spacing: 10) {
-            // Shown while the box is tapped and still empty, until closed; typing puts them away.
-            if boxFocused && draft.isEmpty && template == nil && !startersClosed { starters.transition(.opacity.combined(with: .move(edge: .bottom))) }
-            box
+        VStack(alignment: .leading, spacing: 0) {
+            // Always there, only folded: the glass then resizes as one shape instead of jumping when a view leaves it.
+            starters.padding(.horizontal, 6).padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: showsStarters ? nil : 0, alignment: .top)
+                .opacity(showsStarters ? 1 : 0)
+                .clipped()
+                .allowsHitTesting(showsStarters)
+                .accessibilityHidden(!showsStarters)
+            // The field stays while a template is in, only hidden: clearing the template then hands the keyboard
+            // straight to it, instead of letting it go and taking it back.
+            ZStack(alignment: .topLeading) {
+                TextField("Ask Baobao…", text: $draft, axis: .vertical)
+                    .font(.ui(.body, .semibold)).lineLimit(1...5)
+                    .focused($boxFocused)
+                    .frame(minHeight: 24)
+                    // Full size even when hidden: a field of no height can't take the keyboard.
+                    .opacity(template == nil ? 1 : 0).allowsHitTesting(template == nil)
+                    .accessibilityHidden(template != nil)
+                if let template { filling(template) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Room for the controls (76) and a gap.
+            .padding(.leading, 6).padding(.vertical, 6).padding(.trailing, 84)
         }
-        .animation(.smooth, value: boxFocused && draft.isEmpty && template == nil && !startersClosed)
-        .padding(.top, 4)
+        // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
+        .overlay(alignment: .bottomTrailing) { controls }
+        .askGlass()
+        // A tap on the glass around the field types in it, or in the template's first empty blank.
+        .onTapGesture {
+            if template != nil { blank = fills.firstIndex { $0.isEmpty } ?? 0 } else { boxFocused = true }
+        }
+        .padding(.top, 4).padding(.bottom, 8)
+        .readable()
     }
 
-    private var box: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            Group {
-                if let template { filling(template) } else {
-                    HStack(alignment: .center, spacing: 8) {
-                        TextField("Ask Baobao…", text: $draft, axis: .vertical)
-                            .font(.ui(.body, .semibold)).lineLimit(1...5)
-                            .focused($boxFocused)
-                        // Typed text clears from here; an empty box opens the templates, when they are not showing.
-                        if !draft.isEmpty {
-                            Button { draft = ""; boxFocused = true } label: { Glyph("clear", size: 20) }
-                                .buttonStyle(.press).accessibilityLabel("Clear")
-                        } else if !(boxFocused && !startersClosed) {
-                            Button { withAnimation(.smooth) { startersClosed = false }; boxFocused = true } label: { Glyph("sparkle", size: 20).foregroundStyle(Palette.accentInk) }
-                                .buttonStyle(.press).accessibilityLabel("Show templates")
-                        }
+    /// Two fixed places, so nothing is added or taken away and all moves in one animation: Send on the right,
+    /// and one button that is ✕ in Send's place while the starters show on an empty box, then slides left to clear
+    /// typed text as Send comes in; on an empty box with the starters closed it is ✨.
+    private var controls: some View {
+        let question = template.map { $0.question(fills) } ?? draft
+        let ready = !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (template == nil || fills.allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) && askingIn == nil
+        let filled = template != nil || !draft.isEmpty
+        return ZStack(alignment: .trailing) {
+            SendButton(ready: ready) { start(question); template = nil }
+                .opacity(showsStarters ? 0 : 1).scaleEffect(showsStarters ? 0.5 : 1)
+                .allowsHitTesting(!showsStarters).accessibilityHidden(showsStarters)
+            Button {
+                // Next turn of the run loop, out of the tap's own transaction: changed inside it, the tapped button
+                // was moved apart from the rest and drifted up or down before settling.
+                Task {
+                    if showsStarters { startersClosed = true }
+                    else if template != nil {
+                        // The keyboard moves to the field first; the template goes once it has: taken away while its
+                        // blank still held the keyboard, the keyboard went down and came back.
+                        boxFocused = true
+                        Task { template = nil }
                     }
+                    else if filled { draft = ""; boxFocused = true }
+                    else { startersClosed = false; boxFocused = true }
                 }
+            } label: {
+                // Both drawn, one faded: a glyph swapped in would be placed apart from the slide.
+                ZStack {
+                    Glyph("clear", size: 22).opacity(showsStarters || filled ? 1 : 0)
+                    Glyph("sparkle", size: 20).foregroundStyle(Palette.accentInk).opacity(showsStarters || filled ? 0 : 1)
+                }
+                .frame(width: 36, height: 36).contentShape(.rect)
             }
-            .padding(.horizontal, 16).padding(.vertical, 11)
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
-            let question = template.map { $0.question(fills) } ?? draft
-            let ready = !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && (template == nil || fills.allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) && askingIn == nil
-            Button { start(question); template = nil } label: {
-                Glyph("arrow", size: 20).foregroundStyle(.white).rotationEffect(.degrees(-90)).frame(width: 44, height: 44)
-            }
-            .buttonStyle(Chunky(face: ready ? Color(hex: Palette.sky) : Ink.fill, edge: ready ? Palette.edge(Palette.sky) : Ink.cardEdge, shape: Circle(), depth: 3))
-            .disabled(!ready)
-            .accessibilityLabel("Send")
+            // Plain: .press's hover effect is drawn apart from the view and lags behind the glass as it resizes.
+            .buttonStyle(.plain)
+            .offset(x: showsStarters ? 0 : -40)
+            .accessibilityLabel(showsStarters ? "Close templates" : template != nil ? "Clear template" : filled ? "Clear" : "Show templates")
         }
-        .padding(.vertical, 8)
-        .readable()
+        .frame(width: 76, alignment: .trailing)
     }
 
     /// The template's words with a small field for each blank, wrapping as a sentence does.
     private func filling(_ t: Template) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Flow(spacing: 6, lineSpacing: 8) {
-                if !t.lead.isEmpty { Text(t.lead) }
-                ForEach(fills.indices, id: \.self) { i in
-                    if i > 0 { Text(i == fills.count - 1 ? "và" : ",").padding(.leading, i == fills.count - 1 ? 0 : -4) }
-                    TextField("…", text: $fills[i])
-                        .focused($blank, equals: i)
-                        .fixedSize()
-                        .frame(minWidth: 36)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Color(hex: Palette.sky).opacity(0.18), in: .rect(cornerRadius: 8, style: .continuous))
-                        .foregroundStyle(Palette.accentInk)
-                        .submitLabel(i == fills.count - 1 ? .done : .next)
-                        .onSubmit { blank = i + 1 < fills.count ? i + 1 : nil }
-                }
-                if t.list {
-                    Button { fills.append(""); Task { blank = fills.count - 1 } } label: { Glyph("plus", size: 16).foregroundStyle(Palette.accentInk) }
-                        .buttonStyle(.press).accessibilityLabel("Add a word")
-                }
-                if !t.tail.isEmpty { Text(t.tail) }
+        Flow(spacing: 6, lineSpacing: 8) {
+            if !t.lead.isEmpty { Text(t.lead) }
+            ForEach(fills.indices, id: \.self) { i in
+                if i > 0 { Text(i == fills.count - 1 ? "và" : ",").padding(.leading, i == fills.count - 1 ? 0 : -4) }
+                // The hidden text sizes the field: a word keeps it short, a sentence wraps it to the box's width.
+                Text(fill(i).wrappedValue.isEmpty ? "…" : fill(i).wrappedValue).opacity(0).padding(.trailing, 4)
+                    .frame(minWidth: 36, alignment: .leading)
+                    .overlay(alignment: .topLeading) {
+                        TextField("…", text: fill(i), axis: .vertical).focused($blank, equals: i)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(Color(hex: Palette.sky).opacity(0.18), in: .rect(cornerRadius: 8, style: .continuous))
+                    .foregroundStyle(Palette.accentInk)
+                    .submitLabel(i == fills.count - 1 ? .done : .next)
+                    // A field that wraps takes Return as a new line: it moves to the next blank instead.
+                    .onChange(of: fill(i).wrappedValue) { _, new in
+                        guard new.contains("\n") else { return }
+                        fill(i).wrappedValue = new.replacingOccurrences(of: "\n", with: "")
+                        blank = i + 1 < fills.count ? i + 1 : nil
+                    }
             }
-            .font(.ui(.body, .semibold))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Back to free text.
-            Button { template = nil; Task { boxFocused = true } } label: { Glyph("clear", size: 20) }
-                .buttonStyle(.press).accessibilityLabel("Clear template")
+            if t.list {
+                Button { fills.append(""); Task { blank = fills.count - 1 } } label: { Glyph("plus", size: 16).foregroundStyle(Palette.accentInk) }
+                    .buttonStyle(.press).accessibilityLabel("Add a word")
+                // Takes back a blank added by mistake; two always stay.
+                if fills.count > 2 {
+                    Button { fills.removeLast(); blank = nil } label: { Glyph("minus", size: 16).foregroundStyle(Palette.accentInk) }
+                        .buttonStyle(.press).accessibilityLabel("Remove the last word")
+                }
+            }
+            if !t.tail.isEmpty { Text(t.tail) }
         }
+        .font(.ui(.body, .semibold))
+    }
+
+    /// Blank `i`, read safely: a blank's row is drawn once more after − takes it away.
+    private func fill(_ i: Int) -> Binding<String> {
+        Binding { i < fills.count ? fills[i] : "" } set: { if i < fills.count { fills[i] = $0 } }
     }
 
     private func use(_ t: Template) {
@@ -233,7 +286,36 @@ struct ChatView: View {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, askingIn == nil else { return }
         draft = ""
+        // Let go of the box first: iOS gives it the keyboard back on return while its focus reads false, and then
+        // tapping it or ✨ shows no templates.
+        boxFocused = false; blank = nil
         asked = Route(id: UUID(), question: question)
+    }
+
+    /// "Recent", with the controls to pick chats and delete them.
+    private var recentTitle: some View {
+        HStack(alignment: .center) {
+            Text("Recent").font(.display(22, .heavy)).foregroundStyle(Ink.label).accessibilityAddTraits(.isHeader)
+            Spacer()
+            SelectBar(selecting: $selecting, total: chats.count, picked: picked.count, toggleAll: {
+                withAnimation(.smooth(duration: 0.2)) { picked = picked.count == chats.count ? [] : Set(chats.map(\.id)) }
+            }, delete: confirmDeletePicked)
+        }
+        .padding(.top, 8)
+        .onChange(of: selecting) { picked = []; boxFocused = false; blank = nil }
+    }
+
+    private func confirmDeletePicked() {
+        let n = picked.count
+        confirmDestructive(n == 1 ? "Delete this chat?" : n == chats.count ? "Delete all chats?" : "Delete \(n) chats?",
+                           message: "Their messages are deleted from this device.", action: n == 1 ? "Delete Chat" : "Delete \(n) Chats") {
+            withAnimation(.smooth) {
+                chats.removeAll { picked.contains($0.id) }
+                Gemini.savedChats = chats
+                picked = []
+                selecting = false
+            }
+        }
     }
 
     private func confirmDelete(_ chat: Gemini.Chat) {
@@ -246,7 +328,14 @@ struct ChatView: View {
     }
 
     private func row(_ chat: Gemini.Chat) -> some View {
-        NavigationLink(value: Route(id: chat.id)) {
+        // A button, not a link: the box lets go of the keyboard first, or iOS hands it back on return with the
+        // box's focus reading false, and the templates no longer open.
+        Button {
+            boxFocused = false; blank = nil
+            if selecting {
+                withAnimation(.smooth(duration: 0.2)) { if picked.contains(chat.id) { picked.remove(chat.id) } else { picked.insert(chat.id) } }
+            } else { asked = Route(id: chat.id) }
+        } label: {
             HStack(spacing: 14) {
                 IconView(icon: .ai, size: 34).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
@@ -256,13 +345,19 @@ struct ChatView: View {
                 }
                 Spacer(minLength: 8)
                 if askingIn == chat.id { Loading(size: 22) }
-                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                // The pick circle takes the chevron's place, so the row doesn't move.
+                Group {
+                    if selecting { PickMark(on: picked.contains(chat.id)) } else { Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) }
+                }
+                .frame(width: 26)
             }
             .padding(.top, 8).padding(.bottom, 12)
             .contentShape(.rect)
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        // The system's press dimmed the whole row for a moment on every pick.
+        .buttonStyle(StillStyle())
         .foregroundStyle(Ink.label)
+        .accessibilityAddTraits(selecting && picked.contains(chat.id) ? .isSelected : [])
     }
 }
 
@@ -314,16 +409,24 @@ private struct ChatThread: View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    bubble(.init(fromUser: false, text: "Chào bạn! Mình là Baobao 🥟 Bạn muốn hỏi gì về tiếng Trung nào?"))
-                    ForEach(messages) { bubble($0).id($0.id) }
-                    if askingIn == id {
-                        if typed.shown.isEmpty { HStack(alignment: .top, spacing: 8) { avatar; Loading(size: 28).padding(10) }.id("asking") }
-                        else { bubble(.init(fromUser: false, text: typed.shown)).id("typing") }
-                    }
+                    Bubble(m: .init(fromUser: false, text: "Chào bạn! Mình là Baobao 🥟 Bạn muốn hỏi gì về tiếng Trung nào?"))
+                    ForEach(messages) { Bubble(m: $0).id($0.id) }
+                    if askingIn == id { TypingRow(typed: typed, scroll: scroll) }
                     if let error {
                         Text(error).font(.ui(.footnote, .semibold)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        if let question = messages.last, question.fromUser {
+                            Button { send(question.text, again: true) } label: {
+                                HStack(spacing: 6) { IconView(icon: .sync, size: 20); Text("Ask Again").font(.ui(.subheadline, .bold)) }
+                                    .foregroundStyle(Ink.label).padding(.horizontal, 14).padding(.vertical, 9)
+                            }
+                            .buttonStyle(.plain)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                        }
                     }
-                    if let limit = ai.limit(ai.model) {
+                    if ai.usesOnDevice {
+                        Text("Answered on this device · \(OnDevice.name)")
+                            .font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary).frame(maxWidth: .infinity)
+                    } else if let limit = ai.limit(ai.model) {
                         let used = ai.usage(days: 1)[ai.model]?.requests ?? 0
                         Text("\(used) / \(limit.perDay) free requests today · \(ai.model)")
                             .font(.ui(.caption, .semibold)).foregroundStyle(used >= limit.perDay ? .red : Ink.secondary)
@@ -335,96 +438,48 @@ private struct ChatThread: View {
                 .readable()
             }
             .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
+            // Not interactively: the box under the messages didn't follow the finger, and jumped down at the end.
+            // Any scroll puts the keyboard away on its own curve, the box riding it.
+            .scrollDismissesKeyboard(.immediately)
+            // A short chat doesn't scroll: a swipe down puts the keyboard away there too.
+            .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.height > 40 { typing = false } })
             .safeAreaInset(edge: .bottom) { composer }
             .onChange(of: messages.count) { withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) } }
             .onChange(of: asking) { withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: typed.shown) { scroll.scrollTo("end", anchor: .bottom) }
             .onAppear { scroll.scrollTo("end", anchor: .bottom) }
         }
     }
 
+    /// As the Chat tab's box: the field and Send in one glass.
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask Baobao…", text: $draft, axis: .vertical)
-                .font(.ui(.body, .semibold)).lineLimit(1...5)
-                .focused($typing)
-                .padding(.horizontal, 16).padding(.vertical, 11)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
-            let ready = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !asking
-            Button { send(draft) } label: {
-                Glyph("arrow", size: 20).foregroundStyle(.white).rotationEffect(.degrees(-90)).frame(width: 44, height: 44)
+            HStack(alignment: .center, spacing: 8) {
+                TextField("Ask Baobao…", text: $draft, axis: .vertical)
+                    .font(.ui(.body, .semibold)).lineLimit(1...5)
+                    .focused($typing)
+                if !draft.isEmpty {
+                    Button { draft = ""; typing = true } label: { Glyph("clear", size: 20) }
+                        .buttonStyle(.press).accessibilityLabel("Clear")
+                }
             }
-            .buttonStyle(Chunky(face: ready ? Color(hex: Palette.sky) : Ink.fill, edge: ready ? Palette.edge(Palette.sky) : Ink.cardEdge, shape: Circle(), depth: 3))
-            .disabled(!ready)
-            .accessibilityLabel("Send")
+            .padding(.leading, 6).padding(.vertical, 6)
+            SendButton(ready: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !asking) { send(draft) }
         }
-        .padding(.vertical, 8)
+        .askGlass()
+        .padding(.top, 4).padding(.bottom, 8)
         .readable()
     }
 
-    private var avatar: some View {
-        LiveBaobao(mood: .happy, size: 40).frame(width: 36, height: 36).accessibilityHidden(true)
-    }
-
-    /// The learner, across from Baobao.
-    private var me: some View {
-        IconView(icon: .me, size: 34).frame(width: 36, height: 36).accessibilityHidden(true)
-    }
-
-    private func bubble(_ m: Gemini.Message) -> some View {
-        let text = (try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)
-        return HStack(alignment: .top, spacing: 6) {
-            if m.fromUser { Spacer(minLength: 0) } else { avatar }
-            VStack(alignment: .leading, spacing: 10) {
-                Text(text).font(.ui(.body, .medium)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(m.examples ?? [], id: \.self) { example($0) }
-            }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .modifier(GlassCard(radius: 18, tint: m.fromUser ? Palette.sky : nil))
-                .padding(.bottom, GlassCard.depth)
-            if m.fromUser { me } else { Spacer(minLength: 0) }
-        }
-    }
-
-    /// An example as the word sheet shows one: the sentence, its pinyin and meaning, and a speaker.
-    private func example(_ e: Gemini.ChatExample) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(linked(e.tokens)).font(.han(22))
-                Text(e.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
-                Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            SpeakButton(text: e.hanzi, size: 36, plain: true)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
-    }
-
-    /// The sentence with its course words as links, underlined so they show they can be tapped.
-    private func linked(_ tokens: [String]) -> AttributedString {
-        tokens.reduce(into: AttributedString()) { out, token in
-            var piece = AttributedString(token)
-            if let w = Dialogue.byHanzi[token], let url = URL(string: "baobao-word:\(w.id)") {
-                piece.link = url
-                piece.foregroundColor = Ink.label
-                piece.underlineStyle = .single
-                piece.underlineColor = UIColor(Color(hex: Palette.accent))
-            }
-            out += piece
-        }
-    }
-
-    private func send(_ text: String) {
+    /// Asks `text`; `again` asks the last question once more, after an error, without adding it a second time.
+    private func send(_ text: String, again: Bool = false) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !asking else { return }
-        let earlier = messages
-        // A new chat is kept from its first question on.
-        if !chats.contains(where: { $0.id == id }) { chats.append(Gemini.Chat(id: id)) }
-        add(.init(fromUser: true, text: question))
+        let earlier = again ? Array(messages.dropLast()) : messages
+        if !again {
+            // A new chat is kept from its first question on.
+            if !chats.contains(where: { $0.id == id }) { chats.append(Gemini.Chat(id: id)) }
+            add(.init(fromUser: true, text: question))
+        }
         draft = ""; error = nil; askingIn = id
         let t = typed
         t.received = ""; t.shown = ""
@@ -463,6 +518,98 @@ private struct ChatThread: View {
     }
 }
 
+/// One message. Equatable, so a message already shown isn't drawn again while the next one is typed.
+private struct Bubble: View, Equatable {
+    let m: Gemini.Message
+
+    static var avatar: some View {
+        LiveBaobao(mood: .happy, size: 40).frame(width: 36, height: 36).accessibilityHidden(true)
+    }
+
+    /// The learner, across from Baobao.
+    private var me: some View {
+        IconView(icon: .me, size: 34).frame(width: 36, height: 36).accessibilityHidden(true)
+    }
+
+    var body: some View {
+        let text = (try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)
+        return HStack(alignment: .top, spacing: 6) {
+            if m.fromUser { Spacer(minLength: 0) } else { Self.avatar }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(text).font(.ui(.body, .medium)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let passage = m.passage { passageCard(passage) }
+                ForEach(m.examples ?? [], id: \.self) { example($0) }
+            }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .modifier(GlassCard(radius: 18, tint: m.fromUser ? Palette.sky : nil))
+                .padding(.bottom, GlassCard.depth)
+            if m.fromUser { me } else { Spacer(minLength: 0) }
+        }
+    }
+
+    /// A requested paragraph stays together in one reading card instead of becoming separate example cards.
+    private func passageCard(_ p: Gemini.ChatPassage) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(linked(p.tokens)).font(.han(22))
+                Text(p.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
+                Text(p.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            SpeakButton(text: p.hanzi, size: 36, plain: true)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    /// An example as the word sheet shows one: the sentence, its pinyin and meaning, and a speaker.
+    private func example(_ e: Gemini.ChatExample) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(linked(e.tokens)).font(.han(22))
+                Text(e.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
+                Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            SpeakButton(text: e.hanzi, size: 36, plain: true)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    /// The sentence with its course words as links, underlined so they show they can be tapped.
+    private func linked(_ tokens: [String]) -> AttributedString {
+        tokens.reduce(into: AttributedString()) { out, token in
+            var piece = AttributedString(token)
+            if let w = Dialogue.byHanzi[token], let url = URL(string: "baobao-word:\(w.id)") {
+                piece.link = url
+                piece.foregroundColor = Ink.label
+                piece.underlineStyle = .single
+                piece.underlineColor = UIColor(Color(hex: Palette.accent))
+            }
+            out += piece
+        }
+    }
+
+}
+
+/// Baobao's answer as it is typed: the only row drawn again with each letter.
+private struct TypingRow: View {
+    let typed: Typing
+    let scroll: ScrollViewProxy
+
+    var body: some View {
+        Group {
+            if typed.shown.isEmpty { HStack(alignment: .top, spacing: 8) { Bubble.avatar; Loading(size: 28).padding(10) }.id("asking") }
+            else { Bubble(m: .init(fromUser: false, text: typed.shown)).id("typing") }
+        }
+        .onChange(of: typed.shown) { scroll.scrollTo("end", anchor: .bottom) }
+    }
+}
+
 /// Baobao's answer as it comes and the part of it shown, kept by the Chat tab: the thread's page may be built anew
 /// while he answers, and its own state with it.
 @Observable final class Typing {
@@ -480,14 +627,15 @@ struct Flow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (i, p) in rows(bounds.width, subviews).places.enumerated() {
-            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: .unspecified)
+        let r = rows(bounds.width, subviews)
+        for (i, p) in r.places.enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + p.x, y: bounds.minY + p.y), proposal: ProposedViewSize(r.sizes[i]))
         }
     }
 
     /// Each view's place, each row's views centred on the row's height.
-    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (places: [CGPoint], size: CGSize) {
-        var places: [CGPoint] = [], row: [(Int, CGSize)] = []
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (places: [CGPoint], sizes: [CGSize], size: CGSize) {
+        var places: [CGPoint] = [], sizes: [CGSize] = [], row: [(Int, CGSize)] = []
         var x: CGFloat = 0, y: CGFloat = 0, widest: CGFloat = 0
         func close() {
             let h = row.map(\.1.height).max() ?? 0
@@ -495,13 +643,45 @@ struct Flow: Layout {
             y += h + lineSpacing; row = []
         }
         for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
+            var s = v.sizeThatFits(.unspecified)
+            // Too wide for a row (a long sentence): it wraps to the row's width.
+            if s.width > width { s = v.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            sizes.append(s)
             if x > 0, x + s.width > width { widest = max(widest, x - spacing); close(); x = 0 }
             places.append(CGPoint(x: x, y: 0)); row.append((places.count - 1, s))
             x += s.width + spacing
         }
         widest = max(widest, x - spacing)
         if !row.isEmpty { close() }
-        return (places, CGSize(width: max(widest, 0), height: max(y - lineSpacing, 0)))
+        return (places, sizes, CGSize(width: max(widest, 0), height: max(y - lineSpacing, 0)))
+    }
+}
+
+/// Send, a round button inside the ask box's glass: grey until there is a question to send.
+private struct SendButton: View {
+    let ready: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Glyph("arrow", size: 18).foregroundStyle(ready ? .white : Ink.tertiary).rotationEffect(.degrees(-90))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(ready ? Color(hex: Palette.sky) : Ink.fill))
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .animation(.smooth(duration: 0.2), value: ready)
+        .disabled(!ready)
+        .accessibilityLabel("Send")
+    }
+}
+
+private extension View {
+    /// The ask box's one glass, in the Chat tab and in each chat. Not interactive: a tap in the field would
+    /// light the whole glass up just as the starters open it.
+    func askGlass() -> some View {
+        padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6)
+            // The whole glass takes taps: its empty parts would otherwise pass them to the chat row behind.
+            .contentShape(.rect(cornerRadius: 24, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
     }
 }

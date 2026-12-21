@@ -7,7 +7,7 @@ import Observation
 @MainActor @Observable final class Gemini {
     static let shared = Gemini()
 
-    struct Model: Decodable, Hashable, Identifiable {
+    struct Model: Codable, Hashable, Identifiable {
         let name: String // "models/gemini-…"
         let displayName: String?
         let supportedGenerationMethods: [String]?
@@ -69,7 +69,19 @@ import Observation
         didSet { Sync.store(key, Self.keyService); if key != oldValue { checked = [:]; Self.d.removeObject(forKey: Self.checkedKey) } }
     }
     var model: String { didSet { Self.d.set(model, forKey: Self.modelKey) } }
-    var models: [Model] = []
+    /// Answer with Apple Intelligence on this device instead of Gemini, where it is available.
+    var onDevice = UserDefaults.standard.bool(forKey: "aiOnDevice") { didSet { Self.d.set(onDevice, forKey: "aiOnDevice") } }
+    /// Apple Intelligence answers now: chosen and available here.
+    var usesOnDevice: Bool { onDevice && OnDevice.available }
+    /// Something can answer: Apple Intelligence, or Gemini with a key.
+    var ready: Bool { usesOnDevice || key != nil }
+    /// The models that answered their test, kept so Settings shows them at once after a cold start, without asking Google again.
+    var models: [Model] = (UserDefaults.standard.data(forKey: Gemini.modelsKey)).flatMap { try? JSONDecoder().decode([Model].self, from: $0) } ?? [] {
+        didSet { Self.d.set(try? JSONEncoder().encode(models), forKey: Self.modelsKey) }
+    }
+    private static let modelsKey = "geminiModels"
+    /// The models were last tested over a week ago: time to list and test them again.
+    var stale: Bool { (Self.d.object(forKey: Self.checkedAtKey) as? Date ?? .distantPast) < Date.now.addingTimeInterval(-7 * 86_400) }
     /// "2026-12-20 gemini-…" → that day's use. Days are Google's: quotas reset at midnight Pacific time.
     private(set) var usage: [String: Usage]
     var lastError: String?
@@ -91,7 +103,7 @@ import Observation
     private static let plainKey = "geminiPlainModels"
     private var plainModels = Set(UserDefaults.standard.stringArray(forKey: Gemini.plainKey) ?? [])
     /// Each model's answer to a test request: true if it answered, false if it can't be used with this key (retired,
-    /// no free quota, or too slow). Checked again after a week, or with Check Again.
+    /// no free quota, or too slow). Checked again after a week.
     private static let checkedKey = "geminiCheckedModels", checkedAtKey = "geminiCheckedAt"
     private var checked = (UserDefaults.standard.dictionary(forKey: Gemini.checkedKey) as? [String: Bool]) ?? [:]
     /// Why each model that failed the test failed, for Settings to show.
@@ -143,7 +155,7 @@ import Observation
     /// JSON with each object's keys in the order the answer is shown: Gemini writes the fields in the schema's order,
     /// so a streamed answer fills in from the top. Keys not ranked follow, sorted.
     nonisolated static func ordered(_ v: Any) -> String {
-        let rank = ["type", "properties", "items", "required", "answer", "title", "meaning", "hanviet", "examples", "similar",
+        let rank = ["type", "properties", "items", "required", "answer", "passage", "title", "meaning", "hanviet", "examples", "similar",
                     "lookalike", "tip", "lines", "speaker", "tokens", "hanzi", "pinyin", "vi", "difference"]
         switch v {
         case let d as [String: Any]:
@@ -257,24 +269,28 @@ import Observation
             } while token != nil
             // Newest first: the list still names retired models (2.5 answers "no longer available to new users").
             // Gemma 4 takes the system instruction and JSON schema too; earlier Gemmas refuse the instruction.
-            // Only models that write text: the list also has image, speech, live-audio, robotics and computer-use ones.
-            let other = ["image", "tts", "audio", "live", "embedding", "robotics", "computer-use", "banana", "transcribe"]
-            listed = all.filter { m in
-                (m.id.hasPrefix("gemini") || m.id.hasPrefix("gemma-4")) && (m.supportedGenerationMethods ?? []).contains("generateContent")
-                    && !other.contains { m.id.contains($0) }
-            }.sorted { $0.id > $1.id }
+            listed = all.filter { Self.suits($0.id) && ($0.supportedGenerationMethods ?? []).contains("generateContent") }
+                .sorted { $0.id > $1.id }
             lastError = nil
         } catch { lastError = error.localizedDescription; return }
         await test()
     }
 
+    /// Only Flash, Flash-Lite and Gemma 4 suit short answers on a free key: Pro and Omni have no free requests, and
+    /// the rest write images, speech or audio.
+    nonisolated static func suits(_ id: String) -> Bool {
+        let other = ["image", "tts", "audio", "live", "embedding", "robotics", "computer-use", "banana", "transcribe",
+                     "pro", "omni", "customtools"]
+        return ((id.hasPrefix("gemini") && id.contains("flash")) || id.hasPrefix("gemma-4")) && !other.contains { id.contains($0) }
+    }
+
     /// Sends every listed model one tiny request, and keeps in `models` only those that answer: the list Google gives
     /// names retired models, ones with no free quota, and some that take minutes. Each test is one request of that
     /// model's own day; a model already tested this week isn't asked again.
-    func test(again: Bool = false) async {
+    func test() async {
         guard !checking else { return }
         let week = Date.now.addingTimeInterval(-7 * 86_400)
-        if again || (Self.d.object(forKey: Self.checkedAtKey) as? Date ?? .distantPast) < week { checked = [:]; failed = [:] }
+        if (Self.d.object(forKey: Self.checkedAtKey) as? Date ?? .distantPast) < week { checked = [:]; failed = [:] }
         let body = try? JSONSerialization.data(withJSONObject: [
             "contents": [["role": "user", "parts": [["text": "Hi"]]]], "generationConfig": ["maxOutputTokens": 16],
         ])
@@ -304,7 +320,7 @@ import Observation
     /// A model that takes longer than this to say hi is too slow to chat with.
     nonisolated static let testTimeout: TimeInterval = 20
 
-    /// One test request: whether the model works (nil when it was busy, slow or the network failed: tried again next
+    /// One test request: whether the model works (nil when it was slow or the network failed: tried again next
     /// time), what it used, and why it failed.
     nonisolated private static func test(_ r: URLRequest, _ id: String) async -> (String, Bool?, Usage?, String?) {
         do {
@@ -316,8 +332,8 @@ import Observation
                 // Today's or this minute's requests used up still means the model works, when Google names a quota
                 // above 0: a model without free requests answers 429 too, with no quota or a quota of 0.
                 if case Failure.quota(let q) = error, (q?.limit ?? 0) > 0 { return (id, true, Usage(errors: 1), nil) }
-                // "High demand" (503) passes: left out now, asked again the next time the list loads.
-                if case Failure.http(let code, _) = error, code >= 500 { return (id, nil, Usage(errors: 1), error.localizedDescription) }
+                // "High demand" (503) is Google being busy, not the model refusing this key: it's listed.
+                if case Failure.http(let code, _) = error, code >= 500 { return (id, true, Usage(errors: 1), nil) }
                 return (id, false, Usage(errors: 1), error.localizedDescription)
             }
         } catch let e as URLError where e.code == .timedOut { return (id, nil, nil, "No answer in \(Int(testTimeout)) seconds.") }
@@ -330,7 +346,7 @@ import Observation
     }
 
     /// What one generateContent answer said, and what it used.
-    nonisolated static func parse(_ data: Data) throws -> (text: String, usage: Usage) {
+    nonisolated static func parse(_ data: Data) throws -> (text: String, usage: Usage, finish: String?) {
         struct Part: Decodable { let text: String?; let thought: Bool? }
         struct Content: Decodable { let parts: [Part]? }
         struct Candidate: Decodable { let content: Content?; let finishReason: String? }
@@ -341,10 +357,10 @@ import Observation
         let usage = Usage(requests: 1, input: m?.promptTokenCount ?? 0, output: m?.candidatesTokenCount ?? 0, thoughts: m?.thoughtsTokenCount ?? 0)
         let first = r.candidates?.first
         let text = (first?.content?.parts ?? []).filter { $0.thought != true }.compactMap(\.text).joined()
-        return (text, usage)
+        return (text, usage, first?.finishReason)
     }
 
-    private static let instructions = """
+    static let instructions = """
     You help a Vietnamese learner of Mandarin Chinese (New HSK course). Answer in Vietnamese, simply and correctly.
     - meaning: what the word means and how it is used, in 1–3 short sentences.
     - hanviet: the Sino-Vietnamese reading of each character, in order (e.g. 学生 → "học sinh"); empty if none.
@@ -360,7 +376,8 @@ import Observation
     In similar and lookalike: hanzi in simplified Chinese, pinyin with tone marks, vi a short Vietnamese meaning.
     """
 
-    private static let compare: [String: Any] = ["type": "array", "items": [
+    // The counts the instructions ask for, also in the schema: JSON mode holds the model to them.
+    private static let compare: [String: Any] = ["type": "array", "maxItems": 3, "items": [
         "type": "object",
         "properties": ["hanzi": ["type": "string"], "pinyin": ["type": "string"], "vi": ["type": "string"], "difference": ["type": "string"]],
         "required": ["hanzi", "pinyin", "vi", "difference"],
@@ -371,7 +388,7 @@ import Observation
         "properties": [
             "meaning": ["type": "string"],
             "hanviet": ["type": "string"],
-            "examples": ["type": "array", "items": [
+            "examples": ["type": "array", "minItems": 2, "maxItems": 2, "items": [
                 "type": "object",
                 "properties": ["hanzi": ["type": "string"], "pinyin": ["type": "string"], "vi": ["type": "string"]],
                 "required": ["hanzi", "pinyin", "vi"],
@@ -387,8 +404,9 @@ import Observation
     func explain(_ word: Word, level: String?, partial: @escaping (Answer) -> Void = { _ in }) async throws -> Answer {
         let prompt = "Word: \(word.hanzi) (\(word.pinyin))\(level.map { ", \($0)" } ?? ""). Course meaning: \(word.meaning)."
         let blank: [String: Any] = ["meaning": "", "hanviet": "", "examples": [], "tip": "", "similar": [], "lookalike": []]
-        var answer: Answer = try await generate(prompt, instructions: Self.instructions, schema: Self.schema, blank: blank, partial: partial)
-        answer.model = model; answer.date = .now
+        var answer: Answer = usesOnDevice ? try await OnDevice.explain(prompt, partial: partial)
+            : try await generate(prompt, instructions: Self.instructions, schema: Self.schema, blank: blank, partial: partial)
+        answer.model = usesOnDevice ? OnDevice.name : model; answer.date = .now
         Self.keep(answer, as: word.id)
         return answer
     }
@@ -408,7 +426,7 @@ import Observation
         var date: Date? = nil
     }
 
-    private static let passageInstructions = """
+    static let passageInstructions = """
     You write reading practice for a Vietnamese learner of Mandarin Chinese (New HSK course), in simplified Chinese.
     Write a short natural dialogue of 6–10 lines that uses as many of the lesson's new words as fit naturally.
     Choose 2 to 4 speakers to fit the scene: use 3 or 4 when it suits (a class, a family, friends, a shop), not always 2.
@@ -425,7 +443,7 @@ import Observation
         "type": "object",
         "properties": [
             "title": ["type": "string"],
-            "lines": ["type": "array", "items": [
+            "lines": ["type": "array", "minItems": 6, "maxItems": 10, "items": [
                 "type": "object",
                 "properties": [
                     "speaker": ["type": "string"], "tokens": ["type": "array", "items": ["type": "string"]],
@@ -442,9 +460,10 @@ import Observation
         let words = lesson.words.map { "\($0.hanzi) (\($0.pinyin)): \($0.meaning)" }.joined(separator: "\n")
         let names = lesson.properNouns.map { "\($0.hanzi) (\($0.meaning))" }.joined(separator: ", ")
         let prompt = "\(book), lesson \(lesson.number): \(lesson.title)\nNew words:\n\(words)" + (names.isEmpty ? "" : "\nProper nouns: \(names)")
-        var passage: Passage = try await generate(prompt, instructions: Self.passageInstructions, schema: Self.passageSchema,
-                                                  blank: ["title": "", "lines": []], partial: partial)
-        passage.model = model; passage.date = .now
+        var passage: Passage = usesOnDevice ? try await OnDevice.passage(prompt, partial: partial)
+            : try await generate(prompt, instructions: Self.passageInstructions, schema: Self.passageSchema,
+                                 blank: ["title": "", "lines": []], partial: partial)
+        passage.model = usesOnDevice ? OnDevice.name : model; passage.date = .now
         Self.keep(passage, as: "lesson " + lesson.id)
         return passage
     }
@@ -454,6 +473,9 @@ import Observation
                                         partial: @escaping (T) -> Void) async throws -> T {
         let text = try await send([(true, prompt)], instructions: instructions, schema: schema) { if let v: T = Self.partial($0, blank: blank) { partial(v) } }
         guard let json = Self.json(in: text).data(using: .utf8), let out = try? JSONDecoder().decode(T.self, from: json) else {
+            #if DEBUG
+            print("Gemini unreadable reply:", text)
+            #endif
             let failure = Failure.empty("unreadable reply")
             lastError = failure.localizedDescription
             throw failure
@@ -487,8 +509,12 @@ import Observation
         body["generationConfig"] = config
         do {
             sent = sent.filter { $0 > Date.now.addingTimeInterval(-60) } + [.now]
-            let (text, used) = try await Self.streamed(request("models/\(model):streamGenerateContent?alt=sse", body: Data(Self.ordered(body).utf8)), progress)
+            let (text, used, finish) = try await Self.streamed(request("models/\(model):streamGenerateContent?alt=sse", body: Data(Self.ordered(body).utf8)), progress)
             record(used, model: model)
+            // Only STOP means the whole answer came: a stream with no reason was cut off, and MAX_TOKENS, SAFETY and
+            // the like end it mid-JSON, which would otherwise show as an unreadable reply.
+            guard let finish else { throw Failure.empty("cut off before the end, ask again") }
+            guard finish == "STOP" else { throw Failure.empty(finish == "MAX_TOKENS" ? "answer too long" : "stopped: \(finish.lowercased())") }
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.empty("empty reply") }
             lastError = nil
             return text
@@ -524,7 +550,7 @@ import Observation
     }
 
     /// Reads a streamed answer's server-sent events ("data: {…}"), each a piece of the text; the last carries the usage.
-    private static func streamed(_ r: URLRequest, _ progress: (String) -> Void) async throws -> (String, Usage) {
+    private static func streamed(_ r: URLRequest, _ progress: (String) -> Void) async throws -> (String, Usage, String?) {
         let (bytes, response) = try await URLSession.shared.bytes(for: r)
         if (response as? HTTPURLResponse)?.statusCode != 200 {
             var data = Data()
@@ -532,14 +558,16 @@ import Observation
             try check(data, response)
         }
         var text = "", used = Usage(requests: 1)
+        var finish: String?
         for try await line in bytes.lines where line.hasPrefix("data:") {
-            let (piece, u) = try parse(Data(line.dropFirst(5).utf8))
+            let (piece, u, f) = try parse(Data(line.dropFirst(5).utf8))
             if u.input + u.output + u.thoughts > 0 { used = u }
+            if let f { finish = f }
             guard !piece.isEmpty else { continue }
             text += piece
             progress(text)
         }
-        return (text, used)
+        return (text, used, finish)
     }
 
     /// An error that says the model will never answer this key: not found or retired (404, "no longer available"),
@@ -567,11 +595,23 @@ import Observation
         var id = UUID()
         let fromUser: Bool
         let text: String
+        /// A connected reading requested by the learner, shown as one card rather than separate example cards.
+        var passage: ChatPassage? = nil
         /// Baobao's example sentences, shown as cards under the text. Nil in messages kept before there were any.
         var examples: [ChatExample]? = nil
         var date = Date.now
-        /// The message as context for the next question: the text, then each example on a line.
-        var context: String { ([text] + (examples ?? []).map { "\($0.hanzi) (\($0.pinyin)) \($0.vi)" }).joined(separator: "\n") }
+        /// The message as context for the next question: the text, requested passage, then each example on a line.
+        var context: String {
+            ([text] + (passage.map { ["\($0.hanzi) (\($0.pinyin)) \($0.vi)"] } ?? [])
+             + (examples ?? []).map { "\($0.hanzi) (\($0.pinyin)) \($0.vi)" }).joined(separator: "\n")
+        }
+    }
+    struct ChatPassage: Codable, Hashable {
+        /// The entire connected passage, tokenized so course words remain tappable while it wraps as one paragraph.
+        let tokens: [String]
+        let pinyin: String
+        let vi: String
+        var hanzi: String { tokens.joined() }
     }
     struct ChatExample: Codable, Hashable {
         /// The sentence cut into words and punctuation, in order, so the course words in it can be tapped.
@@ -580,18 +620,24 @@ import Observation
         let vi: String
         var hanzi: String { tokens.joined() }
     }
-    private struct ChatReply: Decodable { let answer: String; let examples: [ChatExample] }
+    private struct ChatReply: Decodable { let answer: String; let passage: ChatPassage?; let examples: [ChatExample] }
 
-    private static let chatInstructions = """
+    static let chatInstructions = """
     You are Baobao, a cheerful little steamed bun who teaches Mandarin Chinese to a Vietnamese learner (New HSK course).
     Reply in Vietnamese, warm and brief: at most about 120 words unless asked for more. Write Chinese in simplified
     characters with pinyin (tone marks) in brackets after it, and keep examples at the learner's level, short and natural.
     When asked to tell words apart, say how their use differs. Correct the learner's Chinese gently when they write some.
     You have already greeted the learner: answer straight away, without hello or introducing yourself.
-    - answer: the reply in Vietnamese, without the example sentences. Write each Chinese word in characters, never
+    - answer: the reply in Vietnamese, without the requested passage or example sentences. Write each Chinese word in characters, never
       in pinyin alone, with its pinyin in brackets after it: **因为** (yīnwèi).
       You may use **bold** for the key word; no headings, lists or tables.
+    - passage: when the learner asks for a paragraph, passage, story or other connected Chinese text, put the entire
+      requested text here as one natural continuous passage, not in examples. Follow the requested topic, level and
+      length. tokens: the whole passage split into words and Chinese punctuation, in order; joined they must give the
+      passage exactly. Use no Latin letters or line breaks in tokens. pinyin: pinyin for the whole passage with tone
+      marks. vi: a natural Vietnamese translation. Omit passage when no connected text was requested.
     - examples: 0 to 3 short Chinese example sentences that help, none when the question needs none.
+      Do not put the sentences of a requested passage here.
       tokens: the sentence split into words and punctuation, in order; joined they must give the sentence exactly.
       Tokens are Chinese characters and Chinese punctuation only. pinyin: the whole sentence with tone marks.
       vi: a natural Vietnamese translation.
@@ -601,7 +647,12 @@ import Observation
         "type": "object",
         "properties": [
             "answer": ["type": "string"],
-            "examples": ["type": "array", "items": [
+            "passage": [
+                "type": "object",
+                "properties": ["tokens": ["type": "array", "items": ["type": "string"]], "pinyin": ["type": "string"], "vi": ["type": "string"]],
+                "required": ["tokens", "pinyin", "vi"],
+            ],
+            "examples": ["type": "array", "maxItems": 3, "items": [
                 "type": "object",
                 "properties": ["tokens": ["type": "array", "items": ["type": "string"]], "pinyin": ["type": "string"], "vi": ["type": "string"]],
                 "required": ["tokens", "pinyin", "vi"],
@@ -640,6 +691,7 @@ import Observation
     /// Baobao's answer to `question`, with the 5 messages before it for context.
     /// `partial` gets the answer's text as it is written.
     func reply(to question: String, after earlier: [Message], partial: @escaping (String) -> Void = { _ in }) async throws -> Message {
+        if usesOnDevice { return try await OnDevice.reply(to: question, after: earlier, partial: partial) }
         // The context must open with the user's turn.
         let context = earlier.suffix(5).drop { !$0.fromUser }
         let turns = context.map { (user: $0.fromUser, text: $0.context) } + [(user: true, text: question)]
@@ -647,11 +699,17 @@ import Observation
             if let json = Self.closed($0), let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any], let a = o["answer"] as? String { partial(a) }
         }
         guard let json = Self.json(in: text).data(using: .utf8), let r = try? JSONDecoder().decode(ChatReply.self, from: json) else {
+            #if DEBUG
+            print("Gemini unreadable reply:", text)
+            #endif
             let failure = Failure.empty("unreadable reply")
             lastError = failure.localizedDescription
             throw failure
         }
-        return Message(fromUser: false, text: r.answer.trimmingCharacters(in: .whitespacesAndNewlines),
+        let passage = r.passage.map {
+            ChatPassage(tokens: $0.tokens.map { $0.trimmingCharacters(in: .newlines) }, pinyin: $0.pinyin, vi: $0.vi)
+        }
+        return Message(fromUser: false, text: r.answer.trimmingCharacters(in: .whitespacesAndNewlines), passage: passage,
                        examples: r.examples.map { ChatExample(tokens: $0.tokens.map { $0.trimmingCharacters(in: .newlines) }, pinyin: $0.pinyin, vi: $0.vi) })
     }
 
@@ -706,7 +764,8 @@ import Observation
         {"candidates":[{"content":{"parts":[{"text":"thinking…","thought":true},{"text":"{\"meaning\":\"m\",\"hanviet\":\"học sinh\",\"examples\":[],\"tip\":\"t\"}"}]},"finishReason":"STOP"}],
          "usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":80,"thoughtsTokenCount":30,"totalTokenCount":230}}
         """#
-        let (text, used) = try! parse(Data(sample.utf8))
+        let (text, used, finish) = try! parse(Data(sample.utf8))
+        assert(finish == "STOP", "Gemini finish reason")
         assert(used == Usage(requests: 1, input: 120, output: 80, thoughts: 30) && used.tokens == 230, "Gemini usage")
         assert((try? JSONDecoder().decode(Answer.self, from: Data(text.utf8)))?.hanviet == "học sinh", "Gemini answer skips thoughts")
         assert(day(Date(timeIntervalSince1970: 1_766_214_000)) == "2025-12-19", "Gemini days are Pacific") // 2025-12-20 07:00 UTC

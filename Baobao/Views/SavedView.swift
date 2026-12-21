@@ -7,6 +7,10 @@ struct SavedView: View {
     @Query(filter: #Predicate<WordList> { !$0.removed }, sort: \WordList.created) private var lists: [WordList]
     @Environment(\.modelContext) private var context
     @State private var editing: Editing?
+    /// Picking collections to delete several, or all, at once. Default can't be deleted, so it isn't picked.
+    @State private var selecting = false
+    @State private var picked: Set<String> = []
+    @State private var opened: Pick?
 
     /// The editor sheet: a new collection, or one being edited.
     private enum Editing: Identifiable {
@@ -21,54 +25,53 @@ struct SavedView: View {
         let counts = shown.reduce(into: [String: Int]()) { counts, word in
             for id in word.inLists { counts[id, default: 0] += 1 }
         }
-        // A grouped List: its page and cards are the app's own paper and white, and iOS still draws the swipe
-        // and its grey highlight on the row.
-        List {
-            Group {
-                Section {
-                    row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count)
-                } header: {
-                    PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .saved)
-                        .textCase(nil).padding(.horizontal, -16).padding(.bottom, 10)
+        // Raised rows in a ScrollView, held to edit or delete. Not a List: beside the iPad sidebar a List took
+        // the sidebar's width only at the end of its slide, and jumped.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .saved)
+                    .padding(.bottom, 10)
+                card(row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count))
+                    .disabled(selecting).opacity(selecting ? 0.5 : 1)
+                collectionsTitle.padding(.top, 16).padding(.bottom, 4)
+                // Default: it can't be renamed or deleted.
+                card(row(.standard, icon: "folder", tint: Color(hex: Palette.accent), subtitle: words(counts[WordList.defaultID, default: 0]), count: nil))
+                    .disabled(selecting).opacity(selecting ? 0.5 : 1)
+                ForEach(lists) { list in
+                    card(row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(counts[list.id, default: 0]), count: nil),
+                         picked: selecting && picked.contains(list.id))
+                        .contextMenu {
+                            Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil") }
+                            Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash") }
+                        }
                 }
-                Section {
-                    // Default: no swipe, it can't be renamed or deleted.
-                    row(.standard, icon: "folder", tint: Color(hex: Palette.accent), subtitle: words(counts[WordList.defaultID, default: 0]), count: nil)
-                    ForEach(lists) { list in
-                        row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: words(counts[list.id, default: 0]), count: nil)
-                            .swipeActions {
-                                // Icons only, as Messages does. Not role: .destructive, which would take the row away before the alert is answered.
-                                Button { confirmDelete(list) } label: { Glyph.image("trash", size: 24, white: true) }.tint(.red).accessibilityLabel("Delete")
-                                Button { editing = .edit(list) } label: { Glyph.image("pencil", size: 24, white: true) }.tint(.gray).accessibilityLabel("Edit")
-                            }
-                            .contextMenu {
-                                Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil") }
-                                Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash") }
-                            }
-                    }
-                    Button { editing = .new } label: {
-                        HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .foregroundStyle(Palette.accentInk)
-                } header: {
-                    SectionTitle(text: "Collections", trailing: "\(lists.count + 1)")
-                        .textCase(nil).padding(.horizontal, -16).padding(.bottom, 4)
-                } footer: {
-                    Text(lists.isEmpty ? "Group saved words to review them together." : "Swipe left on a collection to edit or delete it.").font(.ui(.footnote))
+                card(Button { editing = .new } label: {
+                    HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .foregroundStyle(Palette.accentInk))
+                .disabled(selecting).opacity(selecting ? 0.5 : 1)
+                if !selecting {
+                Text(lists.isEmpty ? "Group saved words to review them together." : "Tap Select to delete several collections, or touch and hold one to edit or delete it.")
+                    .font(.ui(.footnote)).foregroundStyle(Ink.secondary)
+                    .padding(.horizontal, 16).padding(.top, 4)
                 }
             }
-            .listRowBackground(RaisedRow())
-            .listRowSeparator(.hidden)
+            .page()
         }
-        .listRowSpacing(8)
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(24)
-        .modifier(ReadableList())
-        .scrollContentBackground(.hidden)
-        .contentMargins(.top, 0, for: .scrollContent)
+        .contentMargins(.bottom, selecting ? 80 : 0, for: .scrollContent)
+        .sensoryFeedback(.selection, trigger: picked)
+        .overlay(alignment: .bottom) {
+            if selecting {
+                SelectActions(total: lists.count, picked: picked.count, toggleAll: {
+                    withAnimation(.smooth(duration: 0.2)) { picked = picked.count == lists.count ? [] : Set(lists.map(\.id)) }
+                }, delete: confirmDeletePicked)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .syncRefreshable()
         .background(Ink.paper)
+        .navigationDestination(item: $opened) { SavedWordsView(pick: $0) }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { e in
@@ -85,6 +88,32 @@ struct SavedView: View {
         return "\(n) \(n == 1 ? "word" : "words")"
     }
 
+    /// "Collections", with the controls to pick collections and delete them. Default can't be, so isn't counted.
+    private var collectionsTitle: some View {
+        HStack(alignment: .center) {
+            Text("Collections").font(.display(22, .heavy)).foregroundStyle(Ink.label).accessibilityAddTraits(.isHeader)
+            Spacer()
+            SelectBar(selecting: $selecting, total: lists.count, picked: picked.count, shown: lists.count + 1, toggleAll: {
+                withAnimation(.smooth(duration: 0.2)) { picked = picked.count == lists.count ? [] : Set(lists.map(\.id)) }
+            }, delete: confirmDeletePicked)
+        }
+        .padding(.top, 8)
+        .onChange(of: selecting) { picked = [] }
+    }
+
+    private func confirmDeletePicked() {
+        let doomed = lists.filter { picked.contains($0.id) }
+        let n = doomed.count
+        confirmDestructive(n == 1 ? "Delete “\(doomed[0].name)”?" : n == lists.count ? "Delete all collections?" : "Delete \(n) collections?",
+                           message: "Words that are in no other collection are unsaved.", action: n == 1 ? "Delete Collection" : "Delete \(n) Collections") {
+            withAnimation(.smooth) {
+                for list in doomed { Progress.remove(list, in: context) }
+                picked = []
+                selecting = false
+            }
+        }
+    }
+
     private func confirmDelete(_ list: WordList) {
         // The same centred alert as Erase All Progress, not a popover pointing at the row.
         confirmDestructive("Delete “\(list.name)”?", message: "Words that are in no other collection are unsaved.", action: "Delete Collection") {
@@ -92,9 +121,21 @@ struct SavedView: View {
         }
     }
 
+    /// One raised row.
+    private func card(_ content: some View, picked: Bool = false) -> some View {
+        content.padding(.horizontal, 16).padding(.vertical, 6).background(RaisedRow(picked: picked))
+    }
+
+    /// One button for both states, so entering Select only swaps the chevron for a pick mark: swapping in another
+    /// view made each row fade out and back in.
     private func row(_ pick: Pick, icon: String, tint: Color?, subtitle: String, count: Int?) -> some View {
-        // A NavigationLink, so the List draws the system's grey, rounded highlight on the row being swiped or tapped.
-        NavigationLink { SavedWordsView(pick: pick) } label: {
+        let list: WordList? = if case .list(let l) = pick { l } else { nil }
+        let on = list.map { picked.contains($0.id) } ?? false
+        return Button {
+            if selecting, let list {
+                withAnimation(.smooth(duration: 0.2)) { if on { picked.remove(list.id) } else { picked.insert(list.id) } }
+            } else { opened = pick }
+        } label: {
             HStack(spacing: 14) {
                 CollectionIcon(symbol: icon, tint: tint, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
@@ -105,24 +146,34 @@ struct SavedView: View {
                 if let count {
                     Text("\(count)").font(.display(20, .heavy)).monospacedDigit()
                 }
-                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                Group {
+                    if selecting && list != nil { PickMark(on: on) } else { Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) }
+                }
+                .frame(width: 26)
             }
             .padding(.top, 8).padding(.bottom, 12)
             .contentShape(.rect)
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        // The system's press dimmed the whole row for a moment on every pick.
+        .buttonStyle(StillStyle())
         .foregroundStyle(Ink.label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
-/// A List row drawn as a raised card of its own.
+/// A row drawn as a raised card of its own.
 struct RaisedRow: View {
+    /// Picked while selecting: edged in the accent, so the picked rows read at a glance.
+    var picked = false
     var body: some View {
         // As round as the section, which clips its first and last rows.
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        // Picked: tinted as the review's Easy button, a pale face on a stronger edge.
+        let face = picked ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : Ink.card
+        let edge = picked ? GlassCard.pastel(Palette.sky, 0.5, 0.5) : Ink.cardEdge
         ZStack {
-            shape.fill(Ink.cardEdge)
-            shape.fill(Ink.card).overlay { shape.strokeBorder(Ink.cardEdge, lineWidth: 2) }.padding(.bottom, GlassCard.depth)
+            shape.fill(edge)
+            shape.fill(face).overlay { shape.strokeBorder(edge, lineWidth: 2) }.padding(.bottom, GlassCard.depth)
         }
     }
 }
@@ -145,6 +196,9 @@ struct SavedWordsView: View {
     @Query(filter: #Predicate<SavedWord> { $0.savedAt != nil }, sort: \SavedWord.savedAt, order: .reverse) private var saved: [SavedWord]
     @Environment(\.modelContext) private var context
     @State private var open: Word?
+    /// Picking words to remove several at once.
+    @State private var selecting = false
+    @State private var picked: Set<String> = []
 
     var body: some View {
         let prefix = Catalog.prefix
@@ -167,6 +221,14 @@ struct SavedWordsView: View {
                     .padding(.vertical, 36).padding(.horizontal, 24)
                     .glassCard()
                 } else {
+                    HStack {
+                        Text("Words").font(.display(22, .heavy)).foregroundStyle(Ink.label).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        SelectBar(selecting: $selecting, total: words.count, picked: picked.count, toggleAll: {
+                            toggleAll(words.map(\.0))
+                        }, delete: { confirmRemove(words.map(\.0)) }, verb: "Remove")
+                    }
+                    .padding(.bottom, -6)
                     LazyVStack(spacing: 0) {
                         ForEach(Array(words.enumerated()), id: \.element.1.word.id) { i, pair in
                             if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84).padding(.trailing, 2) }
@@ -178,6 +240,17 @@ struct SavedWordsView: View {
             }
             .page()
         }
+        .contentMargins(.bottom, selecting ? 80 : 0, for: .scrollContent)
+        .sensoryFeedback(.selection, trigger: picked)
+        .overlay(alignment: .bottom) {
+            if selecting {
+                SelectActions(total: words.count, picked: picked.count, verb: "Remove", toggleAll: {
+                    toggleAll(words.map(\.0))
+                }, delete: { confirmRemove(words.map(\.0)) })
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onChange(of: selecting) { picked = [] }
         .syncRefreshable()
         .background(Ink.paper)
         .navigationTitle("")
@@ -185,9 +258,31 @@ struct SavedWordsView: View {
         .sheet(item: $open) { WordSheet(word: $0) }
     }
 
+    private func toggleAll(_ all: [SavedWord]) {
+        withAnimation(.smooth(duration: 0.2)) { picked = picked.count == all.count ? [] : Set(all.map(\.wordId)) }
+    }
+
+    private func confirmRemove(_ all: [SavedWord]) {
+        let doomed = all.filter { picked.contains($0.wordId) }
+        let n = doomed.count
+        let what = n == 1 ? "1 word" : "\(n) words"
+        confirmDestructive(pick.id == nil ? "Unsave \(what)?" : "Remove \(what) from \(pick.title)?",
+                           message: pick.id == nil ? "They leave every collection." : "Words that are in no other collection are unsaved.",
+                           action: n == 1 ? "Remove Word" : "Remove \(n) Words") {
+            withAnimation(.smooth) {
+                for s in doomed { Progress.save(s.wordId, in: pick.id.map { id in s.inLists.filter { $0 != id } } ?? [], context: context) }
+                picked = []
+                selecting = false
+            }
+        }
+    }
+
     private func row(_ word: Word, lesson: Lesson, book: Book, saved: SavedWord) -> some View {
-        HStack(spacing: 12) {
-            Button { open = word } label: {
+        let on = picked.contains(word.id)
+        return HStack(spacing: 12) {
+            Button {
+                if selecting { withAnimation(.smooth(duration: 0.2)) { if on { picked.remove(word.id) } else { picked.insert(word.id) } } } else { open = word }
+            } label: {
                 HStack(spacing: 14) {
                     Text(word.hanzi).font(.han(word.hanzi.count > 2 ? 22 : 28)).lineLimit(1).minimumScaleFactor(0.5).frame(width: 58)
                     VStack(alignment: .leading, spacing: 2) {
@@ -200,6 +295,12 @@ struct SavedWordsView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.press)
+            .accessibilityAddTraits(selecting && on ? .isSelected : [])
+            if selecting {
+                // Where the speaker and bookmark are, so the row doesn't move.
+                PickMark(on: on).frame(width: 84, alignment: .trailing)
+                    .onTapGesture { withAnimation(.smooth(duration: 0.2)) { if on { picked.remove(word.id) } else { picked.insert(word.id) } } }
+            } else {
             SpeakButton(text: word.hanzi, size: 36, plain: true)
             // From All it unsaves the word; from a collection it leaves that one, unsaved if it was the last.
             Button {
@@ -207,9 +308,12 @@ struct SavedWordsView: View {
             } label: { IconView(icon: .bookmark, size: 26).frame(width: 36, height: 36).contentShape(.rect) }
             .buttonStyle(.press)
             .accessibilityLabel("Remove \(word.hanzi) from \(pick.title)")
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        // Picked: the pale blue of RaisedRow's picked face.
+        .background(selecting && on ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : .clear)
         .foregroundStyle(Ink.label)
     }
 }

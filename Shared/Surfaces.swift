@@ -22,7 +22,7 @@ struct GlassCard: ViewModifier {
     }
 
     /// The colour mixed into white by day and into the dark card at night.
-    private static func pastel(_ hex: UInt32, _ day: CGFloat, _ night: CGFloat) -> Color {
+    static func pastel(_ hex: UInt32, _ day: CGFloat, _ night: CGFloat) -> Color {
         let c = UIColor(hex: hex)
         return Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x202f36).mixed(with: c, night) : UIColor.white.mixed(with: c, day) })
     }

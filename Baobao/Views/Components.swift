@@ -163,21 +163,37 @@ func columns(_ count: Int, spacing: CGFloat) -> [GridItem] {
     Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
 }
 
-/// A List (Settings) kept to the reading width on a wide screen, the scroll bar still at the window's edge.
-struct ReadableList: ViewModifier {
-    @Environment(\.horizontalSizeClass) private var size
-    @State private var width: CGFloat = 0
-    /// What the sidebar covers: the list's margins are measured from under it.
-    @State private var covered: CGFloat = 0
-    func body(content: Content) -> some View {
-        if size == .regular {
-            let margin = max(0, (width - readableWidth) / 2) + readableInset
-            content
-                .contentMargins(.leading, covered + margin, for: .scrollContent)
-                .contentMargins(.trailing, margin, for: .scrollContent)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.leading } action: { covered = $0 }
-        } else { content }
+/// A Form's sections drawn in a ScrollView: header, rows in one rounded group with lines between, footer.
+/// Not a Form: beside the iPad sidebar a List took the sidebar's width only at the end of its slide, and jumped.
+struct FormStack<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group(sections: content) { sections in
+                ForEach(sections) { section in
+                    if !section.header.isEmpty {
+                        VStack(alignment: .leading) { section.header }
+                            .font(.ui(.subheadline, .bold)).foregroundStyle(Ink.secondary)
+                            .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 8)
+                    }
+                    if !section.content.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(Array(section.content.enumerated()), id: \.element.id) { i, row in
+                                if i > 0 { Divider().padding(.leading, 56) }
+                                row.frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 16)
+                            }
+                        }
+                        .background(Ink.group, in: .rect(cornerRadius: 26, style: .continuous))
+                        .padding(.top, section.header.isEmpty ? 16 : 0)
+                    }
+                    if !section.footer.isEmpty {
+                        VStack(alignment: .leading) { section.footer }
+                            .font(.ui(.footnote)).foregroundStyle(Ink.secondary)
+                            .padding(.horizontal, 16).padding(.top, 8)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -419,6 +435,116 @@ struct SectionTitle: View {
         }
         .foregroundStyle(Ink.label)
         .padding(.top, 8)
+    }
+}
+
+/// A section title's trailing count and the button that starts and stops picking rows, in the title's own line so nothing moves.
+struct SelectBar: View {
+    @Binding var selecting: Bool
+    let total: Int
+    let picked: Int
+    /// What the title shows beside it when not selecting, if not `total` (Saved counts Default, which can't be picked).
+    var shown: Int? = nil
+    /// On iPad the pick-all and delete buttons sit here, next to the list; on iPhone they're on `SelectActions` at the foot.
+    var toggleAll: () -> Void = {}
+    var delete: () -> Void = {}
+    /// What the red button says: Delete, or Remove where nothing is lost.
+    var verb = "Delete"
+    @Environment(\.horizontalSizeClass) private var size
+    var body: some View {
+        HStack(spacing: 10) {
+            // Count first, then the actions, then Done: read left to right as "what, do, finish".
+            Text(selecting ? "\(picked) of \(total)" : "\(shown ?? total)")
+                .font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary).monospacedDigit()
+                .contentTransition(.numericText())
+            if selecting && size == .regular {
+                let all = picked == total && total > 0
+                Button(all ? "Deselect All" : "Select All", action: toggleAll)
+                    .font(.ui(.headline, .heavy)).foregroundStyle(Palette.accentInk)
+                Button(role: .destructive, action: delete) {
+                    HStack(spacing: 6) {
+                        Glyph("trash", size: 14)
+                        Text(picked == 0 ? verb : "\(verb) \(picked)").monospacedDigit().contentTransition(.numericText())
+                    }
+                    .font(.ui(.subheadline, .heavy))
+                    .foregroundStyle(picked == 0 ? Ink.tertiary : .white)
+                    .padding(.horizontal, 14).frame(height: 32)
+                    .background(picked == 0 ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Color.red), in: .capsule)
+                }
+                .disabled(picked == 0)
+                .padding(.leading, 6)
+            }
+
+            if total > 0 || selecting {
+                Button { withAnimation(.smooth) { selecting.toggle() } } label: {
+                    // Select and Done, as in Photos and Mail. One text that changes, not two that cross-fade over the count.
+                    Text(selecting ? "Done" : "Select").font(.ui(.headline, .heavy)).foregroundStyle(Palette.accentInk)
+                        .frame(height: 32).contentShape(.rect)
+                        .contentTransition(.interpolate)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(selecting ? "Done" : "Select")
+            }
+        }
+        .frame(height: 36)
+    }
+}
+
+/// While picking rows: pick all on the left, delete on the right, on glass at the foot of the page, over the list.
+struct SelectActions: View {
+    let total: Int
+    let picked: Int
+    var verb = "Delete"
+    let toggleAll: () -> Void
+    let delete: () -> Void
+    @Environment(\.horizontalSizeClass) private var size
+    var body: some View {
+        // iPad has these in the title's line instead (SelectBar).
+        if size != .regular { bar }
+    }
+    private var bar: some View {
+        let all = picked == total && total > 0
+        return HStack {
+            Button(action: toggleAll) {
+                HStack(spacing: 10) {
+                    PickMark(on: all, size: 22)
+                    Text(all ? "Deselect All" : "Select All")
+                }
+                .padding(.leading, 6).frame(height: 44).contentShape(.rect)
+            }
+            .foregroundStyle(Ink.label)
+            Spacer()
+            Button(role: .destructive, action: delete) {
+                HStack(spacing: 8) {
+                    Glyph("trash", size: 16)
+                    Text(picked == 0 ? verb : "\(verb) \(picked)").monospacedDigit().contentTransition(.numericText())
+                }
+                .foregroundStyle(picked == 0 ? Ink.tertiary : .white)
+                .padding(.horizontal, 18).frame(height: 44)
+                .background(picked == 0 ? AnyShapeStyle(Ink.fill) : AnyShapeStyle(Color.red), in: .capsule)
+            }
+            .disabled(picked == 0)
+        }
+        .font(.ui(.headline, .bold))
+        .buttonStyle(.plain)
+        .padding(6)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 16).padding(.bottom, 8)
+        .readable()
+        .animation(.smooth(duration: 0.2), value: picked)
+    }
+}
+
+/// A row's pick circle, where its chevron is: ticked or empty.
+struct PickMark: View {
+    let on: Bool
+    var size: CGFloat = 26
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(Ink.tertiary, lineWidth: 2).opacity(on ? 0 : 1)
+            if on { Circle().fill(Palette.accentInk); CheckTick(size: size * 0.5).foregroundStyle(.white) }
+        }
+        .frame(width: size, height: size)
     }
 }
 
