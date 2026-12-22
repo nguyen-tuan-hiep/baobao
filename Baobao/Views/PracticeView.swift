@@ -172,7 +172,7 @@ struct GameView: View {
             HStack(spacing: 14) {
                 Button { dismiss() } label: { IconView(icon: .close, size: 26).frame(width: 44, height: 44).contentShape(.rect) }
                     .buttonStyle(.press).accessibilityLabel("Close").keyboardShortcut(.cancelAction)
-                ProgressBar(value: result == nil ? done : 1, fill: AnyShapeStyle(Color(hex: Palette.grass)), height: 16)
+                GameBar(done: $done, full: result != nil)
             }
             .padding(.trailing, 8)
             Group {
@@ -196,6 +196,13 @@ struct GameView: View {
         Sfx.play(missed.isEmpty ? .lesson : .caughtup)
         withAnimation(.smooth) { result = Result(total: total, missed: missed, seconds: Int(Date.now.timeIntervalSince(start))) }
     }
+}
+
+/// Reads `done` here, not in GameView: there every answer drew fresh questions from the whole course, only to drop them.
+private struct GameBar: View {
+    @Binding var done: Double
+    let full: Bool
+    var body: some View { ProgressBar(value: full ? 1 : done, fill: AnyShapeStyle(Color(hex: Palette.grass)), height: 16) }
 }
 
 private struct QuizGame: View {

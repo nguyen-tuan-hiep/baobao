@@ -49,8 +49,9 @@ struct ReviewView: View {
 
     var body: some View {
         let prefix = Catalog.prefix
-        let mine = cards.filter { $0.wordId.hasPrefix(prefix) }
-        let due = queue(mine, prefix: prefix)
+        // Stops at the first: the course's cards are listed only when something asks (see `mine`), not on every redraw.
+        let none = !cards.contains { $0.wordId.hasPrefix(prefix) }
+        let due = queue(prefix: prefix)
         // Right after the queue, which works it out.
         let next = memo.nextArrival.map { Self.next($0, now: now) }
         NavigationStack(path: $path) {
@@ -72,8 +73,8 @@ struct ReviewView: View {
                     } else {
                         let learning = due.filter { $0.state == .learning || $0.state == .relearning }.count
                         SessionProgress(learning: learning, review: due.count - learning, done: todayDone, swipe: swipe,
-                                        undo: undo.isEmpty ? nil : { undoLast(mine) },
-                                        custom: mine.isEmpty ? nil : { picking = true })
+                                        undo: undo.isEmpty ? nil : { undoLast() },
+                                        custom: none ? nil : { picking = true })
                     }
                 }
                 if offerOptimize && custom == nil && !keyboard {
@@ -103,7 +104,7 @@ struct ReviewView: View {
                     } else {
                         empty(.cheer, title: "Deck done", text: "You went through \(deck.ids.count) words. Your review schedule is unchanged.") {
                             HStack(spacing: 10) {
-                                Button { withAnimation(.smooth) { custom?.ids.shuffle(); custom?.index = 0 } } label: { Label("Again", glyph: "shuffle", size: 20) }.buttonStyle(.inkPill)
+                                Button { withAnimation(.smooth) { gone = nil; custom?.ids.shuffle(); custom?.index = 0 } } label: { Label("Again", glyph: "shuffle", size: 20) }.buttonStyle(.inkPill)
                                 Button { withAnimation(.smooth) { custom = nil } } label: { Label("End", glyph: "cross", size: 16) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large).tint(Ink.label)
                             }
                         }
@@ -112,7 +113,7 @@ struct ReviewView: View {
                     // In a ZStack that outlives each card: the old card leaves on top of the new one.
                     ZStack { self.card(entry.word, id: card.wordId) { r in grade(card, r, last: due.count == 1) } }
                     answerBar(card, last: due.count == 1)
-                } else if mine.isEmpty {
+                } else if none {
                     empty(.searching, title: "No words yet", text: "Learn words in a lesson and they come here for review at the right time.") {
                         Button { selectTab(.lessons) } label: { Label("Open Lessons", glyph: "arrow").labelStyle(TrailingIcon()) }.buttonStyle(.inkPill)
                     }
@@ -198,6 +199,7 @@ struct ReviewView: View {
             .sheet(isPresented: $picking) {
                 CustomStudySheet(cards: mine) { deck in
                     picking = false
+                    gone = nil
                     withAnimation(.smooth) { custom = deck; flipped = false }
                 }
             }
@@ -209,6 +211,9 @@ struct ReviewView: View {
             }
         }
     }
+
+    /// The course's cards.
+    private var mine: [Card] { cards.filter { $0.wordId.hasPrefix(Catalog.prefix) } }
 
     /// The card, a little wider than tall. Once turned over it answers by swipe:
     /// left Again, down Hard, right Good, up Easy, flying off that way.
@@ -365,11 +370,11 @@ struct ReviewView: View {
     }
 
     /// The review queue, with the held card at the front.
-    private func queue(_ mine: [Card], prefix: String) -> [Card] {
+    private func queue(prefix: String) -> [Card] {
         // All the cards, as the root counts them, so the memo it shares answers both (the queue takes the course's itself).
         var due = memo.queue(cards, prefix: prefix, now: now)
         // Answered since (on the Lock Screen or another device), it lets go.
-        if let back, let card = mine.first(where: { $0.wordId == back.id && $0.lastReview == back.reviewed }) {
+        if let back, let card = cards.first(where: { $0.wordId == back.id && $0.lastReview == back.reviewed }) {
             due.removeAll { $0.wordId == back.id }
             due.insert(card, at: 0)
         }
@@ -377,9 +382,9 @@ struct ReviewView: View {
     }
 
     /// Takes back the last answer: the card returns, answer up, to be rated again.
-    private func undoLast(_ mine: [Card]) {
+    private func undoLast() {
         guard let g = undo.popLast() else { return }
-        guard let card = mine.first(where: { $0.wordId == g.wordId }) else { return undoLast(mine) }
+        guard let card = cards.first(where: { $0.wordId == g.wordId }) else { return undoLast() }
         var transaction = Transaction(); transaction.disablesAnimations = true
         withTransaction(transaction) { Progress.ungrade(g, card: card, in: context) }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {

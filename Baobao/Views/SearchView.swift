@@ -108,6 +108,8 @@ struct SearchView: View {
             assert(search(q, prefix: Catalog.prefix).contains { $0.word.hanzi == "女儿" }, q)
         }
         assert(search("'", prefix: Catalog.prefix).isEmpty)
+        let found = search("a", prefix: Catalog.prefix).filter { $0.word.hanzi.count == 1 && fold($0.word.pinyin) != "a" }.map(\.word.id)
+        assert(found == found.sorted { $0.compare($1, options: .numeric) == .orderedAscending }, "search: course order")
     }
     #endif
 
@@ -125,7 +127,8 @@ struct SearchView: View {
             let a = $0.word.hanzi == q || $0.foldedPinyin == fq, b = $1.word.hanzi == q || $1.foldedPinyin == fq
             if a != b { return a }
             if $0.length != $1.length { return $0.length < $1.length }
-            return $0.word.id < $1.word.id
+            // Numbers as numbers: word 2 of a lesson before word 10.
+            return $0.word.id.compare($1.word.id, options: .numeric) == .orderedAscending
         }
         .prefix(80).map { ($0.word, $0.lesson, $0.book) }
     }

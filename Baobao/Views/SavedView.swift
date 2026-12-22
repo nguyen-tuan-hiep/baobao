@@ -44,6 +44,10 @@ struct SavedView: View {
                             Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil") }
                             Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash") }
                         }
+                        .rowSwipe(!selecting, [
+                            RowAction(glyph: "pencil", label: "Edit", color: Color(hex: Palette.accent)) { editing = .edit(list) },
+                            .delete { confirmDelete(list) },
+                        ])
                 }
                 card(Button { editing = .new } label: {
                     HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
@@ -52,7 +56,7 @@ struct SavedView: View {
                 .foregroundStyle(Palette.accentInk))
                 .disabled(selecting).opacity(selecting ? 0.5 : 1)
                 if !selecting {
-                Text(lists.isEmpty ? "Group saved words to review them together." : "Tap Select to delete several collections, or touch and hold one to edit or delete it.")
+                Text(lists.isEmpty ? "Group saved words to review them together." : "Swipe a collection left to edit or delete it. Tap Select to delete several.")
                     .font(.ui(.footnote)).foregroundStyle(Ink.secondary)
                     .padding(.horizontal, 16).padding(.top, 4)
                 }
@@ -303,9 +307,7 @@ struct SavedWordsView: View {
             } else {
             SpeakButton(text: word.hanzi, size: 36, plain: true)
             // From All it unsaves the word; from a collection it leaves that one, unsaved if it was the last.
-            Button {
-                withAnimation(.smooth) { Progress.save(word.id, in: pick.id.map { id in saved.inLists.filter { $0 != id } } ?? [], context: context) }
-            } label: { IconView(icon: .bookmark, size: 26).frame(width: 36, height: 36).contentShape(.rect) }
+            Button { remove(saved) } label: { IconView(icon: .bookmark, size: 26).frame(width: 36, height: 36).contentShape(.rect) }
             .buttonStyle(.press)
             .accessibilityLabel("Remove \(word.hanzi) from \(pick.title)")
             }
@@ -315,6 +317,14 @@ struct SavedWordsView: View {
         // Picked: the pale blue of RaisedRow's picked face.
         .background(selecting && on ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : .clear)
         .foregroundStyle(Ink.label)
+        .rowSwipe(!selecting, [.delete("Remove") { remove(saved) }])
+        // Inside the card: the row slides under its edge, not out over the page.
+        .clipped()
+    }
+
+    /// From All it unsaves the word; from a collection it leaves that one.
+    private func remove(_ s: SavedWord) {
+        withAnimation(.smooth) { Progress.save(s.wordId, in: pick.id.map { id in s.inLists.filter { $0 != id } } ?? [], context: context) }
     }
 }
 

@@ -44,7 +44,9 @@ enum Reminders {
                   let again = cal.nextDate(after: now, matching: cal.dateComponents([.hour, .minute], from: last), matchingPolicy: .nextTime) {
             times.insert(slot(again))
         }
-        return times.sorted().prefix(limit).map { t in (t, overdue + cards.filter { $0.due > now && slot($0.due) <= t }.count) }
+        // Each card's slot worked out once, not again for every reminder: it is calendar maths over thousands of cards.
+        let pending = cards.filter { $0.due > now }.map { slot($0.due) }
+        return times.sorted().prefix(limit).map { t in (t, overdue + pending.filter { $0 <= t }.count) }
     }
 
     /// The first `time` (minutes after midnight) at or after `d`.

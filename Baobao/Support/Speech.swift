@@ -25,20 +25,23 @@ enum AudioSession {
 }
 
 /// Speaks Chinese with the system zh-CN voice, at the rate set in Settings.
-@MainActor final class Speech: NSObject, AVSpeechSynthesizerDelegate {
+@Observable @MainActor final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Speech()
     /// Used on `AudioSession.queue` only, once set up.
     private nonisolated(unsafe) let synth = AVSpeechSynthesizer()
-    private var starting: DispatchWorkItem?
+    @ObservationIgnored private var starting: DispatchWorkItem?
 
     private override init() {
         super.init()
         synth.delegate = self
     }
 
+    /// The text being read, so its speaker can turn into a stop button; nil when quiet.
+    private(set) var playing: String?
+
     /// What is being read in turn, and who wants to know which one is heard (nil once all are).
-    private var queue: [AVSpeechUtterance] = []
-    private var heard: ((Int?) -> Void)?
+    @ObservationIgnored private var queue: [AVSpeechUtterance] = []
+    @ObservationIgnored private var heard: ((Int?) -> Void)?
 
     func say(_ text: String) { say([text]) }
 
@@ -64,6 +67,7 @@ enum AudioSession {
             return u
         }
         self.heard = heard
+        playing = texts.joined()
         let (synth, texts) = (synth, queue)
         run {
             synth.stopSpeaking(at: .immediate)
@@ -83,6 +87,7 @@ enum AudioSession {
 
     func stop() {
         heard = nil
+        playing = nil
         queue = []
         run { [synth] in synth.stopSpeaking(at: .immediate) }
     }
@@ -103,6 +108,7 @@ enum AudioSession {
             // Between two texts read in turn nothing is being said either: only the last one ends it.
             guard self.queue.last.map({ ObjectIdentifier($0) == id }) ?? true else { return }
             self.heard?(nil)
+            self.playing = nil
             AudioSession.queue.async { if !self.synth.isSpeaking { AudioSession.ambient() } }
         }
     }

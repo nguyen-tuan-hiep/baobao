@@ -32,6 +32,27 @@ struct BaobaoApp: App {
     #if DEBUG
     /// Run when the window appears (RootView), not on background launches for a widget button.
     static func selfChecks() {
+        do {
+            let p = Gemini.chatParts("Ví dụ:\n[[我喜欢你。|wǒ xǐhuan nǐ.|Tôi thích bạn.]]\n他是学生。\n[[我爱", writing: true)
+            guard p.count == 4, p[0] == .text("Ví dụ:"), case .card(let a) = p[1], p[2] == .text("他是学生。"), p[3] == .writing else { assertionFailure("Chat parts: \(p)"); return }
+            assert(a.hanzi == "我喜欢你。" && a.vi == "Tôi thích bạn.", "Chat cards")
+            // Anything but three fields, Chinese first, stays as written.
+            for wrong in ["Dấu { lẻ. {a} [1] [[x]]", "A [[我爱", "[[我|a]]", "[[我|a|b|c]]", "[[a|我|b]]", "[[我||b]]", "{我|a|b}", "{{我|a|b]]"] {
+                assert(Gemini.chatParts(wrong) == [.text(wrong)], "Chat wrong mark: \(wrong)")
+            }
+            let nested = Gemini.chatParts("[[x [[你好。|a|b]]")
+            assert(nested.count == 2 && nested[0] == .text("[[x"), "Chat nested mark: \(nested)")
+            let r = Gemini.chatParts("Đây:\n{{我有猫。|a|b}}\n{{它很好。|c|d}}\n[[你好。|e|f]]")
+            guard r.count == 3, case .reading(let s) = r[1], s.count == 2, case .card = r[2] else { assertionFailure("Chat reading: \(r)"); return }
+        }
+        let speakable = { Gemini.ChatSection(head: $0, pinyin: "", note: "", examples: []).speakable }
+        assert(["在", "因为", "你好吗？"].allSatisfy(speakable) && !["在……", "在＋V", "在 + 动词", "很 adj", "A比B", "……"].contains(where: speakable), "Chat speakable heads")
+        let reading = { Gemini.ChatSection(head: "在", pinyin: $0, note: "", examples: []).reading }
+        assert(["zài", "nǚ'ér", "yīnwèi…… suǒyǐ……"].allSatisfy { reading($0) != nil }
+               && ["zài + Danh từ chỉ địa điểm + Động từ", "zài + địa điểm"].allSatisfy { reading($0) == nil }, "Chat section pinyin")
+        assert(Gemini.ChatSection(head: "câu + 了", pinyin: "jiāowù + le", note: "", examples: []).reading == "le", "Chat formula pinyin")
+        assert(Gemini.chatParts("[[我把 书 放下了 。|a|b]]") == [.card(.init(tokens: ["我把书放下了。"], pinyin: "a", vi: "b"))], "Chat spaced hanzi")
+        assert(Gemini.lengthNote("Viết đoạn văn (100 chữ)").contains("about 8 sentences") && Gemini.lengthNote("了 và 过?").isEmpty, "Length note")
         FSRS.selfCheck()
         Reminders.selfCheck()
         QueueMemo.selfCheck()

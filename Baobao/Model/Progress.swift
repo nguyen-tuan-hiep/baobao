@@ -244,6 +244,7 @@ enum Progress {
 
     @MainActor static func edit(_ list: WordList, name: String, icon: String?, color: String?) {
         list.name = name; list.icon = icon; list.color = color; list.updatedAt = .now
+        try? list.modelContext?.save() // now, as `save` does
         Sync.soon()
     }
 
@@ -256,6 +257,7 @@ enum Progress {
         }
         // As with words: gone at once with sync off, else once its delete is pushed.
         if Sync.on { list.removed = true; list.updatedAt = now } else { context.delete(list) }
+        try? context.save()
         Sync.soon()
     }
 

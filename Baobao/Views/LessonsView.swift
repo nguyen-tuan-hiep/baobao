@@ -554,7 +554,13 @@ struct LessonDetailView: View {
             .padding(.top, 18)
             .padding(.trailing, 130)
             .accessibilityElement(children: .combine)
-            Button { withAnimation(.smooth) { Progress.setLesson(lesson, done: !all, cards: cards, in: context) } } label: { Label(all ? "All learned" : "Learn all", glyph: all ? "tick" : "plus") }
+            Button {
+                let set = { withAnimation(.smooth) { Progress.setLesson(lesson, done: !all, cards: cards, in: context) } }
+                // Taking them all back drops their schedules: asked first, as on the lesson path.
+                if all {
+                    confirmDestructive("Mark this lesson as not done?", message: "Its \(lesson.words.count) words leave your review schedule.", action: "Mark as not done", perform: set)
+                } else { set() }
+            } label: { Label(all ? "All learned" : "Learn all", glyph: all ? "tick" : "plus") }
                 .buttonStyle(.inkPill)
                 .padding(.top, 16)
         }

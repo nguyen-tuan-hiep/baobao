@@ -388,7 +388,7 @@ private struct MenuShell<Content: View>: View {
                     .offset(x: (shift - width) * 0.3)
                     .opacity(progress)
                     // A UIKit pan, as on the page: the menu scrolls, and its scroll view swallowed a SwiftUI drag.
-                    .gesture(MenuPan(enabled: shift > 0.5, opens: false, changed: follow, ended: { release($0, fling: $1 * 0.2, velocity: $1) }))
+                    .gesture(MenuPan(enabled: shift > 0.5, opens: false, changed: follow, ended: { release($0, fling: $1 * Animation.flick, velocity: $1) }))
             }
             content
                 .environment(\.menu, control)
@@ -419,7 +419,7 @@ private struct MenuShell<Content: View>: View {
                         Color.clear.frame(width: 20).padding(.top, 110).contentShape(.rect).gesture(drag)
                     }
                 }
-                .gesture(MenuPan(enabled: edge && anywhere && shift < 0.5, opens: true, changed: follow, ended: { release($0, fling: $1 * 0.2, velocity: $1) }))
+                .gesture(MenuPan(enabled: edge && anywhere && shift < 0.5, opens: true, changed: follow, ended: { release($0, fling: $1 * Animation.flick, velocity: $1) }))
                 // The page's soft edge shadow follows its rounded corners, like Threads: a few concentric outlines that fade
                 // outward. (A blurred shadow of the whole page costs a frame now and then; this is a handful of strokes.)
                 .background { PageShadow(corner: corner, strength: progress) }
@@ -457,15 +457,13 @@ private struct MenuShell<Content: View>: View {
 
     private func settle(_ open: Bool, velocity: CGFloat = 0) {
         // It covered the bottom of the menu.
-        if open { hideKeyboard() }
+        if open { hideKeyboard(); OpenRow.shared.id = nil } // and a swiped row is put back
         isOpen = open
         mounted = true
         let target = open ? width : 0
         let distance = target - shift
-        // Hand the finger's speed to the spring, so letting go doesn't jolt.
-        let v = abs(distance) > 1 ? Double(velocity / distance) : 0
         // `.removed`: the default calls it done while the page is still a few points out, and its corners went square there.
-        withAnimation(.interpolatingSpring(mass: 1, stiffness: 260, damping: 30, initialVelocity: v), completionCriteria: .removed) { shift = target } completion: {
+        withAnimation(.letGo(velocity: velocity, over: distance), completionCriteria: .removed) { shift = target } completion: {
             if !isOpen { mounted = false }
         }
     }
@@ -538,6 +536,8 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
             // A horizontal list scrolled away from its start scrolls back first, as in X.
             var hit = view.hitTest(pan.location(in: view), with: nil)
             while let h = hit, h !== view {
+                // On a pushed page the swipe goes back instead. Asked of UIKit: not every push is in the tab's path.
+                if let nav = h.next as? UINavigationController, nav.viewControllers.count > 1 { return false }
                 if let s = h as? UIScrollView, s.contentSize.width > s.bounds.width + 1,
                    s.contentOffset.x > -s.adjustedContentInset.left + 1 { return false }
                 hit = h.superview

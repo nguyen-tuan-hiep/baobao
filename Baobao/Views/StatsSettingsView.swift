@@ -446,6 +446,16 @@ struct SettingsView: View {
             : s.lockScreenSetting == .disabled ? "Baobao's reminders are kept off the Lock Screen in iOS Settings." : nil
     }
 
+    /// A row of the AI choice: its name, and a filled mark on the one in use.
+    private func engine(_ name: String, on: Bool, pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            HStack { Label(name, icon: .ai).foregroundStyle(Ink.label); Spacer(); PickMark(on: on) }
+                .contentShape(.rect)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: on)
+    }
+
     var body: some View {
         let when = reminderTime < 0 ? "A notification when words are due for review."
             : "One notification at \(clock(reminderTime)) on days with words to review."
@@ -504,16 +514,29 @@ struct SettingsView: View {
                 }.font(.ui(.footnote)) }
 
                 Section {
+                    // One or the other answers: a choice of two, not two switches.
+                    engine("Gemini", on: !Gemini.shared.onDevice) { Gemini.shared.onDevice = false }
+                    // Not offered where the device can never run it; greyed where it can't yet (off, downloading): the footer says why.
+                    if OnDevice.supported {
+                        engine("Apple Intelligence", on: Gemini.shared.onDevice) { Gemini.shared.onDevice = true }
+                            .disabled(!OnDevice.available && !Gemini.shared.onDevice)
+                    }
+                    // Key and model are Google's: only Gemini needs them.
+                    if !Gemini.shared.onDevice {
                     NavigationLink { AISettingsView() } label: {
                         LabeledContent {
                             HStack(spacing: 8) {
-                                Text(Gemini.shared.usesOnDevice ? "On Device" : Gemini.shared.key == nil ? "Off" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
+                                Text(Gemini.shared.key == nil ? "No key" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
                                 Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
                             }
-                        } label: { Label("Gemini", icon: .ai) }
+                        } label: { Label("Gemini Key & Model", icon: .key) }
+                    }
                     }
                 } header: { Text("AI") } footer: { Group {
-                    Text("Explanations and example sentences for words, with your own free Gemini key.")
+                    if !OnDevice.supported { Text("Explanations and example sentences for words, with your own free Gemini key.") }
+                    else if let why = OnDevice.unavailableReason { Text("\(why) Gemini answers instead, with your own free key.") }
+                    else if !OnDevice.speaksVietnamese { Text("Apple Intelligence on this device doesn't write Vietnamese yet, so its answers may fail or read poorly. Gemini is the better choice here.") }
+                    else { Text("Apple Intelligence is free, offline and private, but a smaller model than Gemini, so check Hán Việt readings against the course. Gemini needs your own free key.") }
                 }.font(.ui(.footnote)) }
 
                 Section {

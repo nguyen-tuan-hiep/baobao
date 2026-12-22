@@ -8,6 +8,8 @@ import FoundationModels
     static let name = "Apple Intelligence"
 
     static var available: Bool { SystemLanguageModel.default.isAvailable }
+    /// Whether this device can ever run it: when not, the choice isn't offered at all.
+    static var supported: Bool { SystemLanguageModel.default.availability != .unavailable(.deviceNotEligible) }
     /// Why it can't be used here, for Settings; nil when it can.
     static var unavailableReason: String? {
         switch SystemLanguageModel.default.availability {
@@ -52,23 +54,6 @@ import FoundationModels
         var title: String
         @Guide(.count(6...10)) var lines: [Said]
     }
-    @Generable struct Example {
-        @Guide(description: "The sentence split into words and Chinese punctuation, in order") var tokens: [String]
-        var pinyin: String
-        var vi: String
-    }
-    @Generable struct ChatPassage {
-        @Guide(description: "The entire connected passage split into words and Chinese punctuation, in order") var tokens: [String]
-        @Guide(description: "Pinyin for the whole passage with tone marks") var pinyin: String
-        @Guide(description: "Natural Vietnamese translation of the whole passage") var vi: String
-    }
-    @Generable struct Reply {
-        var answer: String
-        @Guide(description: "The one connected text requested by the learner; nil unless they ask for a paragraph, passage or story")
-        var passage: ChatPassage?
-        @Guide(.maximumCount(3)) var examples: [Example]
-    }
-
     // MARK: Answers
 
     static func explain(_ prompt: String, partial: @escaping (Gemini.Answer) -> Void) async throws -> Gemini.Answer {
@@ -95,14 +80,11 @@ import FoundationModels
         return passage(d.asPartiallyGenerated())
     }
 
-    /// The talk so far goes in the prompt: the model's context is small (about 4,000 tokens), so only the last few.
-    static func reply(to question: String, after earlier: [Gemini.Message], partial: @escaping (String) -> Void) async throws -> Gemini.Message {
-        let talk = earlier.suffix(4).map { ($0.fromUser ? "Learner: " : "Baobao: ") + $0.context }.joined(separator: "\n")
-        let prompt = (talk.isEmpty ? "" : "The talk so far:\n\(talk)\n\n") + "Learner: \(question)"
-        let r = try await stream(prompt, instructions: Gemini.chatInstructions, as: Reply.self) { if let a = $0.answer { partial(a) } }
-        return Gemini.Message(fromUser: false, text: r.answer.trimmingCharacters(in: .whitespacesAndNewlines),
-                              passage: r.passage.map { Gemini.ChatPassage(tokens: $0.tokens, pinyin: $0.pinyin, vi: $0.vi) },
-                              examples: r.examples.map { Gemini.ChatExample(tokens: $0.tokens, pinyin: $0.pinyin, vi: $0.vi) })
+    /// The talk so far goes in the prompt. Plain text: no shape for the small model to get wrong.
+    static func chat(_ turns: [Gemini.Turn], instructions: String, partial: @escaping (String) -> Void) async throws -> String {
+        let talk = turns.dropLast().map { ($0.user ? "Learner: " : "Baobao: ") + $0.text }.joined(separator: "\n")
+        let prompt = (talk.isEmpty ? "" : "The talk so far:\n\(talk)\n\n") + "Learner: \(turns.last?.text ?? "")"
+        return try await stream(prompt, instructions: instructions, as: String.self) { partial($0) }
     }
 
     /// One answer in `T`'s shape, each snapshot to `partial` as it is written.

@@ -33,7 +33,7 @@ struct HomeView: View {
                     }
                     .popIn(0)
                     WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)
-                    WeekStreak().popIn(2)
+                    WeekStreak().id(day).popIn(2)
                     if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(3) } else { FinishedHero().popIn(3) }
                     SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
                     // One column, or two where an iPad has the room.

@@ -80,6 +80,8 @@ private struct RadicalOfDay: View {
                 .padding(.horizontal, 20)
             }
             .scrollIndicators(.hidden)
+            // With nothing to scroll it would still take the swipe back.
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .padding(.horizontal, -20)
             NavigationLink(value: r) {
                 Label("All \(all.count) characters", glyph: "arrow").labelStyle(TrailingIcon())

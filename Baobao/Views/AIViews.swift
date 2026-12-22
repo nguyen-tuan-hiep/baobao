@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › AI: the Gemini key, the model, and what has been used.
+/// Settings › AI › Gemini: the key, the model, and what has been used. Apple Intelligence is a row of its own in Settings.
 struct AISettingsView: View {
     @Bindable private var ai = Gemini.shared
     @State private var entering = false
@@ -31,16 +31,6 @@ struct AISettingsView: View {
                         .textCase(nil).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
                 } footer: { Group {
                     Text("Explains words with example sentences in the How to Write sheet. The key stays in this device's Keychain; it isn't synced or backed up.")
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    // Off and greyed where the device can't: the footer says why.
-                    Toggle(isOn: $ai.onDevice) { Label("Apple Intelligence", icon: .ai) }
-                        .disabled(!OnDevice.available && !ai.onDevice)
-                } header: { Text("On This Device") } footer: { Group {
-                    if let why = OnDevice.unavailableReason { Text(why) }
-                    else if !OnDevice.speaksVietnamese { Text("Apple Intelligence on this device doesn't write Vietnamese yet, so its answers may fail or read poorly.") }
-                    else { Text("Free, offline and private: no key and no daily limit. Instead of Gemini when on. A smaller model than Gemini: check Hán Việt readings and look-alikes against the course.") }
                 }.font(.ui(.footnote)) }
 
                 if ai.key != nil {
