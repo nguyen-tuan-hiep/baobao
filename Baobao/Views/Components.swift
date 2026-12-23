@@ -700,9 +700,8 @@ private struct RowSwipe: ViewModifier {
     /// A button's size, growing with the text size; the space beside it and its glyph follow.
     @ScaledMetric private var size: CGFloat = 52
     private var gap: CGFloat { size / 5 }
-    /// How much of the row's width a swipe covers to run the last action: far, as in Messages, so it isn't run by accident.
-    private static let fullShare: CGFloat = 0.75
-
+    /// How much of the row's width a swipe covers to run the last action: well past half, so it isn't run by accident.
+    private static let fullShare: CGFloat = 0.6
     private var shelf: CGFloat { CGFloat(actions.count) * (size + gap) }
     /// At least half a button past the shelf, so a narrow row can still just stand open.
     private var mark: CGFloat { max(shelf + size / 2, width * Self.fullShare) }
@@ -726,7 +725,8 @@ private struct RowSwipe: ViewModifier {
             .onChange(of: enabled) { close() }
             // Left behind (another screen or tab, or deleted): no row stays open.
             .onDisappear { close() }
-            .sensoryFeedback(.impact, trigger: full) { _, now in now }
+            // Past the mark, and back short of it while the finger is still down: not as the row springs shut.
+            .sensoryFeedback(.impact, trigger: full) { _, now in now || start != nil }
             .accessibilityActions { ForEach(actions.indices, id: \.self) { i in Button(actions[i].label, action: actions[i].perform) } }
     }
 
@@ -764,11 +764,9 @@ private struct RowSwipe: ViewModifier {
     }
 
     private func release(_ finished: Bool, velocity: CGFloat) {
-        // As in Messages, speed counts too: dragged past the buttons, a fast enough swipe runs it from short of the mark,
-        // and one on its way back doesn't.
-        let go = finished && -x > shelf && -(x + velocity * Animation.flick) > mark
-        // A flick counts as well as the distance.
-        let open = !go && x + velocity * Animation.flick < -shelf / 2
+        // Where the finger left the row decides, not how fast it was going; the speed only carries into the spring.
+        let go = finished && full
+        let open = !go && x < -shelf / 2
         settle(open ? -shelf : 0, velocity: velocity)
         if go { actions.last?.perform() }
     }
