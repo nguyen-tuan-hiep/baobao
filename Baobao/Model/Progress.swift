@@ -275,7 +275,7 @@ enum Progress {
         return learning && card.due <= now.addingTimeInterval(Double(ahead) * 60)
     }
 
-    /// The review queue for a course, as the Review tab and the review Live Activity both ask it: reviews that are due
+    /// The review queue for a course, as the Review tab asks it: reviews that are due
     /// first (oldest first), then learning steps, then words never answered, up to the day's limit, then learning steps due
     /// within the learn-ahead limit (as on the web).
     static func queue(_ cards: [Card], prefix: String, now: Date = .now) -> [Card] {

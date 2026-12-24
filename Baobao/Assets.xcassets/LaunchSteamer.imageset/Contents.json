@@ -1,7 +1,0 @@
-{
-  "images" : [
-    { "filename" : "steamer@3x.png", "idiom" : "universal", "scale" : "3x" },
-    { "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ], "filename" : "steamer-dark@3x.png", "idiom" : "universal", "scale" : "3x" }
-  ],
-  "info" : { "author" : "xcode", "version" : 1 }
-}

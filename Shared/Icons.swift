@@ -33,6 +33,7 @@ enum Icon: String, CaseIterable {
     case practice, trophy
     case copyGlyph, trace
     case ai, aiGlyph, translate, translateOff, brush, me
+    case mascot, event, sound, backup
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -59,10 +60,12 @@ enum Icon: String, CaseIterable {
             let s = c.about(41, 20, turn: 10 * w)
             s.line("M41 20V33", 0xffb81f, 3); s.oval(41, 36, 3.5, 4.5, 0xffc800)
             c.oval(24, 17.5, 4, 2, 0x58cc02)
-        case .speaker:
-            c.shape("M4 19Q4 16 7 16H14L26 7V41L14 34H7Q4 34 4 31Z", 0xa568cc)
-            c.shape("M4 19Q4 16 7 16H14L26 7V37L14 30H7Q4 30 4 27Z", 0xce82ff)
-            c.shape("M14 16L26 7V37L14 30Z", 0xe5b8ff)
+        case .speaker, .sound:
+            // Green in Settings, where the purple AI sparkle is the row below.
+            let (edge, face, cone): (UInt32, UInt32, UInt32) = self == .sound ? (0x58a700, 0x58cc02, 0xa5ed6e) : (0xa568cc, 0xce82ff, 0xe5b8ff)
+            c.shape("M4 19Q4 16 7 16H14L26 7V41L14 34H7Q4 34 4 31Z", edge)
+            c.shape("M4 19Q4 16 7 16H14L26 7V37L14 30H7Q4 30 4 27Z", face)
+            c.shape("M14 16L26 7V37L14 30Z", cone)
             // Waves at full strength when still (the dock's image), so they read yellow and orange, not brown.
             var a = c; a.opacity = 0.85 + 0.15 * w; a.line("M32 17Q37 23 32 30", 0xffc800, 4.5)
             var b = c; b.opacity = 0.85 + 0.15 * sin(2 * .pi * (t - 0.22)); b.line("M38 11Q48 23 38 36", 0xff9600, 4.5)
@@ -141,9 +144,9 @@ enum Icon: String, CaseIterable {
             b.shape("M24 7Q36 7 36 20Q36 28 41 32Q41 35 38 35H10Q7 35 7 32Q12 28 12 20Q12 7 24 7Z", 0xffc800)
             b.line("M18 14Q16 17 16 22", 0xffe89a, 3)
         case .brain:
-            c.oval(24, 27, 20, 17, 0xf09cc6)
-            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xffd1e6) }
-            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xf09cc6, 2.6)
+            c.oval(24, 27, 20, 17, 0xe0589f)
+            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xff9ecb) }
+            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xe0589f, 2.6)
         case .calendar:
             c.box(6, 8, 36, 36, 7, 0xb9c6cf); c.box(6, 8, 36, 33, 7, 0xffffff)
             c.shape("M6 18V14Q6 8 12 8H36Q42 8 42 14V18Z", 0xff4b4b)
@@ -163,13 +166,42 @@ enum Icon: String, CaseIterable {
             c.dot(24, 26, 19, 0x2258a5); c.dot(24, 24, 19, 0xffc800)
             c.shape("M24 5Q43 5 43 24Q43 43 24 43Z", 0x2b70c9)
             c.dot(32, 17, 2.2, 0xffffff); c.dot(36, 27, 1.6, 0xffffff); c.dot(30, 32, 2, 0xffffff)
+        case .mascot:
+            // Baobao with a paw up, whoever is picked: the page's own face for "mascot".
+            c.line("M39 25L43 15", 0xe0964a, 7.5); c.line("M39 23.5L43 13.5", 0xffe3bd, 6.5)
+            c.shape("M4 36Q4 13 24 13Q44 13 44 36Q44 44 24 44Q4 44 4 36Z", 0xe0964a)
+            c.shape("M4 33.5Q4 12 24 12Q44 12 44 33.5Q44 41 24 41Q4 41 4 33.500Z", 0xfff2de)
+            c.shape("M24 5Q29 5 29 10Q36 10 35 16Q31 20 28 16.500Q24 22 20 16.500Q17 20 13 16Q12 10 19 10Q19 5 24 5Z", 0xff9600)
+            c.dot(24, 9, 3.5, 0xe07b00)
+            c.oval(16.5, 27.5, 2.7, 3.6, 0x3a2418); c.oval(31.5, 27.5, 2.7, 3.6, 0x3a2418); c.dot(17.4, 26.2, 1, 0xffffff); c.dot(32.4, 26.2, 1, 0xffffff)
+            c.oval(11, 33, 3.4, 2.2, 0xff9e9e); c.oval(37, 33, 3.4, 2.2, 0xff9e9e)
+            c.shape("M19.500 31H28.500Q28 37 24 37Q20 37 19.500 31Z", 0xd33131)
+        case .event:
+            // A party popper going off.
+            c.shape("M15 17L31 33L8.500 43.500Q3 45.500 5 40Z", 0xc2307f)
+            c.shape("M15 15L31 31L8.500 41.500Q3 43.500 5 38Z", 0xff5fa8)
+            c.shape("M12 21.500L25.500 34L19.500 36.800L9 27.500Z", 0xffd900); c.shape("M6.800 33L13.500 39.200L8.500 41.500Q3 43.500 5 38Z", 0xffd900)
+            c.about(23, 23, turn: 45).oval(23, 23, 11.5, 4.5, 0x8a1f5a)
+            c.line("M24 20Q22 13 27 10Q31 7 28 3", 0x1cb0f6, 4); c.line("M29 24Q36 27 38 22Q40 17 45 20", 0x58cc02, 4)
+            c.line("M27 20L35 12", 0xff9600, 4)
+            c.fill(Icon.softStar(40, 8, 4.5), with: .color(Color(hex: 0xffc800)))
+            c.dot(16, 7, 2.8, 0xff4b4b); c.dot(41, 32, 2.8, 0xce82ff); c.dot(34, 37, 2.2, 0x1cb0f6)
         case .appIcon:
-            c.box(5, 5, 38, 39, 11, 0xe07b00); c.box(5, 5, 38, 36, 11, 0xff9600)
-            c.shape("M11 33Q11 17 24 15Q37 17 37 33Q37 37 24 37Q11 37 11 33Z", 0xfff2de)
-            c.dot(24, 14, 4, 0xdc8a35); c.oval(19, 27, 2.2, 3, 0x3a2418); c.oval(29, 27, 2.2, 3, 0x3a2418); c.line("M22 31.5Q24 33 26 31.5", 0x3a2418, 1.8)
+            // Four apps on a Home Screen, one of them this one.
+            for (x, y, hi, lo) in [(4, 3, 0x1cb0f6, 0x1899d6), (26, 3, 0xff4b4b, 0xd33131), (4, 25, 0x58cc02, 0x58a700), (26, 25, 0xffc800, 0xe6a800)] as [(CGFloat, CGFloat, UInt32, UInt32)] {
+                c.box(x, y, 18, 20, 6, lo); c.box(x, y, 18, 17.5, 6, hi)
+            }
+            c.line("M10 14.500L13 8L16 14.500", 0xffffff, 2.8); c.dot(35, 11.700, 4.2, 0xffffff); c.line("M9.500 34L12 36.500L16.500 31", 0xffffff, 3)
+            c.shape("M28.500 38.500Q28.500 29 35 29Q41.500 29 41.500 38.500Q41.500 40.500 35 40.500Q28.500 40.500 28.500 38.500Z", 0xfff2de)
+            c.dot(32.6, 35.5, 1.4, 0x3a2418); c.dot(37.4, 35.5, 1.4, 0x3a2418); c.dot(35, 29.3, 1.8, 0xe07b00)
+        case .backup:
+            // An archive box, orange next to the blue cloud.
+            c.box(6, 14, 36, 31, 5, 0xc26200); c.box(6, 14, 36, 28, 5, 0xff9600)
+            c.box(3, 6, 42, 13, 5, 0xe07b00); c.box(3, 5, 42, 11, 5, 0xffb84d)
+            c.line("M24 22V33M18.500 28.500L24 34L29.500 28.500", 0xffffff, 4.5)
         case .cloud:
-            c.shape("M13 41Q3 41 3 31Q3 23 11 22Q13 10 25 10Q36 10 38 21Q46 22 46 31Q46 41 36 41Z", 0x1899d6)
-            c.shape("M13 38Q3 38 3 28Q3 20 11 19Q13 7 25 7Q36 7 38 18Q46 19 46 28Q46 38 36 38Z", 0x84d8ff)
+            c.shape("M13 41Q3 41 3 31Q3 23 11 22Q13 10 25 10Q36 10 38 21Q46 22 46 31Q46 41 36 41Z", 0x1482c0)
+            c.shape("M13 38Q3 38 3 28Q3 20 11 19Q13 7 25 7Q36 7 38 18Q46 19 46 28Q46 38 36 38Z", 0x38bdff)
             c.line("M16 18Q18 13 24 13", 0xffffff, 3)
         case .sync:
             // Two arrows chasing round one circle, blue over the top and green under, each on a darker edge.

@@ -61,6 +61,8 @@ struct WidgetSnapshot: Codable, Equatable {
     /// The app's scheduler settings (see FSRS.retention, maxDays and weights), which the widget extension can't read.
     var scheduler: [String: Double]? = nil
     var weights: [Double]? = nil
+    /// The picked mascot (Settings.mascot), likewise.
+    var mascot: String? = nil
 
     private static let answersKey = "widgetAnswers"
     static var answers: [Answer] {
@@ -76,6 +78,9 @@ struct WidgetSnapshot: Codable, Equatable {
         guard let data = UserDefaults(suiteName: group)?.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
     }
+
+    /// Has the widget extension draw the picked mascot: the drawings look it up in the extension's own defaults.
+    static func adoptMascot() { UserDefaults.standard.register(defaults: [Settings.mascot: load()?.mascot ?? "baobao"]) }
 
     /// Saves and reports whether anything changed, so the app only asks the widgets to reload when needed.
     @discardableResult func save() -> Bool {

@@ -9,18 +9,23 @@ import SwiftUI
     var seconds = 2.4
     /// Draws the frame at `t` (0 to 1); `blink` is asked for once every second loop.
     var blinks = false
+    /// Shows the picked mascot, so it is drawn again for another one.
+    var mascot = false
     let draw: (_ t: Double, _ blink: Bool) -> AnyView
 
     private static var kept: [String: UIImage] = [:]
+    /// The frames with the mascot in them, and whose they are: another one's are let go, not kept beside them.
+    private static var keptMascot: (name: String, frames: [String: UIImage]) = ("", [:])
 
     func frame(_ i: Int, blink: Bool = false) -> UIImage {
         let id = "\(key) \(Int(size.width)) \(i)\(blink)"
-        if let hit = Self.kept[id] { return hit }
+        if mascot, Self.keptMascot.name != PixelMascot.name { Self.keptMascot = (PixelMascot.name, [:]) }
+        if let hit = mascot ? Self.keptMascot.frames[id] : Self.kept[id] { return hit }
         let r = ImageRenderer(content: draw(Double(i) / Double(count), blink).frame(width: size.width, height: size.height))
         // Frames of a moving picture are never looked at long enough to miss the third pixel.
         r.scale = count > 1 && size.width > 60 ? 2 : 3
         let image = r.uiImage ?? UIImage()
-        Self.kept[id] = image
+        if mascot { Self.keptMascot.frames[id] = image } else { Self.kept[id] = image }
         return image
     }
 
@@ -68,14 +73,14 @@ import SwiftUI
 
     /// Baobao busy with something; `size` is his body, the props reach outside it.
     static func pose(_ pose: Pose, size: CGFloat) -> Film {
-        Film(key: "pose-\(pose.rawValue)", size: PosedBaobao.frame(size), count: 20, seconds: pose == .asleep ? 3 : 1.8, blinks: true) { t, blink in
+        Film(key: "pose-\(pose.rawValue)", size: PosedBaobao.frame(size), count: 20, seconds: pose == .asleep ? 3 : 1.8, blinks: true, mascot: true) { t, blink in
             AnyView(PosedBaobao(pose: pose, size: size, t: t, blink: blink))
         }
     }
 
     /// Baobao himself: his arms sway (one waves hello), his top bounces.
     static func mark(_ mood: Mood, size: CGFloat, waves: Bool) -> Film {
-        Film(key: "mark-\(mood)\(waves)", size: CGSize(width: size, height: size), count: 20, seconds: 1.6, blinks: true) { t, blink in
+        Film(key: "mark-\(mood)\(waves)", size: CGSize(width: size, height: size), count: 20, seconds: 1.6, blinks: true, mascot: true) { t, blink in
             let w = sin(2 * .pi * t)
             return AnyView(BaobaoMark(mood: mood, blink: blink, pose: BaobaoPose(armL: 0.15 + 0.15 * w, armR: waves ? 1.9 + 0.4 * w : 0.15 - 0.15 * w, top: 1 + 0.07 * w)))
         }
@@ -101,6 +106,8 @@ struct Moving: UIViewRepresentable {
     /// Seconds into the loop it starts, so neighbours don't move as one.
     var offset = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduce
+    /// Read so a new mascot picked in Settings redraws the film.
+    @AppStorage(Settings.mascot) private var mascot = "baobao"
 
     final class Box: UIView {
         let image = UIImageView()
@@ -135,7 +142,7 @@ struct Moving: UIViewRepresentable {
 
     func updateUIView(_ box: Box, context: Context) {
         let layer = box.image.layer
-        let key = "\(film.key) \(film.size.width) \(reduce)"
+        let key = "\(film.key) \(film.size.width) \(reduce)\(film.mascot ? mascot : "")"
         if box.key != key {
             // A new film in place of another (a new face): crossfaded, not snapped.
             let swap = !box.key.isEmpty

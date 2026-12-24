@@ -1,40 +1,37 @@
 import ActivityKit
-import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The Lock Screen banner and Dynamic Island for a review session and a streak at risk.
+/// The Lock Screen banner and Dynamic Island for a streak at risk.
 struct StudyLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivity.self) { context in
-            LockScreen(kind: context.attributes.kind, title: context.attributes.title, s: context.state, stale: context.isStale)
-                .padding(16)
-                // Clear lets the Lock Screen's own glass show through, as behind notifications.
-                .activityBackgroundTint(.clear)
-                .activitySystemActionForegroundColor(.primary)
-                .widgetURL(DeepLink.tab("review"))
+            let _ = WidgetSnapshot.adoptMascot()
+            let s = context.state
+            HStack(alignment: .center, spacing: 12) {
+                PosedBaobao(pose: .cheer, size: 42).accessibilityHidden(true)
+                StreakLine(s: s, day: context.attributes.title, stale: context.isStale).frame(maxWidth: .infinity, alignment: .leading)
+                GoalRing(s: s).frame(width: 46, height: 46)
+            }
+            .foregroundStyle(.primary)
+            .padding(16)
+            // Clear lets the Lock Screen's own glass show through, as behind notifications.
+            .activityBackgroundTint(.clear)
+            .activitySystemActionForegroundColor(.primary)
+            .widgetURL(DeepLink.tab("review"))
         } dynamicIsland: { context in
-            let kind = context.attributes.kind, s = context.state
+            WidgetSnapshot.adoptMascot()
+            let s = context.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    PosedBaobao(pose: s.left == 0 && kind == .review ? .asleep : .cheer, size: 36)
-                        .padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 44, height: 44)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Island(kind: kind, title: context.attributes.title, s: s, stale: context.isStale)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    Controls(kind: kind, s: s).padding(.top, 4)
-                }
+                DynamicIslandExpandedRegion(.leading) { PosedBaobao(pose: .cheer, size: 36).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.trailing) { GoalRing(s: s).frame(width: 44, height: 44) }
+                DynamicIslandExpandedRegion(.center) { StreakLine(s: s, day: context.attributes.title, stale: context.isStale) }
             } compactLeading: {
                 BaobaoMark(mood: .happy).frame(width: 26, height: 26)
             } compactTrailing: {
-                Compact(kind: kind, s: s)
+                Compact(streak: s.streak)
             } minimal: {
-                Compact(kind: kind, s: s)
+                Compact(streak: s.streak)
             }
             .widgetURL(DeepLink.tab("review"))
             .keylineTint(Palette.streak)
@@ -42,76 +39,25 @@ struct StudyLiveActivity: Widget {
     }
 }
 
-/// The few characters beside the camera: cards left or the streak.
+/// The few characters beside the camera: the streak.
 private struct Compact: View {
-    let kind: StudyActivity.Kind
-    let s: StudyActivity.ContentState
+    let streak: Int
     var body: some View {
-        switch kind {
-        case .review:
-            if s.left == 0 { IconView(icon: .check, size: 20) }
-            else { Text("\(s.left)").font(.display(15, .black)).monospacedDigit().foregroundStyle(Palette.streak) }
-        case .streak:
-            HStack(spacing: 2) { IconView(icon: .flame, size: 18); Text("\(s.streak)").font(.display(15, .black)) }.foregroundStyle(Palette.streak)
-        }
+        HStack(spacing: 2) { IconView(icon: .flame, size: 18); Text("\(streak)").font(.display(15, .black)) }.foregroundStyle(Palette.streak)
     }
 }
 
-/// The middle of the expanded island: the word, or the streak's countdown.
-private struct Island: View {
-    let kind: StudyActivity.Kind
-    let title: String
-    let s: StudyActivity.ContentState
-    let stale: Bool
-    var body: some View {
-        VStack(spacing: 2) {
-            switch kind {
-            case .review where s.left == 0:
-                Text("All caught up").font(.display(17, .heavy))
-                Text("\(s.done) cards · \(s.minutes) min today").font(.ui(.caption)).foregroundStyle(.secondary)
-            case .review:
-                Text(s.hanzi).font(.han(30)).lineLimit(1).minimumScaleFactor(0.5)
-                if s.flipped {
-                    Text("\(s.pinyin) · \(s.meaning)").font(.ui(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                } else {
-                    Text("\(s.left) left · \(s.done) done").font(.ui(.caption)).foregroundStyle(.secondary)
-                }
-            case .streak:
-                StreakLine(s: s, day: title, stale: stale)
-            }
-        }
-    }
-}
-
-/// The buttons under a review card. Each runs `LiveAction` in the app.
-private struct Controls: View {
-    let kind: StudyActivity.Kind
-    let s: StudyActivity.ContentState
-    var body: some View {
-        switch kind {
-        case .review where s.left > 0:
-            if s.flipped { RatingKeys { LiveAction(["again", "hard", "good", "easy"][$0 - 1]) } } else { ShowAnswerKey(intent: LiveAction("flip")) }
-        default:
-            EmptyView()
-        }
-    }
-}
-
-/// Today's minutes against the goal, with the streak (or a flame once the goal is met) in the middle.
+/// Today's minutes against the goal, with the streak in the middle.
 private struct GoalRing: View {
-    let minutes: Int, goal: Int
-    var streak: Int?
+    let s: StudyActivity.ContentState
     var body: some View {
-        let p = min(1, Double(minutes) / Double(max(goal, 1)))
         ZStack {
             Circle().stroke(Palette.streak.opacity(0.25), lineWidth: 5)
-            Circle().trim(from: 0, to: p).stroke(Palette.streak, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-            if let streak { Text("\(streak)").font(.display(14, .black)) }
-            else if p >= 1 { IconView(icon: .flame, size: 22) }
-            else { Text("\(minutes)").font(.display(14, .black)).monospacedDigit() }
+            Circle().trim(from: 0, to: min(1, Double(s.minutes) / Double(max(s.goal, 1)))).stroke(Palette.streak, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+            Text("\(s.streak)").font(.display(14, .black))
         }
         .accessibilityElement()
-        .accessibilityLabel("\(minutes) of \(goal) minutes today")
+        .accessibilityLabel("\(s.minutes) of \(s.goal) minutes today")
     }
 }
 
@@ -143,53 +89,6 @@ private struct StreakLine: View {
     }
 }
 
-/// The banner on the Lock Screen.
-private struct LockScreen: View {
-    let kind: StudyActivity.Kind
-    let title: String
-    let s: StudyActivity.ContentState
-    let stale: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                PosedBaobao(pose: kind == .review && s.left == 0 ? .asleep : .cheer, size: 42)
-                    .accessibilityHidden(true)
-                main.frame(maxWidth: .infinity, alignment: .leading)
-                GoalRing(minutes: s.minutes, goal: s.goal, streak: kind == .streak ? s.streak : nil).frame(width: 46, height: 46)
-            }
-            Controls(kind: kind, s: s)
-        }
-        .foregroundStyle(.primary)
-    }
-
-    @ViewBuilder private var main: some View {
-        switch kind {
-        case .review where s.left == 0:
-            VStack(alignment: .leading, spacing: 1) {
-                Text("All caught up").font(.display(19, .heavy))
-                Text("\(s.done) \(s.done == 1 ? "card" : "cards") reviewed · \(s.minutes) / \(s.goal) min today").font(.ui(.footnote)).foregroundStyle(.secondary)
-            }
-        case .review:
-            HStack(spacing: 12) {
-                Text(s.hanzi).font(.han(38)).lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 1) {
-                    if s.flipped {
-                        Text(s.pinyin).font(.pinyin(.headline)).foregroundStyle(Palette.accentInk).lineLimit(1)
-                        Text(s.meaning).font(.ui(.footnote)).foregroundStyle(.secondary).lineLimit(2)
-                    } else {
-                        Text("Review").font(.display(16, .heavy))
-                        Text("\(s.left) left · \(s.done) done").font(.ui(.footnote)).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-            }
-        case .streak:
-            StreakLine(s: s, day: title, stale: stale)
-        }
-    }
-}
-
-#Preview("Review", as: .content, using: StudyActivity(kind: .review)) { StudyLiveActivity() } contentStates: {
-    StudyActivity.ContentState(hanzi: "好吃", pinyin: "hǎochī", meaning: "delicious", left: 12, done: 5, minutes: 18, goal: 45)
-    StudyActivity.ContentState(hanzi: "好吃", pinyin: "hǎochī", meaning: "delicious", left: 12, done: 5, flipped: true, minutes: 18, goal: 45)
+#Preview("Streak", as: .content, using: StudyActivity(kind: .streak, title: Date.now.dayKey)) { StudyLiveActivity() } contentStates: {
+    StudyActivity.ContentState(goal: 15, streak: 12)
 }

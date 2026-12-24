@@ -357,8 +357,6 @@ struct ReviewView: View {
         }
         // An Again or Hard can bring the card straight back as a learning step; only an emptied queue gets the arpeggio.
         if last && !Progress.isDue(card, now: now) { Sfx.play(.caughtup) } else { Sfx.answer(r) }
-        // After the next card has settled, so updating the Live Activity doesn't stall the animation.
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, due: memo.queue(cards, prefix: Catalog.prefix, now: .now)) }
     }
 
     /// Answers today in this course. A count, not a @Query: that refetched every review of the day several times per answer
@@ -373,7 +371,7 @@ struct ReviewView: View {
     private func queue(prefix: String) -> [Card] {
         // All the cards, as the root counts them, so the memo it shares answers both (the queue takes the course's itself).
         var due = memo.queue(cards, prefix: prefix, now: now)
-        // Answered since (on the Lock Screen or another device), it lets go.
+        // Answered since (on the widget or another device), it lets go.
         if let back, let card = cards.first(where: { $0.wordId == back.id && $0.lastReview == back.reviewed }) {
             due.removeAll { $0.wordId == back.id }
             due.insert(card, at: 0)
@@ -395,7 +393,6 @@ struct ReviewView: View {
             now = .now
             graded += 1
         }
-        Task { try? await Task.sleep(for: .milliseconds(500)); LiveStudy.review(answered: true, due: memo.queue(cards, prefix: Catalog.prefix, now: .now)) }
     }
 
     /// "Next card in 12m, at 14:37", "Next card tomorrow at 10:55".

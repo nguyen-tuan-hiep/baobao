@@ -132,13 +132,12 @@ private struct SmallLayout<Lead: View, Foot: View>: View {
     }
 }
 
-/// "Show answer", on the Review widget and the Lock Screen.
+/// "Show answer", on the Review widget.
 struct ShowAnswerKey<I: AppIntent>: View {
     let intent: I
     var body: some View {
         Button(intent: intent) {
-            Label("Show answer", glyph: "flip").labelStyle(.titleAndIcon)
-                .font(.display(14, .black, relativeTo: .footnote)).textCase(.uppercase)
+            Text("Show answer").font(.display(14, .black, relativeTo: .footnote)).textCase(.uppercase)
         }
         .buttonStyle(KeyStyle())
     }
@@ -230,7 +229,7 @@ struct ReviewView: View {
             }
             Spacer(minLength: 4)
             if entry.waiting > 0 {
-                Button(intent: LiveAction("sync")) {
+                Button(intent: LiveAction()) {
                     Text("Sync \(entry.waiting) \(entry.waiting == 1 ? "answer" : "answers")")
                         .font(.display(14, .black, relativeTo: .footnote)).textCase(.uppercase)
                 }
@@ -247,7 +246,7 @@ struct ReviewView: View {
                 Spacer()
                 // Stopping midway: the answers so far can go to the app too.
                 if entry.waiting > 0 {
-                    Button(intent: LiveAction("sync")) {
+                    Button(intent: LiveAction()) {
                         HStack(spacing: 4) {
                             IconView(icon: .sync, size: 16)
                             Text("\(entry.waiting)").font(.ui(.caption, .heavy)).monospacedDigit().foregroundStyle(Ink.label)
@@ -335,13 +334,13 @@ struct StreakWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Streak", provider: Provider()) { StreakView(entry: $0) }
             .configurationDisplayName("Streak")
-            .description("Your streak with a new Baobao every day of the week.")
+            .description("Your streak and your mascot, who gets sleepy if you haven't studied by evening.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }
 
-/// The streak with the weekday's Baobao and line (see DayTheme), and this week's study days on the medium size. As on
-/// Home, the flame burns once today counts; until then it is grey and the line says what is left to do.
+/// The streak with your mascot in the weekday's pose, and its line (see DayTheme), and this week's study days on the medium size. As on
+/// Home, the flame burns once today counts; until then it is grey and the line says what is left to do; from 6 p.m. the mascot nods off waiting.
 struct StreakView: View {
     let entry: Entry
     @Environment(\.widgetFamily) private var family
@@ -350,6 +349,8 @@ struct StreakView: View {
         let snap = entry.snap ?? .init(due: [], studied: [], minutesToday: 0, today: "", goal: 15, learned: 0, words: [])
         let streak = snap.streak(at: entry.date), day = DayTheme.of(entry.date)
         let lit = snap.studied.contains(entry.date.dayKey)
+        let hour = Calendar.current.component(.hour, from: entry.date), waiting = !lit && (hour >= 18 || hour < Date.rolloverHour)
+        let pose = waiting ? .asleep : day.pose
         let line = lit ? day.line : streak > 0 ? "Study a minute to keep it" : "Study a minute to start one"
         Group {
             switch family {
@@ -367,13 +368,13 @@ struct StreakView: View {
                         }
                         .lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 0)
-                        BaobaoPicture(pose: day.pose, size: 68)
+                        BaobaoPicture(pose: pose, size: 68)
                     }
                     Spacer(minLength: 4)
                     StreakStrip(snap: snap, at: entry.date)
                 }
             default:
-                SmallLayout(pose: day.pose) {
+                SmallLayout(pose: pose) {
                     Text("\(streak)").font(.display(42, .black)).foregroundStyle(Ink.label).widgetAccentable()
                     HStack(spacing: 2) {
                         IconView(icon: lit ? .flame : .flameOff, size: 20).padding(.leading, -3)
@@ -541,7 +542,8 @@ private struct BaobaoPicture: View {
     let pose: Pose
     let size: CGFloat
     var body: some View {
-        let r = ImageRenderer(content: PosedBaobao(pose: pose, size: size))
+        let _ = WidgetSnapshot.adoptMascot()
+        let r = ImageRenderer(content: PosedBaobao(pose: pose, size: size).overlay { if pose == .asleep, PixelMascot.on { PosedBaobao.snore(size) } })
         r.scale = 3
         return Image(uiImage: r.uiImage ?? UIImage()).widgetAccentedRenderingMode(.desaturated)
     }

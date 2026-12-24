@@ -279,7 +279,8 @@ private struct DoneBadge: View {
 }
 
 /// One lesson on the road: a raised round stop with its number, its name beneath. Done lessons wear the level's colour and
-/// a tick; the current one wears a ring of its words learned and a Start bubble; the rest wait in grey (still open to tap).
+/// a tick; a started one wears a ring of its words learned, and the current one a Start bubble too; the rest wait in grey
+/// (still open to tap).
 /// Holding a stop marks the lesson done or not.
 private struct PathStop: View {
     let lesson: Lesson
@@ -306,9 +307,9 @@ private struct PathStop: View {
         NavigationLink(value: lesson) {
             VStack(spacing: 2) {
                 ZStack {
-                    if current {
+                    if current || done > 0 && !complete {
                         Circle().fill(Ink.paper)
-                        Moving(film: .ring(color, size: 76), ripple: 0.3, period: 2)
+                        if current { Moving(film: .ring(color, size: 76), ripple: 0.3, period: 2) }
                         Circle().stroke(Ink.dyn(0xe5e5e5, 0x37464f), lineWidth: 6)
                         Circle().trim(from: 0, to: Double(done) / Double(max(1, lesson.words.count)))
                             .stroke(face, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))

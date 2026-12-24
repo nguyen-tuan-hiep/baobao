@@ -16,6 +16,7 @@ struct InkPillStyle: ButtonStyle {
             .padding(.horizontal, 22)
             .frame(maxWidth: full ? .infinity : nil, minHeight: 48)
             .foregroundStyle(Ink.pillFG)
+            .overlay { PillDressing() }
             .modifier(Raised(face: Ink.pillBG, edge: Palette.edge(Palette.grass), shape: shape, depth: 4, pressed: configuration.isPressed))
             .contentShape(.hoverEffect, shape)
             // A trackpad or mouse pointer (iPad) lifts the button; touch never shows it.

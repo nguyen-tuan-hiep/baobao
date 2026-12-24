@@ -9,6 +9,10 @@ enum Settings {
     /// Time of the daily reminder in minutes after midnight, or -1 to remind as words come due.
     static let reminderTime = "reminderTime"
     static let soundEffects = "soundEffects"
+    /// "baobao", or a `PixelMascot.Look`.
+    static let mascot = "mascot"
+    /// The seasonal event, a `SeasonEvent`: "none", "christmas"…
+    static let event = "event"
     /// What the review card shows first: "hanzi", or "meaning" to recall the word from what it means.
     static let cardFront = "cardFront"
     /// A box on the card's front to type pinyin before turning it; the back shows it with a tick or a cross.

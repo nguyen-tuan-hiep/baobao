@@ -7,6 +7,7 @@ struct HomeView: View {
     /// The study day on screen: the date, the greeting and the words of the day change with it at 4 a.m.
     @State private var day = Date.now.dayKey
     @Environment(\.openLevel) private var openLevel
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
 
     var body: some View {
         let learned = Set(cards.map(\.wordId))
@@ -17,24 +18,27 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // Baobao says hello.
-                    HStack(spacing: 14) {
-                        // As tall as the bubble, not Baobao: taller, he'd widen the gap under it. He overhangs into the
-                        // clear margins of his own picture.
-                        Color.clear.frame(width: 96).overlay { LiveBaobao(mood: .happy, size: 96, waves: true) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
-                            Text("\(greeting) 👋").font(.display(25, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
+                    // Baobao says hello; during an event its scene to play with takes the whole row instead.
+                    if event != .none {
+                        EventScene(event: event).id(event).popIn(0)
+                    } else {
+                        HStack(spacing: 14) {
+                            // As tall as the bubble, not Baobao: taller, he'd widen the gap under it. He overhangs into the
+                            // clear margins of his own picture.
+                            Color.clear.frame(width: 96).overlay { LiveBaobao(mood: .happy, size: 96, waves: true) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                                Text("\(greeting) 👋").font(.display(25, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background { SpeechBubble().fill(Ink.card).overlay { SpeechBubble().stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
+                            .background { SpeechBubble().fill(Ink.cardEdge).offset(y: GlassCard.depth) }
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background { SpeechBubble().fill(Ink.card).overlay { SpeechBubble().stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
-                        .background { SpeechBubble().fill(Ink.cardEdge).offset(y: GlassCard.depth) }
+                        .popIn(0)
                     }
-                    .popIn(0)
                     WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)
-                    WeekStreak().id(day).popIn(2)
-                    if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(3) } else { FinishedHero().popIn(3) }
+                    if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(2) } else { FinishedHero().popIn(2) }
                     SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
                     // One column, or two where an iPad has the room.
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14)], spacing: 14) {
@@ -54,6 +58,9 @@ struct HomeView: View {
             .background(Ink.paper)
             .rootChrome(.home)
             .appDestinations()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: MenuPage.stats) { StreakCount().id(day) } }
+            }
         }
         .task(id: day) {
             try? await Task.sleep(for: .seconds(Date.now.dayEnd.timeIntervalSinceNow + 1))
@@ -64,7 +71,7 @@ struct HomeView: View {
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: .now)
         // Before 4 a.m. it is still the evening of the study day shown above.
-        return h < Date.rolloverHour || h >= 18 ? "Good evening" : h < 12 ? "Good morning" : "Good afternoon"
+        return h < Date.rolloverHour || h >= 18 ? "Evening" : h < 12 ? "Morning" : "Afternoon"
     }
 }
 

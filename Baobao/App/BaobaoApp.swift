@@ -23,7 +23,7 @@ struct BaobaoApp: App {
         UIRefreshControl.appearance().tintColor = .clear
         // Sound is set up when the window appears (RootView), not here: a widget or Lock Screen button launches the app
         // in the background, and every millisecond here is spent before its answer shows.
-        LiveActions.handle = LiveStudy.handle
+        LiveActions.sync = LiveStudy.sync
         Progress.restoreDueHours(in: Self.container.mainContext)
         Progress.fillReviewStates(in: Self.container.mainContext)
         Progress.dropOldCourse(in: Self.container.mainContext)

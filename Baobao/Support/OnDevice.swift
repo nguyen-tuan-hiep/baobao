@@ -82,7 +82,7 @@ import FoundationModels
 
     /// The talk so far goes in the prompt. Plain text: no shape for the small model to get wrong.
     static func chat(_ turns: [Gemini.Turn], instructions: String, partial: @escaping (String) -> Void) async throws -> String {
-        let talk = turns.dropLast().map { ($0.user ? "Learner: " : "Baobao: ") + $0.text }.joined(separator: "\n")
+        let talk = turns.dropLast().map { ($0.user ? "Learner: " : "\(PixelMascot.name): ") + $0.text }.joined(separator: "\n")
         let prompt = (talk.isEmpty ? "" : "The talk so far:\n\(talk)\n\n") + "Learner: \(turns.last?.text ?? "")"
         return try await stream(prompt, instructions: instructions, as: String.self) { partial($0) }
     }

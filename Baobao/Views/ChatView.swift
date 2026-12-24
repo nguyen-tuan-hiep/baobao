@@ -3,6 +3,7 @@ import SwiftUI
 /// Talk with Baobao: questions about Chinese answered by the Gemini model chosen in Settings.
 /// The tab opens on a box to ask Baobao, with the kept chats under it; each chat opens on its own page.
 struct ChatView: View {
+    @AppStorage(Settings.mascot) private var mascot = "baobao"
     @State private var ai = Gemini.shared
     @State private var chats = Gemini.savedChats
     /// The chat waiting for Baobao's answer; kept here so the answer lands even after its page is closed.
@@ -72,8 +73,8 @@ struct ChatView: View {
     private var setup: some View {
         VStack(spacing: 16) {
             LiveBaobao(.searching, size: 110)
-            Text("Chat with Baobao").font(.ui(.title2, .heavy))
-            Text("Add a free Gemini API key in Settings, or turn on Apple Intelligence there, then ask Baobao anything about Chinese.")
+            Text("Chat with \(PixelMascot.name(mascot))").font(.ui(.title2, .heavy))
+            Text("Add a free Gemini API key in Settings, or turn on Apple Intelligence there, then ask \(PixelMascot.name(mascot)) anything about Chinese.")
                 .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
             NavigationLink { AISettingsView() } label: {
                 Label { Text("Set Up Gemini") } icon: { IconView(icon: .key, size: 24) }
@@ -171,7 +172,7 @@ struct ChatView: View {
             // The field stays while a template is in, only hidden: clearing the template then hands the keyboard
             // straight to it, instead of letting it go and taking it back.
             ZStack(alignment: .topLeading) {
-                TextField("Ask Baobao…", text: $draft, axis: .vertical)
+                TextField("Ask \(PixelMascot.name(mascot))…", text: $draft, axis: .vertical)
                     .font(.ui(.body, .semibold)).lineLimit(1...5)
                     .focused($boxFocused)
                     .frame(minHeight: 24)
@@ -370,6 +371,7 @@ struct ChatView: View {
 
 /// One chat. Each question goes with the 5 messages before it, so Baobao follows the talk without resending all of it.
 private struct ChatThread: View {
+    @AppStorage(Settings.mascot) private var mascot = "baobao"
     let id: UUID
     /// A new chat's question from the tab's box, sent once the page opens.
     let first: String?
@@ -421,7 +423,7 @@ private struct ChatThread: View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    Bubble(m: .init(fromUser: false, text: "Chào bạn! Mình là Baobao 🥟 Bạn muốn hỏi gì về tiếng Trung nào?"))
+                    Bubble(m: .init(fromUser: false, text: "Chào bạn! Mình là \(PixelMascot.name(mascot)) \(PixelMascot.emoji) Bạn muốn hỏi gì về tiếng Trung nào?"))
                     ForEach(messages) { Bubble(m: $0).equatable().id($0.id) }
                     if askingIn == id { TypingRow(typed: typed, scroll: scroll) }
                     if let error {
@@ -474,7 +476,7 @@ private struct ChatThread: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
-                TextField("Ask Baobao…", text: $draft, axis: .vertical)
+                TextField("Ask \(PixelMascot.name(mascot))…", text: $draft, axis: .vertical)
                     .font(.ui(.body, .semibold)).lineLimit(1...5)
                     .focused($typing)
                 if !draft.isEmpty {

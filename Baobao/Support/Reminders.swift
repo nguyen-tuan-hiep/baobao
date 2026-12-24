@@ -9,8 +9,6 @@ enum Reminders {
 
     /// Replaces the pending reminders with one per upcoming slot, each saying how many words will be due by then.
     /// `daily` marks cards scheduled in days (state review); learning steps only add to the counts.
-    /// The first one is sent even though the review Live Activity (LiveStudy.planDue) starts with it: that alone showed
-    /// for a few seconds, with no badge and nothing in Notification Center.
     static func schedule(_ cards: [(due: Date, daily: Bool)], enabled: Bool, now: Date = .now) {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()

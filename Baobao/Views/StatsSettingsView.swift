@@ -410,13 +410,56 @@ private struct MemoryStrength: View {
     }
 }
 
-/// Native grouped settings, one section per topic, as in the system Settings app.
+/// The pages Settings is split into, one per topic.
+enum SettingsPage: Hashable {
+    case goals, repetition, appearance, sound, ai, sync, data
+
+    var title: String {
+        switch self {
+        case .goals: "Goal & Reminders"
+        case .repetition: "Spaced Repetition"
+        case .appearance: "Appearance"
+        case .sound: "Sound & Voice"
+        case .ai: "AI"
+        case .sync: "Sync"
+        case .data: "Backup & Data"
+        }
+    }
+    var eyebrow: String { self == .repetition ? "Settings · FSRS-6" : "Settings" }
+    var icon: Icon {
+        switch self {
+        case .goals: .target
+        case .repetition: .brain
+        case .appearance: .theme
+        case .sound: .sound
+        case .ai: .ai
+        case .sync: .cloud
+        case .data: .backup
+        }
+    }
+    var pose: Pose {
+        switch self {
+        case .goals: .clock
+        case .repetition: .stats
+        case .appearance: .brush
+        case .sound: .tones
+        case .ai: .ai
+        case .sync: .settings
+        case .data: .saved
+        }
+    }
+}
+
+/// Settings: a list of its pages, or one of them (`page`). One view for both, as they share the sheets and alerts.
 struct SettingsView: View {
+    var page: SettingsPage?
     /// The window is wider than tall: the theme's pictures turn with it.
     @State private var wide = false
     @AppStorage(Settings.dailyGoal) private var goal = 15
     @AppStorage(Settings.speechRate) private var rate = Settings.defaultRate
     @AppStorage(Settings.theme) private var theme = "system"
+    @AppStorage(Settings.mascot) private var mascot = "baobao"
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
     @AppStorage(Settings.retention) private var retention = Settings.defaultRetention
     @AppStorage(Settings.maxInterval) private var maxInterval = Settings.defaultMaxInterval
     @AppStorage(Settings.learnAhead) private var learnAhead = Settings.defaultLearnAhead
@@ -431,6 +474,7 @@ struct SettingsView: View {
     @State private var optimizing = ""
     @State private var dial: Dial?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var size
     @Environment(\.modelContext) private var context
     @State private var exportFile: BackupFile?
     @State private var importing = false
@@ -456,119 +500,165 @@ struct SettingsView: View {
         .sensoryFeedback(.selection, trigger: on)
     }
 
-    var body: some View {
+    /// The pages, in groups, each with what it is set to now.
+    @ViewBuilder private var index: some View {
+        Section {
+            link(.goals, "\(goal) min")
+            link(.repetition, Self.percent(retention))
+        } header: { Text("Learning") } footer: { if reminders, let blocked { Text(blocked) } }
+        Section("App") {
+            link(.appearance, theme.capitalized)
+            link(.sound, Self.speed(rate))
+            link(.ai, Gemini.shared.onDevice ? "Apple" : "Gemini")
+        }
+        Section {
+            link(.sync, Sync.status.error != nil ? "Error" : Sync.status.key != nil ? "On" : "Off")
+            link(.data, "")
+        } header: { Text("Your progress") } footer: {
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
+        }
+    }
+
+    private func link(_ page: SettingsPage, _ value: String) -> some View {
+        NavigationLink(value: page) {
+            LabeledContent {
+                HStack(spacing: 8) { Text(value); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) }
+            } label: { Label(page.title, icon: page.icon) }
+                .contentShape(.rect)
+        }
+    }
+
+    @ViewBuilder private func sections(_ page: SettingsPage) -> some View {
         let when = reminderTime < 0 ? "A notification when words are due for review."
             : "One notification at \(clock(reminderTime)) on days with words to review."
         let defaults = retention == Settings.defaultRetention && maxInterval == Settings.defaultMaxInterval && learnAhead == Settings.defaultLearnAhead
             && newPerDay == Settings.defaultNewPerDay
+        switch page {
+        case .goals:
+            Section {
+                dialRow("Daily goal", .target, "\(goal) min", .goal)
+            }
+
+            Section {
+                Toggle(isOn: $reminders) { Label("Review reminders", icon: .bell) }
+                    .onChange(of: reminders) { _, on in if on { Task { await Reminders.requestPermission(); await checkNotifications() } } }
+                if reminders {
+                    Button { pickingTime = true } label: {
+                        LabeledContent { Text(reminderTime < 0 ? "When due" : clock(reminderTime)) } label: { Label("Remind at", icon: .clock) }
+                            .contentShape(.rect)
+                    }
+                    .tint(Ink.label)
+                }
+                if reminders && blocked != nil {
+                    Button("Open Notification Settings", icon: .gear) {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                }
+            } footer: { Group {
+                Text(reminders ? blocked ?? when : when)
+            }.font(.ui(.footnote)) }
+        case .repetition:
+            Section {
+                dialRow("Desired retention", .brain, Self.percent(retention), .retention)
+                dialRow("New words a day", .cards, "\(newPerDay)", .newPerDay)
+                dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
+                dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
+                NavigationLink { OptimizeView() } label: {
+                    LabeledContent { HStack(spacing: 8) { Text(optimizing); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) } } label: { Label("Optimize", icon: .sliders) }
+                }
+                .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
+                Button("Restore Defaults", icon: .reset) {
+                    retention = Settings.defaultRetention; maxInterval = Settings.defaultMaxInterval; learnAhead = Settings.defaultLearnAhead
+                    newPerDay = Settings.defaultNewPerDay
+                }
+                .disabled(defaults)
+            } footer: { Group {
+                Text(retentionNote + " Changes apply to future answers; cards already scheduled keep their dates.")
+            }.font(.ui(.footnote)) }
+        case .sound:
+            Section {
+                dialRow("Speed", .speed, Self.speed(rate), .speed)
+                Button("Test Voice", icon: .speaker) { Speech.shared.say("你好，欢迎学习中文。") }
+            } header: { Text("Voice") } footer: { Group {
+                Text("Uses the Chinese voice on this device. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
+            }.font(.ui(.footnote)) }
+            Section {
+                Toggle(isOn: $soundEffects) { Label("Sound effects", icon: .note) }
+            } header: { Text("Effects") } footer: { Group {
+                Text("Short sounds when you learn words, answer a card, finish a lesson, reach your daily goal or tap an event's scene on Home. The voice that reads words aloud stays on.")
+            }.font(.ui(.footnote)) }
+        case .ai:
+            Section {
+                // One or the other answers: a choice of two, not two switches.
+                engine("Gemini", on: !Gemini.shared.onDevice) { Gemini.shared.onDevice = false }
+                // Not offered where the device can never run it; greyed where it can't yet (off, downloading): the footer says why.
+                if OnDevice.supported {
+                    engine("Apple Intelligence", on: Gemini.shared.onDevice) { Gemini.shared.onDevice = true }
+                        .disabled(!OnDevice.available && !Gemini.shared.onDevice)
+                }
+                // Key and model are Google's: only Gemini needs them.
+                if !Gemini.shared.onDevice {
+                NavigationLink { AISettingsView() } label: {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            Text(Gemini.shared.key == nil ? "No key" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
+                            Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
+                        }
+                    } label: { Label("Gemini Key & Model", icon: .key) }
+                }
+                }
+            } footer: { Group {
+                if !OnDevice.supported { Text("Explanations and example sentences for words, with your own free Gemini key.") }
+                else if let why = OnDevice.unavailableReason { Text("\(why) Gemini answers instead, with your own free key.") }
+                else if !OnDevice.speaksVietnamese { Text("Apple Intelligence on this device doesn't write Vietnamese yet, so its answers may fail or read poorly. Gemini is the better choice here.") }
+                else { Text("Apple Intelligence is free, offline and private, but a smaller model than Gemini, so check Hán Việt readings against the course. Gemini needs your own free key.") }
+            }.font(.ui(.footnote)) }
+        case .appearance:
+            Section { ThemePicker(theme: $theme, wide: wide).padding(.vertical, 8) }
+            Section {
+                PicturePicker("Mascot", icon: .mascot, selection: $mascot, options: [
+                    ("baobao", "Baobao", "包包 · The steamed bun"), ("pixel", "Fangfang", "方方 · The square one"),
+                    ("gungun", "Gungun", "滚滚 · The roly-poly panda"), ("longlong", "Longlong", "龙龙 · The little dragon"),
+                ]) { BaobaoMark(only: $0).frame(width: 84, height: 84) }
+            } footer: { Text("Who keeps you company on every page. Widgets and the Lock Screen follow.") }
+            Section {
+                PicturePicker("Event", icon: .event, selection: Binding { event.rawValue } set: { event = SeasonEvent(rawValue: $0) ?? .none },
+                              options: SeasonEvent.allCases.map { ($0.rawValue, $0.name, $0.note) }) { value in
+                    if let event = SeasonEvent(rawValue: value), event != .none {
+                        EventPicture(event: event, mascot: mascot).frame(height: 84)
+                    } else {
+                        BaobaoMark(mood: .happy, pose: BaobaoPose(armR: 1.9)).frame(width: 84, height: 84)
+                    }
+                }
+            } footer: { Text("An event puts a scene to tap on Home and something falling over the whole app.") }
+            Section { AppIconPicker(mascot: mascot).padding(.vertical, 12) }
+        case .sync:
+            SyncSection()
+        case .data:
+            Section {
+                Button("Export Backup", icon: .upload) {
+                    do { exportFile = BackupFile(data: try Backup.export(context)) } catch { message = error.localizedDescription }
+                }
+                Button("Restore from Backup", icon: .download) { importing = true }
+                Button(role: .destructive) {
+                    confirmDestructive("Erase all progress?", message: "Learned words, review history, study time and achievements are deleted. This cannot be undone. Export a backup first to keep a copy. Sync is turned off; your other devices keep their progress.", action: "Erase All Progress") {
+                        do { try Backup.erase(context); message = "All progress erased." } catch { message = error.localizedDescription }
+                    }
+                } label: {
+                    Label { Text("Erase All Progress") } icon: { IconView(icon: .trash) }
+                }
+                .foregroundStyle(.red)
+            } footer: { Group {
+                Text("A JSON file in the same format as the web app, so you can move progress between them.")
+            }.font(.ui(.footnote)) }
+        }
+    }
+
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(eyebrow: "Make it yours", title: "Settings", pose: .settings).padding(.bottom, 10)
-                FormStack {
-                Section {
-                    dialRow("Daily goal", .target, "\(goal) min", .goal)
-                }
-
-                Section {
-                    Toggle(isOn: $reminders) { Label("Review reminders", icon: .bell) }
-                        .onChange(of: reminders) { _, on in if on { Task { await Reminders.requestPermission(); await checkNotifications() } } }
-                    if reminders {
-                        Button { pickingTime = true } label: {
-                            LabeledContent { Text(reminderTime < 0 ? "When due" : clock(reminderTime)) } label: { Label("Remind at", icon: .clock) }
-                                .contentShape(.rect)
-                        }
-                        .tint(Ink.label)
-                    }
-                    if reminders && blocked != nil {
-                        Button("Open Notification Settings", icon: .gear) {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-                        }
-                    }
-                } footer: { Group {
-                    Text(reminders ? blocked ?? when : when)
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    dialRow("Desired retention", .brain, Self.percent(retention), .retention)
-                    dialRow("New words a day", .cards, "\(newPerDay)", .newPerDay)
-                    dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
-                    dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
-                    NavigationLink { OptimizeView() } label: {
-                        LabeledContent { HStack(spacing: 8) { Text(optimizing); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) } } label: { Label("Optimize", icon: .sliders) }
-                    }
-                    .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
-                    Button("Restore Defaults", icon: .reset) {
-                        retention = Settings.defaultRetention; maxInterval = Settings.defaultMaxInterval; learnAhead = Settings.defaultLearnAhead
-                        newPerDay = Settings.defaultNewPerDay
-                    }
-                    .disabled(defaults)
-                } header: { Text("Spaced repetition · FSRS-6") } footer: { Group {
-                    Text(retentionNote + " Changes apply to future answers; cards already scheduled keep their dates.")
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    dialRow("Speed", .speed, Self.speed(rate), .speed)
-                    Button("Test Voice", icon: .speaker) { Speech.shared.say("你好，欢迎学习中文。") }
-                } header: { Text("Speech") } footer: { Group {
-                    Text("Uses the Chinese voice on this device. Better voices can be downloaded in Settings › Accessibility › Spoken Content.")
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    // One or the other answers: a choice of two, not two switches.
-                    engine("Gemini", on: !Gemini.shared.onDevice) { Gemini.shared.onDevice = false }
-                    // Not offered where the device can never run it; greyed where it can't yet (off, downloading): the footer says why.
-                    if OnDevice.supported {
-                        engine("Apple Intelligence", on: Gemini.shared.onDevice) { Gemini.shared.onDevice = true }
-                            .disabled(!OnDevice.available && !Gemini.shared.onDevice)
-                    }
-                    // Key and model are Google's: only Gemini needs them.
-                    if !Gemini.shared.onDevice {
-                    NavigationLink { AISettingsView() } label: {
-                        LabeledContent {
-                            HStack(spacing: 8) {
-                                Text(Gemini.shared.key == nil ? "No key" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
-                                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary)
-                            }
-                        } label: { Label("Gemini Key & Model", icon: .key) }
-                    }
-                    }
-                } header: { Text("AI") } footer: { Group {
-                    if !OnDevice.supported { Text("Explanations and example sentences for words, with your own free Gemini key.") }
-                    else if let why = OnDevice.unavailableReason { Text("\(why) Gemini answers instead, with your own free key.") }
-                    else if !OnDevice.speaksVietnamese { Text("Apple Intelligence on this device doesn't write Vietnamese yet, so its answers may fail or read poorly. Gemini is the better choice here.") }
-                    else { Text("Apple Intelligence is free, offline and private, but a smaller model than Gemini, so check Hán Việt readings against the course. Gemini needs your own free key.") }
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    Toggle(isOn: $soundEffects) { Label("Sound effects", icon: .note) }
-                } footer: { Group {
-                    Text("Short sounds when you learn words, answer a card, finish a lesson or reach your daily goal. The voice that reads words aloud stays on.")
-                }.font(.ui(.footnote)) }
-
-                Section("Appearance") {
-                    ThemePicker(theme: $theme, wide: wide)
-                    AppIconPicker()
-                }
-
-                SyncSection()
-
-                Section {
-                    Button("Export Backup", icon: .upload) {
-                        do { exportFile = BackupFile(data: try Backup.export(context)) } catch { message = error.localizedDescription }
-                    }
-                    Button("Restore from Backup", icon: .download) { importing = true }
-                    Button(role: .destructive) {
-                        confirmDestructive("Erase all progress?", message: "Learned words, review history, study time and achievements are deleted. This cannot be undone. Export a backup first to keep a copy. Sync is turned off; your other devices keep their progress.", action: "Erase All Progress") {
-                            do { try Backup.erase(context); message = "All progress erased." } catch { message = error.localizedDescription }
-                        }
-                    } label: {
-                        Label { Text("Erase All Progress") } icon: { IconView(icon: .trash) }
-                    }
-                    .foregroundStyle(.red)
-                } header: { Text("Data") } footer: { Group {
-                    Text("A JSON file in the same format as the web app, so you can move progress between them. Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0").")
-                }.font(.ui(.footnote)) }
-                }
+                PageHeader(eyebrow: page?.eyebrow ?? "Make it yours", title: page?.title ?? "Settings", pose: page?.pose ?? .settings).padding(.bottom, 10)
+                FormStack { if let page { sections(page) } else { index } }
                 .font(.ui(.body, .bold))
             }
             .page()
@@ -582,6 +672,11 @@ struct SettingsView: View {
         .background(Ink.paper)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let page, size != .regular {
+                ToolbarItem(placement: .principal) { IconView(icon: page.icon, size: 30) }.sharedBackgroundVisibility(.hidden)
+            }
+        }
         .sheet(item: $dial) { dialSheet($0) }
         .sheet(isPresented: $pickingTime) { ReminderTimeSheet(time: $reminderTime).presentationDetents([.height(500)]) }
         .fileExporter(isPresented: Binding { exportFile != nil } set: { if !$0 { exportFile = nil } }, document: exportFile,
@@ -712,7 +807,7 @@ private struct SyncSection: View {
                 Button("Use a Key from Another Device", icon: .key) { typed = ""; entering = true }
                 Button("Create a New Key", icon: .plus) { Sync.setKey(Sync.newKey()) }
             }
-        } header: { Text("Sync") } footer: { Group {
+        } footer: { Group {
             if let error = status.error { Text(error).foregroundStyle(.red) }
             else if status.key != nil { Text("Enter this key in the web app (Settings › Sync) or on another iPhone or iPad. Anyone with the key can see and change your progress, so keep it private.") }
             else { Text("Keep progress the same on the web and your other devices. No account: your devices share a private Sync Key. Create a new key only on your first device. If no device syncs for 15 days, the copy on the server is deleted.") }
@@ -752,6 +847,48 @@ private struct PairingCode: View {
         f.message = Data(text.utf8); f.correctionLevel = "M"
         guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
         return UIImage(cgImage: cg)
+    }
+}
+
+/// A setting chosen by its picture, each with its name and a line on what it is.
+private struct PicturePicker<Picture: View>: View {
+    let title: String
+    let icon: Icon
+    @Binding var selection: String
+    let options: [(value: String, name: String, note: String)]
+    @ViewBuilder let picture: (String) -> Picture
+    @Environment(\.horizontalSizeClass) private var size
+
+    init(_ title: String, icon: Icon, selection: Binding<String>, options: [(String, String, String)], @ViewBuilder picture: @escaping (String) -> Picture) {
+        self.title = title; self.icon = icon; _selection = selection; self.options = options; self.picture = picture
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, icon: icon)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: min(options.count, size == .regular ? 3 : 2)), spacing: 16) {
+                ForEach(options, id: \.value) { option in
+                    let on = selection == option.value, tile = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    Button { selection = option.value } label: {
+                        VStack(spacing: 6) {
+                            picture(option.value).frame(maxWidth: .infinity).padding(.vertical, 10)
+                                .background { tile.fill(Ink.paper) }
+                                .clipShape(tile)
+                                .overlay { tile.strokeBorder(on ? Color(hex: Palette.accent) : Ink.separator, lineWidth: on ? 2.5 : 1) }
+                            Text(option.name).font(.ui(.subheadline, on ? .heavy : .bold)).foregroundStyle(on ? Ink.label : Ink.secondary)
+                            Text(option.note).font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(title): \(option.name). \(option.note)")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
+        .padding(.vertical, 12)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -898,11 +1035,6 @@ private struct MiniHome: View {
             }
         }
         card {
-            HStack(spacing: 4) {
-                ForEach(0..<6) { i in Circle().fill(i < 3 ? Palette.streak : Ink.fill).frame(maxWidth: .infinity).frame(height: 8) }
-            }
-        }
-        card {
             VStack(alignment: .leading, spacing: 5) {
                 line(44, Ink.label, 4)
                 line(30, Ink.tertiary)
@@ -927,42 +1059,34 @@ private struct MiniHome: View {
     }
 }
 
-/// The home screen icon: Classic Baobao, or one of nine others.
+/// The home screen icon: the picked mascot's, its classic close-up first and then one for each season and festival.
 private struct AppIconPicker: View {
-    /// `name` is the alternate icon's asset (nil for the main one); `art` a small copy the picker can show.
-    private static let icons: [(name: String?, art: String, label: String)] = [
-        (nil, "icon-classic", "Classic"), ("AppIcon-Cool", "icon-cool", "Cool"), ("AppIcon-Steamer", "icon-steamer", "Steamer"),
-        ("AppIcon-Steamer2", "icon-steamer2", "Dim Sum"), ("AppIcon-Brush", "icon-brush", "Brush"), ("AppIcon-Book", "icon-book", "Book"),
-        ("AppIcon-Lantern", "icon-lantern", "Lantern"), ("AppIcon-Tea", "icon-tea", "Tea"), ("AppIcon-Fan", "icon-fan", "Fan"),
-        ("AppIcon-Hello", "icon-hello", "Hello"),
-    ]
+    let mascot: String
     @State private var current = UIApplication.shared.alternateIconName
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("App icon", icon: .appIcon)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 16) {
-                    ForEach(Self.icons, id: \.art) { icon in
-                        let on = current == icon.name
-                        Button { choose(icon.name) } label: {
-                            VStack(spacing: 6) {
-                                Image(icon.art).resizable().frame(width: 60, height: 60)
-                                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                                    .padding(4)
-                                    .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.label, lineWidth: 2.5).opacity(on ? 1 : 0) }
-                                    .scaleEffect(on ? 1 : 0.92)
-                                Text(icon.label).font(.caption.weight(on ? .bold : .regular)).foregroundStyle(on ? Ink.label : Ink.secondary)
-                            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 8, alignment: .top)], spacing: 14) {
+                ForEach(SeasonEvent.allCases, id: \.self) { event in
+                    // The app's own icon is Baobao's classic; the others are alternates. "icon-…" is a small copy the picker can show.
+                    let key = "\(mascot)-\(event.rawValue)", icon = key == "baobao-none" ? nil : "AppIcon-\(key)"
+                    let on = current == icon, label = event == .none ? "Classic" : event.name
+                    Button { choose(icon) } label: {
+                        VStack(spacing: 6) {
+                            Image("icon-\(key)").resizable().frame(width: 60, height: 60)
+                                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                                .padding(4)
+                                .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ink.label, lineWidth: 2.5).opacity(on ? 1 : 0) }
+                                .scaleEffect(on ? 1 : 0.92)
+                            Text(label).font(.caption.weight(on ? .bold : .regular)).foregroundStyle(on ? Ink.label : Ink.secondary).multilineTextAlignment(.center)
                         }
-                        .buttonStyle(.press)
-                        .accessibilityLabel("\(icon.label) icon")
-                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
+                    .buttonStyle(.press)
+                    .accessibilityLabel("\(PixelMascot.name) \(label) icon")
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .padding(.vertical, 2)
             }
-            .scrollClipDisabled()
         }
         .sensoryFeedback(.selection, trigger: current)
     }

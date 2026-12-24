@@ -12,6 +12,9 @@ struct BaobaoMark: View {
     var mood: Mood = .idle
     var blink = false
     var pose = BaobaoPose()
+    /// This mascot, whichever is picked: for the picker's pictures.
+    var only: String?
+    @AppStorage(Settings.mascot) var mascot = "baobao"
 
     private static let bun = SVGPath.parse("M28 140C28 88 60 54 100 54C140 54 172 88 172 140C172 160 148 168 100 168C52 168 28 160 28 140Z")
     private static let mouth = SVGPath.parse("M87 126H113Q111 145 100 145Q89 145 87 126Z")
@@ -48,7 +51,7 @@ struct BaobaoMark: View {
     }
 
     var body: some View {
-        draw()
+        draw().id(only ?? mascot)
             .aspectRatio(1, contentMode: .fit)
             .accessibilityHidden(true)
     }
@@ -64,6 +67,20 @@ struct BaobaoMark: View {
 
     /// Baobao in a 200-point box, for drawing it into another picture.
     func paint(_ ctx: GraphicsContext) {
+        if let look = only == nil ? PixelMascot.look : only.flatMap(PixelMascot.Look.init) {
+            var e: PixelMascot.Eyes = switch mood {
+            case .idle: .open()
+            case .happy: .happy
+            case .sad: .sad
+            case .thinking: .open(dx: 4, dy: -4)
+            case .starry: .star
+            case .cool: .cool
+            }
+            if blink { e = .closed }
+            // No poses on the pages: it stands as it is, and only its face and its bob follow.
+            PixelMascot.draw(ctx, look: look, eyes: e, w: (pose.top - 1) * 14)
+            return
+        }
         let ink = Self.face, w = pose.warmth
         ctx.fill(Path(ellipseIn: CGRect(x: 44, y: 160, width: 112, height: 14)), with: .color(.black.opacity(0.1)))
         // The dough in its shade, then the lit dough shifted up-left: the shade is the crescent left on the right and bottom.

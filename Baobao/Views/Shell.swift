@@ -28,6 +28,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
     @AppStorage(Settings.reminders) private var reminders = true
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
     private var cards: [Card] { CardStore.shared.cards }
     @State private var memo = QueueMemo()
     /// A level tapped on Home, for Lessons to open.
@@ -44,6 +45,7 @@ struct RootView: View {
     @State private var built = false
     var body: some View {
         ZStack { Color.clear; if built { shell } }
+        .overlay { if event != .none { EventFall(event: event).ignoresSafeArea() } }
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
         .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
         .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
@@ -79,7 +81,6 @@ struct RootView: View {
                         SearchView.warm()
                         _ = (Catalog.radicals.count, Catalog.radicalChars.count, Catalog.sounds.count)
                     }
-                    LiveStudy.review(answered: false)
                     LiveStudy.planStreak()
                     await Sync.run()
                     checkAchievements()
@@ -275,7 +276,7 @@ struct RootView: View {
             if before < 60 && before + seconds >= 60 && !goalCard { if keyboardUp { streakWaiting = true } else { streakCard = true } }
             let due = dueCount()
             if due != dueSeen { dueSeen = due }
-            LiveStudy.minutesChanged()
+            LiveStudy.planStreak()
             // Study time moves only the streak and hours badges: check on the day's first minute, else every 10 minutes
             // (a whole check was ~60 ms on the main thread each minute; an hours badge can wait that long).
             unchecked += 1
@@ -594,7 +595,7 @@ private struct Sidebar: View {
             ToolbarItem(placement: .topBarLeading) {
                 HStack(spacing: 10) {
                     LiveBaobao(size: 40)
-                    Text("Baobao").font(.display(22, .black)).fixedSize()
+                    MascotName(size: 22).fixedSize()
                 }
                 .padding(.leading, 8)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -614,7 +615,15 @@ private struct Sidebar: View {
     }
 }
 
-/// The phone menu behind the page (the web MobileMenu): Baobao, today's streak and the pages outside the tabs.
+/// The picked mascot's name, beside it at the head of the menu.
+private struct MascotName: View {
+    let size: CGFloat
+    @AppStorage(Settings.mascot) private var mascot = "baobao"
+
+    var body: some View { Text(PixelMascot.name).font(.display(size, .black)).id(mascot) }
+}
+
+/// The phone menu behind the page (the web MobileMenu): the mascot, today's streak and the pages outside the tabs.
 private struct MenuPanel: View {
     let close: () -> Void
     let open: (MenuPage) -> Void
@@ -624,7 +633,7 @@ private struct MenuPanel: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     LiveBaobao(mood: .happy, size: 60, waves: true)
-                    Text("Baobao").font(.display(28, .black))
+                    MascotName(size: 28)
                 }
                 .padding(.horizontal, 4)
                 TodayCard().padding(.top, 24)

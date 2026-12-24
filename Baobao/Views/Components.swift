@@ -117,6 +117,7 @@ struct AppDestinations: ViewModifier {
             .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0).id($0.id).background(PlainBack()) }
             .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).background(PlainBack()) }
             .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).background(PlainBack()) }
+            .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).background(PlainBack()) }
     }
 }
 
@@ -278,48 +279,17 @@ struct TodayCard: View {
     }
 }
 
-/// This week as seven dots: done (orange tick), today (orange ring), missed (faint dot), still to come (outline).
-struct WeekStreak: View {
+/// The streak in Home's top bar: the flame, lit once today is studied, and the days.
+struct StreakCount: View {
     @Query private var days: [StudyDay]
     var body: some View {
-        let cal = Calendar.current
-        // Noon of each day, so each dot's key is that day's, and the week turns over with the study day.
-        let week = cal.dateInterval(of: .weekOfYear, for: Date.now.studyNoon)!.start.addingTimeInterval(12 * 3600)
-        let studied = Set(days.filter { $0.seconds >= 60 }.map(\.key))
-        let todayKey = Date.now.dayKey
-        HStack(spacing: 12) {
-            HStack(spacing: 3) {
-                StreakFlame(lit: studied.contains(todayKey), size: 32)
-                Text("\(Progress.streak(days))").font(.display(26, .black)).monospacedDigit()
-            }
-            HStack(spacing: 2) {
-                ForEach(0..<7, id: \.self) { i in
-                    let d = cal.date(byAdding: .day, value: i, to: week)!
-                    let key = d.dayKey, done = studied.contains(key), today = key == todayKey, future = d > .now && !today
-                    VStack(spacing: 3) {
-                        ZStack {
-                            if today {
-                                Circle().fill(Palette.streak.opacity(0.15)); Circle().strokeBorder(Palette.streak, lineWidth: 2.5)
-                                StreakFlame(lit: done, size: 13)
-                            } else if done {
-                                Circle().fill(Palette.streak); CheckTick(size: 13).foregroundStyle(.white)
-                            } else if future {
-                                Circle().strokeBorder(Ink.dayRing, lineWidth: 1.5)
-                            } else {
-                                Circle().fill(Ink.dayOff)
-                            }
-                        }
-                        .frame(width: 26, height: 26)
-                        Text(d.formatted(.dateTime.weekday(.narrow))).font(.display(11, today ? .black : .bold)).foregroundStyle(today ? Ink.label : Ink.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement()
-                    .accessibilityLabel("\(d.formatted(.dateTime.weekday(.wide))): \(done ? "studied" : future ? "not yet" : "missed")\(today ? ", today" : "")")
-                }
-            }
+        let streak = Progress.streak(days), today = Date.now.dayKey, lit = days.contains { $0.key == today && $0.seconds >= 60 }
+        HStack(spacing: 3) {
+            StreakFlame(lit: lit, size: 26)
+            Text("\(streak)").font(.display(20, .black)).monospacedDigit().foregroundStyle(Ink.label)
         }
-        .padding(.vertical, 10).padding(.leading, 16).padding(.trailing, 10)
-        .glassCard()
+        .accessibilityElement()
+        .accessibilityLabel("\(streak)-day streak\(lit ? "" : ", not studied yet today")")
     }
 }
 

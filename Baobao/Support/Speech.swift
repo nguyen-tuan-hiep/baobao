@@ -118,7 +118,11 @@ enum AudioSession {
 /// they follow the volume buttons, mix with the learner's music instead of stopping it, and stay quiet with the silent
 /// switch. Off when the learner turns Sound effects off in Settings.
 @MainActor enum Sfx {
-    enum Sound: String, CaseIterable { case learned, again, hard, good, easy, caughtup, lesson, goal }
+    enum Sound: String, CaseIterable {
+        case learned, again, hard, good, easy, caughtup, lesson, goal
+        /// A tap on an event's scene: named as the SeasonEvent is.
+        case spring, summer, autumn, winter, lunarNewYear, dragonBoat, midAutumn, halloween, christmas
+    }
 
     private static var players: [Sound: AVAudioPlayer] = [:]
 
@@ -149,7 +153,7 @@ enum AudioSession {
 
     static func play(_ sound: Sound) {
         guard UserDefaults.standard.object(forKey: Settings.soundEffects) as? Bool ?? true else { return }
-        // Launched in the background for a Lock Screen answer, nothing is set up yet: this one sound, mixed as usual.
+        // Before `prepare` has set the session up: mixed as usual.
         if AVAudioSession.sharedInstance().category == .soloAmbient { AudioSession.ambient() }
         guard let player = player(sound) else { return }
         // Off the main thread: starting the audio queue took ~8 ms there, as the next card was sliding in.

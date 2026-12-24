@@ -4,8 +4,8 @@ import SwiftData
 import UIKit
 import WidgetKit
 
-/// Starts, updates and ends Baobao's Live Activities (drawn by StudyLiveActivity in the widget extension).
-/// Everything is local: no push server, so an activity only changes while the app runs (or a button wakes it).
+/// Plans what reaches the learner outside the app: the reminders, and the streak's Live Activity (drawn by StudyLiveActivity in the widget extension).
+/// Everything is local: no push server, so the activity only changes while the app runs.
 @MainActor enum LiveStudy {
     /// When the streak banner appears on a day not yet studied.
     static let streakHour = 20
@@ -18,31 +18,21 @@ import WidgetKit
         Activity<StudyActivity>.activities.filter { $0.attributes.kind == kind && ($0.activityState == .active || $0.activityState == .pending || $0.activityState == .stale) }
     }
 
-    /// The buttons on the activities (LiveAction).
-    static func handle(_ action: String) async {
-        let ratings = ["again", "hard", "good", "easy"]
-        takeWidgetAnswers()
-        if action == "flip" { flip() }
-        else if action == "sync" { await sync() }
-        else if let i = ratings.firstIndex(of: action), let r = Rating(rawValue: i + 1) { grade(r) }
-    }
-
-    /// The Review widget's Sync button: the answers are counted by now (see handle), so the widgets, the reminders and the
+    /// The Review widget's Sync button (LiveAction): its answers are counted, and the widgets, the reminders and the
     /// other devices get to know. The widget first, as the server may be slow or out of reach; what isn't sent goes later.
-    private static func sync() async {
+    static func sync() async {
+        takeWidgetAnswers()
         let cards = (try? context.fetch(FetchDescriptor<Card>())) ?? []
         WidgetSnapshot.make(cards: cards, context: context).save()
         WidgetCenter.shared.reloadAllTimelines()
-        review(answered: false)
         planReminders(cards)
         await Sync.refresh()
     }
 
-    /// Plans the next reminders, a banner and notifications, for the cards as they are now.
+    /// Plans the next reminders for the cards as they are now.
     static func planReminders(_ cards: [Card]) {
         let on = UserDefaults.standard.object(forKey: Settings.reminders) as? Bool ?? true
-        let scheduled = Progress.scheduled(cards, prefix: prefix)
-        planDue(cards, scheduled: scheduled, enabled: on)
+        let scheduled = Progress.scheduled(cards, prefix: Catalog.prefix)
         Reminders.schedule(scheduled.map { ($0.due, $0.state == .review) }, enabled: on)
     }
 
@@ -63,111 +53,6 @@ import WidgetKit
         Sync.pushAgain(from: answers.map(\.date).min()!)
     }
 
-    // MARK: Review session (ideas 1–3)
-
-    private static var prefix: String { Catalog.prefix }
-
-    private static func queue(at now: Date = .now) -> [Card] {
-        Progress.queue((try? context.fetch(FetchDescriptor<Card>())) ?? [], prefix: prefix, now: now)
-    }
-
-    /// The review activity on screen; one still waiting for its start (see planDue) doesn't count.
-    private static func current() -> Activity<StudyActivity>? { live(.review).first { $0.activityState != .pending } }
-
-    /// Call after every answer (`answered`) and when the app comes back. The first answer starts the session's activity;
-    /// later calls move it to the next card, and an empty queue ends it with a short "All caught up".
-    /// `due`: the review queue, when the caller already has it, so it isn't counted again.
-    static func review(answered: Bool, due: [Card]? = nil) {
-        // A scheduled one is out of date once the app is open; planDue sets a new one on leaving.
-        for a in live(.review) where a.activityState == .pending { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-        let current = current()
-        guard answered || current != nil else { return }
-        // Counted only once there is an activity to move on: a widget answer without one shouldn't wait for it.
-        let q = due ?? queue()
-        var s = current?.content.state ?? .init()
-        if answered { s.done += 1 }
-        s.flipped = false
-        s.left = q.count
-        if let card = q.first, let entry = Catalog.wordIndex[card.wordId] {
-            s.hanzi = entry.word.hanzi; s.pinyin = entry.word.pinyin; s.meaning = entry.word.meaning
-        }
-        s.minutes = Progress.minutes(days); s.goal = goal
-        // Left mid-session, the card shown goes stale after a few hours rather than lingering all day.
-        let content = ActivityContent(state: s, staleDate: .now.addingTimeInterval(4 * 3600))
-        if let current {
-            // "All caught up" lingers only when finished on the Lock Screen; in the app it would pop up on leaving.
-            let dismissal: ActivityUIDismissalPolicy = UIApplication.shared.applicationState == .active ? .immediate : .after(.now.addingTimeInterval(30))
-            Task { q.isEmpty ? await current.end(content, dismissalPolicy: dismissal) : await current.update(content) }
-        } else if !q.isEmpty, !requesting {
-            // Off the main thread: the request waits on the system for ~0.1 s. The flag stops a second one meanwhile.
-            requesting = true
-            Task.detached {
-                _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content)
-                await MainActor.run { requesting = false }
-            }
-        }
-    }
-    private static var requesting = false
-
-    private static func flip() {
-        guard let current = current() else { return }
-        var s = current.content.state
-        s.flipped = true
-        Task { await current.update(ActivityContent(state: s, staleDate: current.content.staleDate)) }
-    }
-
-    /// An answer given on the Lock Screen: the same as in the Review tab, for the card the activity shows.
-    private static func grade(_ r: Rating) {
-        // The queue may have moved since the activity was drawn (a card came due): never grade a word not on screen.
-        let shown = current()?.content.state
-        guard let card = queue().first(where: {
-            let word = Catalog.wordIndex[$0.wordId]?.word
-            return word?.hanzi == shown?.hanzi && word?.pinyin == shown?.pinyin
-        }) else { review(answered: false); return }
-        Progress.grade(card, r, in: context)
-        try? context.save()
-        Sfx.answer(r)
-        review(answered: true)
-    }
-
-    /// Today's minutes moved on (the app's clock, once a minute).
-    static func minutesChanged() {
-        if let current = current() {
-            var s = current.content.state
-            let minutes = Progress.minutes(days)
-            if s.minutes != minutes || s.goal != goal {
-                s.minutes = minutes; s.goal = goal
-                Task { await current.update(ActivityContent(state: s, staleDate: current.content.staleDate)) }
-            }
-        }
-        planStreak()
-    }
-
-    /// Schedules the review banner for the next reminder (the same time Reminders would notify), with the first card
-    /// and how many are due by then; iOS starts it on its own. Call on leaving the app.
-    /// `cards`, `scheduled`: the caller's, so leaving the app doesn't fetch every card again.
-    static func planDue(_ all: [Card], scheduled cards: [Card], enabled: Bool, now: Date = .now) {
-        // A pending one is replaced; a session left hours ago (stale) gives way to the new one.
-        for a in live(.review) where a.activityState != .active { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-        // Not over a session still open, and not without the reminders or Live Activities turned on.
-        guard enabled, !live(.review).contains(where: { $0.activityState == .active }), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let time = UserDefaults.standard.object(forKey: Settings.reminderTime) as? Int ?? -1
-        guard let start = Reminders.slots(cards.map { ($0.due, $0.state == .review) }, now: now, time: time >= 0 ? time : nil, limit: 1).first?.0
-        else { return }
-        let q = Progress.queue(all, prefix: prefix, now: start)
-        guard let card = q.first, let entry = Catalog.wordIndex[card.wordId] else { return }
-        var s = StudyActivity.ContentState()
-        s.hanzi = entry.word.hanzi; s.pinyin = entry.word.pinyin; s.meaning = entry.word.meaning
-        s.left = q.count; s.goal = goal
-        if start.dayKey == now.dayKey { s.minutes = Progress.minutes(days) }
-        let content = ActivityContent(state: s, staleDate: start.addingTimeInterval(4 * 3600))
-        let alert = AlertConfiguration(title: "Time to review",
-                                       body: q.count == 1 ? "1 word is due." : "\(q.count) words are due.", sound: .default)
-        _ = try? Activity.request(attributes: StudyActivity(kind: .review), content: content, style: .standard, alertConfiguration: alert, start: start)
-    }
-
-    // MARK: Streak at risk (idea 4)
-
     /// Keeps one streak banner scheduled for the next evening that could break the streak: today at `streakHour` if
     /// today has no study yet, otherwise tomorrow. iOS 26 starts a scheduled activity by itself, so no server is needed.
     /// Studying a minute that day replaces it with the next day's.
@@ -177,6 +62,8 @@ import WidgetKit
         let day = studied.contains(now.dayKey) ? cal.date(byAdding: .day, value: 1, to: now)! : now
         let streak = Streak.count(studied, today: day)
         let current = live(.streak)
+        // Older versions put review cards on the Lock Screen: one still there, or due to appear, goes.
+        for a in live(.review) { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         for a in current where a.attributes.title != day.dayKey || streak == 0 {
             Task { await a.end(nil, dismissalPolicy: .immediate) }
         }
@@ -230,6 +117,7 @@ extension WidgetSnapshot {
                               goal: UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15,
                               learned: mine.count, words: words, cards: Array(next),
                               ahead: learning.map { $0.due.addingTimeInterval(-ahead) }, newTomorrow: newTomorrow, aheadBy: ahead,
-                              scheduler: [Settings.retention: FSRS.retention, Settings.maxInterval: FSRS.maxDays], weights: FSRS.weights.w)
+                              scheduler: [Settings.retention: FSRS.retention, Settings.maxInterval: FSRS.maxDays], weights: FSRS.weights.w,
+                              mascot: UserDefaults.standard.string(forKey: Settings.mascot))
     }
 }

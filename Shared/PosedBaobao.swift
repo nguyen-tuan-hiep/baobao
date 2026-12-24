@@ -44,6 +44,7 @@ struct PosedBaobao: View {
     let size: CGFloat
     var t = 0.0
     var blink = false
+    @AppStorage(Settings.mascot) var mascot = "baobao"
 
     /// Where the 200-point body box sits in the view, and how big the view is around it.
     static let inset = CGPoint(x: 30, y: 20)
@@ -59,6 +60,7 @@ struct PosedBaobao: View {
             ctx.translateBy(x: Self.inset.x, y: Self.inset.y)
             Self.draw(pose, in: &ctx, w: sin(2 * .pi * t), t: t, blink: blink)
         }
+        .id(mascot)
         .frame(width: Self.frame(size).width, height: Self.frame(size).height)
         .accessibilityHidden(true)
     }
@@ -71,10 +73,14 @@ struct PosedBaobao: View {
     private static let bun = SVGPath.parse("M28 140C28 88 60 54 100 54C140 54 172 88 172 140C172 160 148 168 100 168C52 168 28 160 28 140Z")
     private static let mouth = SVGPath.parse("M85 130H115Q113 152 100 152Q87 152 85 130Z")
 
+    /// Where the pose is in its loop, for the pixel mascot's bob. shortcut: drawn on one thread at a time; pass it down if that changes.
+    nonisolated(unsafe) private static var pixelW = 0.0
+
     private enum Eyes { case open(dx: CGFloat, dy: CGFloat), wink, happy, sleep }
     private enum Mouth { case open, smile, o }
 
     static func draw(_ pose: Pose, in ctx: inout GraphicsContext, w: Double, t: Double, blink: Bool) {
+        pixelW = w
         func open(_ dx: CGFloat, _ dy: CGFloat) -> Eyes { blink ? .sleep : .open(dx: dx, dy: dy) }
         switch pose {
         case .reading:
@@ -95,7 +101,7 @@ struct PosedBaobao: View {
                  back: { $0.fill(SVGPath.parse("M8 168Q8 150 30 150H170Q192 150 192 168Q192 186 170 186H30Q8 186 8 168Z"), with: .color(Color(hex: 0xbfcaff))) },
                  hat: { nightcap(&$0) }) { zzz(&$0, t) }
         case .cheer:
-            confetti(&ctx, t)
+            if !PixelMascot.on { confetti(&ctx, t) }
             body(&ctx, eyes: .happy, mouth: .open, arms: [(34, 100 - 4 * w, 140), (166, 100 - 4 * w, -140)]) { medal(&$0, w) }
         case .searching:
             body(&ctx, eyes: open(-5, 2 * w), mouth: .o, arms: [(150, 142, -18)]) { var m = $0; m.translateBy(x: 6 * w, y: 0); magnifier(&m); question(&$0, w) }
@@ -123,6 +129,12 @@ struct PosedBaobao: View {
     private static func body(_ ctx: inout GraphicsContext, eyes: Eyes, mouth m: Mouth, arms: [(CGFloat, CGFloat, Double)],
                              back: (inout GraphicsContext) -> Void = { _ in }, hat: (inout GraphicsContext) -> Void = { _ in },
                              front: (inout GraphicsContext) -> Void) {
+        if PixelMascot.on {
+            // The pixel mascot keeps no poses or props: on every page it just breathes and blinks.
+            let shut: Bool = if case .sleep = eyes { true } else { false }
+            PixelMascot.draw(ctx, eyes: shut ? .closed : .open(), w: pixelW)
+            return
+        }
         back(&ctx)
         ctx.fill(ellipse(100, 168, 58, 8), with: .color(.black.opacity(0.12)))
         // The dough in its shade, then the lit dough shifted up-left: the shade is the crescent left on the right and bottom.
@@ -284,6 +296,16 @@ struct PosedBaobao: View {
     }
 
     /// Each z drifts up and fades in turn.
+    /// A pixel mascot takes no props, but on a widget its closed eyes alone don't say it is asleep.
+    static func snore(_ size: CGFloat) -> some View {
+        Canvas { ctx, _ in
+            ctx.scaleBy(x: size / 200, y: size / 200)
+            ctx.translateBy(x: inset.x, y: inset.y)
+            zzz(&ctx, 0)
+        }
+        .frame(width: frame(size).width, height: frame(size).height)
+    }
+
     private static func zzz(_ ctx: inout GraphicsContext, _ t: Double) {
         for (i, (s, x, y, size)) in [("z", 152.0, 88.0, 22.0), ("z", 168, 66, 28), ("Z", 188, 40, 34)].enumerated() {
             let w = sin(2 * .pi * (t - Double(i) * 0.18))
