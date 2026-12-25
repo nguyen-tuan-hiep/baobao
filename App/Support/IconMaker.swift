@@ -140,6 +140,7 @@ enum IconMaker {
                 AnyView(Canvas { ctx, _ in ctx.translateBy(x: 0, y: 50); e.draw(ctx, CGSize(width: 390, height: e.height), t: 1, taps: taps) }.frame(width: 390, height: e.height + 64))
             }
         }, across: 4, 0x131f24, "scenes")
+        sheet((0..<12).map { i in AnyView(Canvas { ctx, _ in PullScene.draw(ctx, mascot, Double(i) / 12) }.frame(width: 300, height: 108)) }, across: 4, 0x131f24, "pull")
         try? Data().write(to: folder.appending(path: "done"))
     }
 

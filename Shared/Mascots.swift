@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Every mascot. To add one: a case here and its row in `about`; then its look, a drawing of its own as `Fengfeng`'s, or a branch in `PixelMascot.draw`;
-/// its opening in SplashView (the compiler asks for it); and its app icons, drawn by `scripts/icons.sh <case>`.
+/// its opening in SplashView and its act in PullScene (the compiler asks for both); and its app icons, drawn by `scripts/icons.sh <case>`.
 /// The names, the picker, the chat, the poses with their props, the scenes and the icon picker follow from these.
 enum Mascot: String, CaseIterable {
     // "pixel" is what installs before it had the first pixel mascot saved as: the elephant took its place.

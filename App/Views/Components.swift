@@ -622,13 +622,14 @@ struct GoalCard: View {
     }
 }
 
-/// Pull down at the top of a page to sync now: Baobao comes out as the page is pulled, and stays while it syncs. A pull that
+/// Pull down at the top of a page to sync now: the mascot does its act as the page is pulled, and goes on with it while it syncs. A pull that
 /// can't sync says why instead of passing for done. iOS still does the pulling and holding; its spinner is clear (BaobaoApp).
 private struct SyncRefresh: ViewModifier {
     @State private var pull: CGFloat = 0
     @State private var busy = false
     @State private var failed: String?
     @State private var off = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     func body(content: Content) -> some View {
         let out = busy ? 1 : min(1, pull / 80)
         content
@@ -636,7 +637,8 @@ private struct SyncRefresh: ViewModifier {
                 busy = true
                 // A task of its own: the redraws a sync causes would cancel the page's.
                 await Task {
-                    async let least: Void? = try? Task.sleep(for: .seconds(1))
+                    // Once through the act, however fast the sync.
+                    async let least: Void? = try? Task.sleep(for: .seconds(PullScene.film.seconds))
                     if Sync.on { await Sync.refresh() }
                     _ = await least
                 }.value
@@ -650,11 +652,12 @@ private struct SyncRefresh: ViewModifier {
             .onScrollGeometryChange(for: CGFloat.self) { min(80, max(0, -($0.contentOffset.y + $0.contentInsets.top)).rounded()) } action: { _, y in pull = y }
             .overlay(alignment: .top) {
                 if out > 0 {
-                    VStack(spacing: -2) {
-                        LiveMascot(mood: .happy, size: 40)
-                        if busy { Loading(size: 30).transition(.scale.combined(with: .opacity)) }
+                    let film = PullScene.film
+                    ZStack {
+                        // The finger winds the loop on, once through by the end of the pull, where the playing one takes over.
+                        if busy { Moving(film: film).accessibilityLabel("Loading") } else { Image(uiImage: film.frame(reduce ? 0 : Int(out * CGFloat(film.count)) % film.count)).accessibilityHidden(true) }
                     }
-                    .scaleEffect(0.5 + 0.5 * out, anchor: .top).opacity(out).offset(y: -6)
+                    .scaleEffect(0.6 + 0.4 * out, anchor: .top).opacity(min(1, out * 1.6)).offset(y: -6)
                     .allowsHitTesting(false)
                 }
             }

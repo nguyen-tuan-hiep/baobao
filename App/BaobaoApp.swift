@@ -22,7 +22,7 @@ struct BaobaoApp: App {
         let back = arrow.uiImage?.withRenderingMode(.alwaysOriginal)
         UINavigationBar.appearance().backIndicatorImage = back
         UINavigationBar.appearance().backIndicatorTransitionMaskImage = back
-        // Pulling to refresh shows Baobao instead (see SyncRefresh).
+        // Pulling to refresh shows the mascot instead (see SyncRefresh).
         UIRefreshControl.appearance().tintColor = .clear
         // Sound is set up when the window appears (RootView), not here: a widget or Lock Screen button launches the app
         // in the background, and every millisecond here is spent before its answer shows.
