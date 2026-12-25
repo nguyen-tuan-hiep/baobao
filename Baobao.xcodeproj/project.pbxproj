@@ -40,9 +40,9 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		BB0000000000000000000002 /* Baobao */ = {
+		BB0000000000000000000002 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Baobao;
+			path = App;
 			sourceTree = "<group>";
 		};
 		BB0000000000000000000011 /* Shared */ = {
@@ -50,9 +50,9 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
-		BB0000000000000000000012 /* BaobaoWidgets */ = {
+		BB0000000000000000000012 /* Widgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = BaobaoWidgets;
+			path = Widgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -78,9 +78,9 @@
 		BB0000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
-				BB0000000000000000000002 /* Baobao */,
+				BB0000000000000000000002 /* App */,
 				BB0000000000000000000011 /* Shared */,
-				BB0000000000000000000012 /* BaobaoWidgets */,
+				BB0000000000000000000012 /* Widgets */,
 				BB0000000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -112,7 +112,7 @@
 				BB000000000000000000001D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				BB0000000000000000000002 /* Baobao */,
+				BB0000000000000000000002 /* App */,
 				BB0000000000000000000011 /* Shared */,
 			);
 			name = Baobao;
@@ -136,7 +136,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				BB0000000000000000000011 /* Shared */,
-				BB0000000000000000000012 /* BaobaoWidgets */,
+				BB0000000000000000000012 /* Widgets */,
 			);
 			name = BaobaoWidgets;
 			packageProductDependencies = (

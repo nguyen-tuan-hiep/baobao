@@ -3,6 +3,17 @@ import SwiftUI
 /// Parses the small SVG path subset the art uses (absolute and relative M L H V Q C A-free Z),
 /// for the Baobao drawing and hanzi-writer stroke outlines.
 enum SVGPath {
+    private final class Kept { let path: Path; init(_ path: Path) { self.path = path } }
+    private static let kept = { let c = NSCache<NSString, Kept>(); c.countLimit = 400; return c }()
+
+    /// `parse`, once: for art that is drawn again every frame.
+    static func cached(_ d: String) -> Path {
+        if let hit = kept.object(forKey: d as NSString) { return hit.path }
+        let path = parse(d)
+        kept.setObject(Kept(path), forKey: d as NSString)
+        return path
+    }
+
     static func parse(_ d: String) -> Path {
         var path = Path()
         var tokens: [String] = []

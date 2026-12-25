@@ -1,6 +1,6 @@
 # Widget màn hình chính và màn hình khóa: plan và design
 
-> **Đã làm xong.** Đây là bản thiết kế ban đầu, giữ để hiểu lý do. Mã hiện tại nằm ở `BaobaoWidgets/` và `Shared/WidgetSnapshot.swift`. Những điểm đã khác:
+> **Đã làm xong.** Đây là bản thiết kế ban đầu, giữ để hiểu lý do. Mã hiện tại nằm ở `Widgets/` và `Shared/WidgetSnapshot.swift`. Những điểm đã khác:
 >
 > - **Review** có thêm cỡ medium, chấm thẻ ngay trên widget. Snapshot mang theo các thẻ đến hạn trong 30 ngày tới cùng cài đặt và trọng số FSRS; app nhận lại các lượt chấm khi mở hoặc khi bấm nút sync trên widget.
 > - **Streak** có thêm cỡ medium.
@@ -70,7 +70,7 @@ Widget extension
 
 1. **Target mới `BaobaoWidgets`** (Widget Extension):
    - Bundle id `app.baobao.hanyu.widgets`, iOS 26.
-   - Thư mục `BaobaoWidgets/` là synchronized group.
+   - Thư mục `Widgets/` là synchronized group.
    - Sửa `project.pbxproj` bằng tay: target, phase embed `.appex` vào app, dependency.
 2. **App Group `group.app.baobao.hanyu`**:
    - Thêm `.entitlements` cho cả 2 target.

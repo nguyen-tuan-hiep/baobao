@@ -24,7 +24,7 @@ Ngoài ra có widget (Review, Streak, Word of the day) cho màn hình chính và
 
 ### Giáo trình
 
-Hiện có HSK 1, 2, 3, 4A và 4B: 68 bài, 1.810 từ. Mỗi quyển là một file `hsk<cấp>[tập].json` trong `Baobao/Resources/Data/`. Thêm file mới (ví dụ `hsk5a.json`) cùng cấu trúc rồi build lại là app tự hiện quyển đó; quyển chưa có file hiện "Coming soon".
+Hiện có HSK 1, 2, 3, 4A và 4B: 68 bài, 1.810 từ. Mỗi quyển là một file `hsk<cấp>[tập].json` trong `App/Resources/Data/`. Thêm file mới (ví dụ `hsk5a.json`) cùng cấu trúc rồi build lại là app tự hiện quyển đó; quyển chưa có file hiện "Coming soon".
 
 Font chữ Hán chỉ chứa các chữ app đang dùng, nên khi thêm quyển mới hãy kiểm tra các chữ mới có hiện đúng kiểu chữ không.
 
@@ -66,12 +66,12 @@ xcodebuild -project Baobao.xcodeproj -scheme Baobao -destination 'generic/platfo
 ## Cấu trúc
 
 ```
-Baobao/App/         điểm vào, SwiftData container
-Baobao/Model/       thẻ, lượt ôn, giáo trình, sao lưu, huy hiệu, Optimize
-Baobao/Support/     đồng bộ, nhắc ôn, giọng đọc, Live Activity, chuyển động, theme
-Baobao/Views/       các màn hình
-Baobao/Resources/   dữ liệu giáo trình và âm thanh
-BaobaoWidgets/      widget và Live Activity
+App/                điểm vào, SwiftData container
+App/Model/          thẻ, lượt ôn, giáo trình, sao lưu, huy hiệu, Optimize
+App/Support/        đồng bộ, nhắc ôn, giọng đọc, Live Activity, chuyển động, theme
+App/Views/          các màn hình
+App/Resources/      dữ liệu giáo trình và âm thanh
+Widgets/            widget và Live Activity
 Shared/             dùng chung cho app và widget: FSRS, cài đặt, icon, màu, font
 ```
 
@@ -84,4 +84,4 @@ Tài liệu khác:
 
 SwiftUI, SwiftData, Swift Charts, WidgetKit, ActivityKit, CryptoKit, AVFoundation. Server đồng bộ chạy trên Cloudflare Workers và D1.
 
-Nguồn dữ liệu và giấy phép: xem [LICENSES.md](Baobao/Resources/Data/LICENSES.md). Font: LXGW WenKai GB và Nunito (SIL OFL). Nét chữ: [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data).
+Nguồn dữ liệu và giấy phép: xem [LICENSES.md](App/Resources/Data/LICENSES.md). Font: LXGW WenKai GB và Nunito (SIL OFL). Nét chữ: [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data).

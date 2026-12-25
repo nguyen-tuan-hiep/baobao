@@ -3,9 +3,9 @@ import WidgetKit
 
 /// Shorthand for flat drawings: each call paints one solid shape.
 extension GraphicsContext {
-    func shape(_ d: String, _ hex: UInt32) { fill(SVGPath.parse(d), with: .color(Color(hex: hex))) }
+    func shape(_ d: String, _ hex: UInt32) { fill(SVGPath.cached(d), with: .color(Color(hex: hex))) }
     func line(_ d: String, _ hex: UInt32, _ width: CGFloat) {
-        stroke(SVGPath.parse(d), with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        stroke(SVGPath.cached(d), with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
     func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ hex: UInt32) { oval(x, y, r, r, hex) }
     func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ hex: UInt32) {
@@ -19,6 +19,31 @@ extension GraphicsContext {
         var c = self
         c.translateBy(x: x, y: y); c.rotate(by: .degrees(degrees)); c.scaleBy(x: sx, y: sy); c.translateBy(x: -x, y: -y)
         return c
+    }
+    /// Draws `art`, made for the left of the 200-point box, and again mirrored on the right.
+    func both(_ art: (GraphicsContext) -> Void) {
+        art(self)
+        art(about(100, 0, sx: -1))
+    }
+    /// A shape in its shade, then lit from the upper left, with `marks` on it cut off at its edge.
+    func shaded(_ d: String, _ lit: Color, _ shade: Color, marks: (GraphicsContext) -> Void) {
+        let path = SVGPath.cached(d)
+        var c = self
+        c.clip(to: path)
+        c.fill(path, with: .color(shade))
+        var l = c
+        l.translateBy(x: -8, y: -5)
+        l.fill(path, with: .color(lit))
+        marks(c)
+    }
+    /// Where to draw a limb: `along` it from its start, x being the way it goes, and about the `hand` at its end.
+    func limb(from a: CGPoint, to b: CGPoint) -> (along: GraphicsContext, hand: GraphicsContext, long: CGFloat) {
+        var along = self
+        along.translateBy(x: a.x, y: a.y); along.rotate(by: .radians(atan2(b.y - a.y, b.x - a.x)))
+        let long = hypot(b.x - a.x, b.y - a.y)
+        var hand = along
+        hand.translateBy(x: long, y: 0)
+        return (along, hand, long)
     }
 }
 

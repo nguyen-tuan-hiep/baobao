@@ -9,7 +9,7 @@ enum Settings {
     /// Time of the daily reminder in minutes after midnight, or -1 to remind as words come due.
     static let reminderTime = "reminderTime"
     static let soundEffects = "soundEffects"
-    /// "baobao", or a `PixelMascot.Look`.
+    /// The picked `Mascot`: "baobao", "huhu"…
     static let mascot = "mascot"
     /// The seasonal event, a `SeasonEvent`: "none", "christmas"…
     static let event = "event"

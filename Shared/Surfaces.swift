@@ -46,6 +46,8 @@ struct Raised<S: Shape>: ViewModifier {
             .background(shape.fill(edge).offset(y: depth))
             .padding(.bottom, depth)
             .animation(.spring(response: 0.2, dampingFraction: 0.7), value: pressed)
+            // Moves as one piece: let go just as its page slides away, the text and the face went separate ways.
+            .geometryGroup()
     }
 }
 
