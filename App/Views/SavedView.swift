@@ -30,10 +30,10 @@ struct SavedView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 PageHeader(eyebrow: "\(shown.count) \(shown.count == 1 ? "word" : "words")", title: "Saved", pose: .saved)
-                    .padding(.bottom, 10)
+                    .padding(.bottom, 8)
                 card(row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count))
                     .disabled(selecting).opacity(selecting ? 0.5 : 1)
-                collectionsTitle.padding(.top, 16).padding(.bottom, 4)
+                collectionsTitle.padding(.top, 16).padding(.bottom, 8)
                 // Default: it can't be renamed or deleted.
                 card(row(.standard, icon: "folder", tint: Color(hex: Palette.accent), subtitle: words(counts[WordList.defaultID, default: 0]), count: nil))
                     .disabled(selecting).opacity(selecting ? 0.5 : 1)
@@ -75,7 +75,7 @@ struct SavedView: View {
         }
         .syncRefreshable()
         .background(Ink.paper)
-        .navigationDestination(item: $opened) { SavedWordsView(pick: $0) }
+        .navigationDestination(item: $opened) { SavedWordsView(pick: $0).eventSky() }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { e in
@@ -386,7 +386,7 @@ struct SaveMenu: View {
                             .frame(maxWidth: .infinity, minHeight: 46)
                     }
                     .buttonStyle(SoftStyle(radius: 16))
-                    .padding(.horizontal, 14).padding(.bottom, GlassCard.depth)
+                    .padding(.horizontal, 14)
                 }
                 .padding(.vertical, 16)
                 .frame(width: 290)

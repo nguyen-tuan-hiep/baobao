@@ -21,7 +21,15 @@ struct InkPillStyle: ButtonStyle {
             .contentShape(.hoverEffect, shape)
             // A trackpad or mouse pointer (iPad) lifts the button; touch never shows it.
             .hoverEffect(.lift)
+            .modifier(HatRoom(on: full))
     }
+}
+
+/// What an event sets on a full-width button (Santa's hat, a bat) stands clear of what is above it.
+struct HatRoom: ViewModifier {
+    var on = true
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
+    func body(content: Content) -> some View { content.padding(.top, on && event != .none ? 10 : 0) }
 }
 
 /// A button's mark and its text, a little apart.

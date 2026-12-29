@@ -96,8 +96,10 @@ struct RootChrome: ViewModifier {
     let tab: AppTab
     @Environment(\.menu) private var menu
     @Environment(\.horizontalSizeClass) private var size
+    /// Chat puts its own under the box to ask in.
+    @ViewBuilder private func skied(_ content: Content) -> some View { if tab == .chat { content } else { content.eventSky() } }
     func body(content: Content) -> some View {
-        content
+        skied(content)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -117,11 +119,11 @@ struct AppDestinations: ViewModifier {
     @Namespace private var space
     func body(content: Content) -> some View {
         content.background(PlainBack()).environment(\.zoom, space)
-            // A lesson and a radical grow out of the stop, row or tile tapped, and shrink back into it.
-            .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0).id($0.id).background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
-            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
-            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).background(PlainBack()).environment(\.zoom, space) }
-            .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).background(PlainBack()) }
+            .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0).id($0.id).eventSky().background(PlainBack()) }
+            // A radical grows out of the tile tapped, and shrinks back into it.
+            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).eventSky().background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).eventSky().background(PlainBack()).environment(\.zoom, space) }
+            .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).eventSky().background(PlainBack()) }
     }
 }
 
@@ -385,6 +387,8 @@ struct SpeakButton: View {
     var size: CGFloat = 40
     /// Just the blue speaker, with no key under it: for lists, where a key on every row was too much.
     var plain = false
+    /// The plain speaker's colour: on a tinted card, the card's.
+    var ink = Color(hex: Palette.accent)
     var body: some View {
         // While this text is read, the speaker is a stop button: a long passage can't otherwise be cut short.
         let on = Speech.shared.playing == text
@@ -393,7 +397,7 @@ struct SpeakButton: View {
                 if on { RoundedRectangle(cornerRadius: size * 0.08, style: .continuous).fill(.foreground).frame(width: size * 0.4, height: size * 0.4) }
                 else { SpeakerMark(plays: tapped, size: size * (plain ? 0.66 : 0.56)) }
             }
-                .frame(width: size, height: size).foregroundStyle(plain ? Color(hex: Palette.accent) : .white)
+                .frame(width: size, height: size).foregroundStyle(plain ? ink : .white)
                 .contentShape(.rect)
         }
         .buttonStyle(Chunky(face: plain ? .clear : Color(hex: Palette.accent), edge: plain ? .clear : Palette.edge(Palette.accent),

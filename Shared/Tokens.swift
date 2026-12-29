@@ -120,4 +120,14 @@ extension UIColor {
 
 extension Color {
     init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
+
+    /// A colour in an event's scene: snow, and its shade, turn pale blue on the light theme's white page, where white is lost.
+    static func scene(_ hex: UInt32) -> Color {
+        switch hex {
+        case 0xf4f9fd, 0xeaf4fb: snow
+        case 0xc4d8f0, 0xb7d0ee: snowShade
+        default: Color(hex: hex)
+        }
+    }
+    private static let snow = Ink.dyn(0xe0ecf7, 0xf0f7fc), snowShade = Ink.dyn(0xb5cee9, 0xbed4ef)
 }

@@ -35,6 +35,8 @@ import Observation
         /// Words close in meaning, and characters that look alike. Nil in answers kept from before they were asked for.
         var similar: [Compare]? = nil
         var lookalike: [Compare]? = nil
+        /// Gemini's answer: text in the chat's blocks, in place of all the above, which Apple Intelligence and older answers have.
+        var text: String? = nil
         var model: String? = nil
         var date: Date? = nil
     }
@@ -361,6 +363,7 @@ import Observation
         return (text, usage, first?.finishReason)
     }
 
+    /// For Apple Intelligence, which fills in a fixed shape.
     static let instructions = """
     You help a Vietnamese learner of Mandarin Chinese (New HSK course). Answer in Vietnamese, simply and correctly.
     - meaning: what the word means and how it is used, in 1–3 short sentences.
@@ -377,36 +380,28 @@ import Observation
     In similar and lookalike: hanzi in simplified Chinese, pinyin with tone marks, vi a short Vietnamese meaning.
     """
 
-    // The counts the instructions ask for, also in the schema: JSON mode holds the model to them.
-    private static let compare: [String: Any] = ["type": "array", "maxItems": 3, "items": [
-        "type": "object",
-        "properties": ["hanzi": ["type": "string"], "pinyin": ["type": "string"], "vi": ["type": "string"], "difference": ["type": "string"]],
-        "required": ["hanzi", "pinyin", "vi", "difference"],
-    ]]
-
-    private static let schema: [String: Any] = [
-        "type": "object",
-        "properties": [
-            "meaning": ["type": "string"],
-            "hanviet": ["type": "string"],
-            "examples": ["type": "array", "minItems": 2, "maxItems": 2, "items": [
-                "type": "object",
-                "properties": ["hanzi": ["type": "string"], "pinyin": ["type": "string"], "vi": ["type": "string"]],
-                "required": ["hanzi", "pinyin", "vi"],
-            ]],
-            "tip": ["type": "string"],
-            "similar": compare, "lookalike": compare,
-        ],
-        "required": ["meaning", "hanviet", "examples", "tip", "similar", "lookalike"],
-    ]
+    /// What the word sheet's answer must cover; its blocks are the chat's (see `chatText`).
+    private static let wordTask = """
+    The learner has this word's sheet open: its characters, pinyin, course meaning and stroke order show right above your
+    answer. So write no (( )) card for it and don't repeat that meaning alone. Name its Hán Việt reading early. Then teach what
+    the sheet can't: what the word is really used for, what it goes with, sentences from different situations, and what fits
+    this word best: a character it is mixed up with by its look (今 / 令, 买 / 卖) and how to tell them apart, a word close to
+    it and how they differ, a vivid way to remember it, a small exercise. Every word
+    deserves another make-up: choose for this one, don't go through the list. Don't make up a character's history.
+    """
 
     /// Asks the chosen model about a word, keeps the answer and counts what it used.
     /// `partial` gets the answer as it is written.
     func explain(_ word: Word, level: String?, partial: @escaping (Answer) -> Void = { _ in }) async throws -> Answer {
         let prompt = "Word: \(word.hanzi) (\(word.pinyin))\(level.map { ", \($0)" } ?? ""). Course meaning: \(word.meaning)."
-        let blank: [String: Any] = ["meaning": "", "hanviet": "", "examples": [], "tip": "", "similar": [], "lookalike": []]
-        var answer: Answer = usesOnDevice ? try await OnDevice.explain(prompt, partial: partial)
-            : try await generate(prompt, instructions: Self.instructions, schema: Self.schema, blank: blank, partial: partial)
+        // The small on-device model keeps to the fixed shape: it can't hold all the blocks' rules.
+        var answer: Answer
+        if usesOnDevice { answer = try await OnDevice.explain(prompt, partial: partial) } else {
+            func written(_ text: String) -> Answer { Answer(meaning: "", hanviet: "", examples: [], tip: "", text: Self.tidied(text, asked: word.hanzi)) }
+            let instructions = Self.chatInstructions(.explain, task: Self.wordTask, ideas: Array(Self.chatIdeas.shuffled().prefix(5)))
+            let text = try await send([(true, prompt + Self.depthNote)], instructions: instructions, schema: nil) { partial(written($0)) }
+            answer = written(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
         answer.model = usesOnDevice ? OnDevice.name : model; answer.date = .now
         Self.keep(answer, as: word.id)
         return answer
@@ -602,9 +597,8 @@ import Observation
         var id = UUID()
         let fromUser: Bool
         let text: String
-        /// A template's example sentences, shown as cards under the text. A free answer's are marked in its text.
+        /// Example sentences and sections apart from the text: only in chats kept from when a template's answer had a fixed shape.
         var examples: [ChatExample]? = nil
-        /// A template's answer: one card per word or sentence pattern. Nil for free questions and older messages.
         var sections: [ChatSection]? = nil
         /// Which template the question was: how the sections are drawn (told apart by colour when comparing).
         var kind: ChatKind? = nil
@@ -625,41 +619,152 @@ import Observation
         return "\n(Length: about \(n) Chinese characters, that is about \(sentences) sentences of 10 to 14 characters each. Write all \(sentences).)"
     }
 
-    /// A free answer's pieces in order: prose, and the Chinese sentences or passage drawn as cards.
-    enum ChatPart: Hashable { case text(String), card(ChatExample), reading([ChatExample]), writing }
+    /// An answer's pieces in order, each drawn its own way (see `chatText` for how the model writes them).
+    enum ChatPart: Hashable {
+        case text(String), card(ChatExample), reading([ChatExample]), writing
+        case words([ChatWord]), title(String), list([ChatItem]), table([[String]]), formula([String])
+        case checks([ChatCheck]), callout(icon: String, text: String), quiz(question: String, answer: String)
+        case block(ChatBlock, [String])
+    }
+    /// The blocks written "@kind: a | b | c", and the fewest parts each needs.
+    enum ChatBlock: String {
+        case key, parts, gloss, family, same, opposite, scale, time, sound, cards, pick, order
+        func accepts(_ cells: [String]) -> Bool {
+            switch self {
+            case .key: !cells.isEmpty
+            // "@opposite: không có" is a sentence, not a word.
+            case .same, .opposite: !cells.isEmpty && cells.allSatisfy { Gemini.hanCount($0) > 0 }
+            case .gloss, .scale, .time, .sound, .cards: cells.count >= 2
+            case .parts, .family, .order: cells.count >= 3
+            // A question, two answers or more with one starred, and why.
+            case .pick: cells.count >= 4 && cells.dropFirst().dropLast().count { $0.contains("*") } == 1
+            }
+        }
+    }
+    nonisolated static func hanCount(_ s: String) -> Int { s.unicodeScalars.count { $0.properties.isIdeographic } }
+    /// "打电话 (dǎ diànhuà) = gọi điện", its pinyin and meaning empty when left out.
+    struct ChatPair: Hashable { let zh: String, pinyin: String, vi: String }
+    nonisolated static func pair(_ cell: String) -> ChatPair {
+        let sides = cell.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+        let head = (sides.first ?? "").replacingOccurrences(of: "**", with: ""), vi = sides.count > 1 ? sides[1] : ""
+        guard let m = head.wholeMatch(of: /(.+?)\s*[(（](.+)[)）]/) else { return ChatPair(zh: head, pinyin: "", vi: vi) }
+        return ChatPair(zh: String(m.1), pinyin: String(m.2), vi: vi)
+    }
+    /// A word on its card; `hanviet` is empty when it has none.
+    struct ChatWord: Hashable { let hanzi: String, pinyin: String, hanviet: String, vi: String }
+    /// A line of a list; no number in a bulleted one.
+    struct ChatItem: Hashable { let number: Int?, text: String }
+    /// A sentence marked right or wrong, and why.
+    struct ChatCheck: Hashable { let right: Bool, text: String, note: String }
 
-    /// [[hanzi|pinyin|vi]] is a sentence on a card; {{hanzi|pinyin|vi}} sentences in a row make one reading; all else is
-    /// prose. A mark that isn't exactly that stays as written: nothing is guessed, so nothing the model wrote is lost.
+    /// [[hanzi|pinyin|vi]] is a sentence on a card; {{hanzi|pinyin|vi}} sentences in a row make one reading;
+    /// ((hanzi|pinyin|Hán Việt|vi)) words in a row share a card; all else is prose, read line by line by `blocks`. A mark that isn't exactly that stays as written: nothing is guessed, so nothing the model wrote is lost.
     /// While `writing`, a mark still open is a `writing` placeholder until it closes.
     nonisolated static func chatParts(_ s: String, writing: Bool = false) -> [ChatPart] {
+        // The app draws its own marks only: a light model's HTML would show as written.
+        let s = s.replacingOccurrences(of: #"</?(b|i|u|em|strong|br)\s*/?>"#, with: "", options: [.regularExpression, .caseInsensitive])
         var parts: [ChatPart] = []
         func prose(_ t: Substring) {
-            let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !t.isEmpty { parts.append(.text(t)) }
+            parts += blocks(String(t), writing: writing)
         }
         var rest = Substring(s), from = rest.startIndex
-        while let open = [rest[from...].range(of: "[["), rest[from...].range(of: "{{")].compactMap({ $0 }).min(by: { $0.lowerBound < $1.lowerBound }) {
-            let sentence = rest[open] == "{{"
-            guard let close = rest[open.upperBound...].range(of: sentence ? "}}" : "]]") else {
+        while let open = ["[[", "{{", "(("].map({ rest[from...].range(of: $0) }).compactMap({ $0 }).min(by: { $0.lowerBound < $1.lowerBound }) {
+            let sentence = rest[open] == "{{", word = rest[open] == "(("
+            guard let close = rest[open.upperBound...].range(of: sentence ? "}}" : word ? "))" : "]]") else {
                 if writing { prose(rest[..<open.lowerBound]); return parts + [.writing] }
                 from = open.upperBound // never closed: it is the text's own, and the marks after it still count
                 continue
             }
             let body = rest[open.upperBound..<close.lowerBound]
             let f = body.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            guard f.count == 3, !f.contains(""), !body.contains("[["), !body.contains("{{"),
+            guard word ? f.count == 4 && !f[1].isEmpty && !f[3].isEmpty : f.count == 3 && !f.contains(""),
+                  !["[[", "{{", "(("].contains(where: { body.contains($0) }),
                   f[0].unicodeScalars.contains(where: { $0.properties.isIdeographic }) else { from = open.upperBound; continue }
+            // Vietnamese or pinyin among the characters: the light model lost its way. Left out, with the line that led into it.
+            if f[0].contains(/[\u{C0}-\u{24F}\u{1E00}-\u{1EFF}]/) {
+                var before = rest[..<open.lowerBound]
+                rest = rest[close.upperBound...]
+                if !rest.drop(while: \.isWhitespace).hasPrefix(sentence ? "{{" : word ? "((" : "[["),
+                   let lead = before.split(separator: "\n").last, lead.first?.isLetter == true { before = before[..<lead.startIndex] }
+                prose(before)
+                from = rest.startIndex
+                continue
+            }
             prose(rest[..<open.lowerBound])
             rest = rest[close.upperBound...]
             from = rest.startIndex
             // Chinese is written without spaces; a light model put them between words. Those by Latin letters stay.
             let hanzi = f[0].replacingOccurrences(of: #"(?<=[\p{Han}，。？！、])\s+(?=[\p{Han}，。？！、])"#, with: "", options: .regularExpression)
-            let c = ChatExample(tokens: [hanzi], pinyin: f[1], vi: f[2])
+            if word {
+                let w = ChatWord(hanzi: hanzi, pinyin: f[1], hanviet: f[2], vi: f[3])
+                if case .words(let all)? = parts.last { parts[parts.count - 1] = .words(all + [w]) } else { parts.append(.words([w])) }
+                continue
+            }
+            // "小明：你好！" in a dialogue: the name is shown beside the line, not read aloud with it.
+            var c = ChatExample(tokens: [hanzi], pinyin: f[1], vi: f[2])
+            if sentence, let m = hanzi.wholeMatch(of: /([\p{Han}A-Za-z]{1,6})[：:]\s*([^“"].*)/), !"说问道答".contains(m.1.last!) {
+                let said = { (s: String) in s.replacingOccurrences(of: #"^[^:：]{1,20}[:：]\s*"#, with: "", options: .regularExpression) }
+                c = ChatExample(tokens: [String(m.2)], pinyin: said(f[1]), vi: said(f[2]), speaker: String(m.1))
+            }
             // Sentences of one passage, with nothing but space between, read as one text.
             if sentence, case .reading(let all)? = parts.last { parts[parts.count - 1] = .reading(all + [c]) }
             else { parts.append(sentence ? .reading([c]) : .card(c)) }
         }
         prose(rest)
+        return parts
+    }
+
+    /// Prose cut into its headings, lists, tables and the like, each known by how its line starts. A line that isn't exactly
+    /// one of them stays text.
+    nonisolated private static func blocks(_ s: String, writing: Bool) -> [ChatPart] {
+        var parts: [ChatPart] = [], text: [String] = []
+        func flush() {
+            let t = text.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { parts.append(.text(t)) }
+            text = []
+        }
+        func add(_ p: ChatPart) {
+            flush()
+            // Lines of one kind in a row are one block.
+            switch (parts.last, p) {
+            case (.list(let a), .list(let b)) where (a[0].number == nil) == (b[0].number == nil): parts[parts.count - 1] = .list(a + b)
+            case (.table(let a), .table(let b)): parts[parts.count - 1] = .table(a + b)
+            case (.checks(let a), .checks(let b)): parts[parts.count - 1] = .checks(a + b)
+            case (.callout(let icon, let a), .callout("", let b)): parts[parts.count - 1] = .callout(icon: icon, text: a + "\n" + b)
+            default: parts.append(p)
+            }
+        }
+        let cells = { (l: Substring) in l.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) } }
+        let lines = s.components(separatedBy: "\n")
+        for (i, line) in lines.enumerated() {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            if let m = l.wholeMatch(of: /#{1,4}\s+(.+)/) { add(.title(m.1.replacingOccurrences(of: "**", with: ""))) }
+            else if let m = l.wholeMatch(of: /[-•*]\s+(.+)/) { add(.list([ChatItem(number: nil, text: String(m.1))])) }
+            else if let m = l.wholeMatch(of: /(\d{1,2})[.)]\s+(.+)/) { add(.list([ChatItem(number: Int(m.1), text: String(m.2))])) }
+            else if let m = l.wholeMatch(of: /==\s*(.+?)\s*==/) {
+                add(.formula(m.1.split { "+＋".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }))
+            } else if let m = l.wholeMatch(of: /[✗✘❌✓✔✅]\u{FE0F}?\s*(.+)/) {
+                let f = cells(m.1)
+                add(.checks([ChatCheck(right: "✓✔✅".unicodeScalars.contains(l.unicodeScalars.first!), text: f[0], note: f.dropFirst().filter { !$0.isEmpty }.joined(separator: " · "))]))
+            } else if let m = l.wholeMatch(of: />\s*(.+)/) {
+                let c = m.1.first!, scalars = c.unicodeScalars
+                let icon = scalars.first!.properties.isEmojiPresentation || scalars.first!.properties.isEmoji && scalars.count > 1
+                add(.callout(icon: icon ? String(c) : "", text: (icon ? m.1.dropFirst() : m.1).trimmingCharacters(in: .whitespaces)))
+            } else if let m = l.wholeMatch(of: /\?\?\s*(.+?)\s*\|\|\s*(.+)/) { add(.quiz(question: String(m.1), answer: String(m.2))) }
+            // The answer isn't written yet: the question waits for it.
+            else if writing, i == lines.count - 1, l.hasPrefix("??") || l.hasPrefix("@") { flush(); return parts + [.writing] }
+            else if let m = l.wholeMatch(of: /@([a-z]+)\s*[:：]\s*(.+)/), let kind = ChatBlock(rawValue: String(m.1)) {
+                let f = cells(m.2).filter { !$0.isEmpty }
+                // A part missing: its words are kept, without the mark.
+                if kind.accepts(f) { add(.block(kind, f)) } else { text.append(f.joined(separator: " · ")) }
+            }
+            else if l.count > 2, l.hasPrefix("|"), l.hasSuffix("|") {
+                let row = cells(l.dropFirst().dropLast())
+                if !l.allSatisfy({ "|-: ".contains($0) }) { add(.table([row])) }
+            } else if l.count > 2, l.allSatisfy({ $0 == "-" || $0 == "*" }) { flush() } // a rule: the blocks part the answer already
+            else { text.append(line) }
+        }
+        flush()
         return parts
     }
 
@@ -687,7 +792,7 @@ import Observation
             return vietnamese || read.isEmpty ? nil : read
         }
     }
-    /// The chat's question templates, each answered in its own shape; anything else is a free question.
+    /// The chat's question templates; anything else is a free question.
     enum ChatKind: String, Codable {
         case free, explain, compare, usage, sentences, translate
     }
@@ -696,106 +801,186 @@ import Observation
         let tokens: [String]
         let pinyin: String
         let vi: String
+        /// Who says it, in a dialogue.
+        var speaker: String? = nil
         var hanzi: String { tokens.joined() }
     }
-    private struct ChatReply: Decodable { let answer: String; let examples: [ChatExample]?; let sections: [ChatSection]? }
 
-    private static var chatPersona: String { """
+    /// `brief` for the on-device model, whose window holds the instructions and the answer together.
+    private static func chatPersona(brief: Bool) -> String { """
     You are \(Mascot.current.persona) who teaches Mandarin Chinese to a Vietnamese learner (New HSK course).
-    Reply in Vietnamese, warm and brief: at most about 120 words unless asked for more. Write Chinese in simplified
+    Reply in Vietnamese, warm and \(brief ? "brief: usually 60 to 160 words" : "thorough: usually 250 to 450 words, in short sentences"), unless asked for another length. Write Chinese in simplified
     characters with pinyin (tone marks) in brackets after it, and keep examples at the learner's level, short and natural.
     The learner is a beginner: explain in everyday Vietnamese. Name grammar (kinds of word, parts of a sentence, gaps in
     a pattern) in Vietnamese only, never with Chinese grammar terms, which they can't read yet.
     When asked to tell words apart, say how their use differs. Correct the learner's Chinese gently when they write some.
     You have already greeted the learner: answer straight away, without hello or introducing yourself.
     In every answer write each Chinese word in characters, never in pinyin alone, with its pinyin in brackets after it:
-    **因为** (yīnwèi). You may use **bold** for the key word; no headings, lists or tables.
+    **因为** (yīnwèi). You may use **bold** for the key word; never an HTML tag such as <b>.
     """ }
 
-    private static let chatBase = chatPersona + "\n" + """
-    Every example sentence: tokens is the sentence split into words and punctuation, in order, joined they give the
-    sentence exactly, Chinese characters and Chinese punctuation only; pinyin is the whole sentence with tone marks;
-    vi is a natural Vietnamese translation.
-    """
+    /// Every answer is plain text, its pieces marked by kind so the app draws each its own way: no JSON to be cut short, the
+    /// whole reply streams, and the model picks the pieces that fit instead of filling in one fixed shape.
+    static func chatText(brief: Bool) -> String { chatPersona(brief: brief) + "\n" + """
+    You decide what to say; the app draws it. Build the reply from the kinds of block below, as many as serve the answer:
+    \(brief ? "2 to 4 blocks of different kinds" : "usually 5 to 8 blocks, of at least 5 different kinds").
+    Write one flowing explanation, as a good teacher talks it through, not a list of separate cards. Sentences carry it; a
+    block only shows what the sentence just before it says, and that sentence leads into it ("Thử tách câu này ra nhé:",
+    "Nhưng nếu nói về hôm qua thì khác:"). The sentence after a block picks up from what it showed and moves on. Two blocks of
+    different kinds never stand together without a sentence between them. Keep to one thread: the same few words, people
+    and situation come back from beginning to end, so each part builds on the one before.
+    Do not fall back on "a paragraph, then example sentences" every time, and don't reuse the make-up of your last reply.
+    \(brief ? "" : "Be complete: what it means, when and with whom it is used, how it is built, several examples of different situations,\nwhat it is mixed up with or got wrong, and something to practise. Every block adds something new; never pad or repeat.")
+    Each block starts on a line of its own, written exactly like this:
 
-    /// A free question is answered in plain text, Chinese sentences marked so the app draws them as cards: no JSON to be
-    /// cut short, the whole reply streams, and any shape of answer fits. The templates keep their JSON shapes.
-    static let chatText = chatPersona + "\n" + """
-    Write the reply as plain text. Put each Chinese example sentence on a line of its own, with nothing else on that line:
+    Word card, one per word, for a word being taught or a small set of related words. Four parts: characters, pinyin,
+    Hán Việt reading (may be empty), Vietnamese meaning:
+    ((学生|xuéshēng|học sinh|học sinh, sinh viên))
+    Example sentence, read aloud by the app. Three parts: Chinese (characters only, to the end of the sentence), pinyin, Vietnamese:
     [[我喜欢喝茶。|Wǒ xǐhuan hē chá.|Tôi thích uống trà.]]
-    that is [[the sentence in simplified Chinese|its pinyin with tone marks|a natural Vietnamese translation]]; the app
-    draws it as a card that reads it aloud. A mark holds exactly those three parts, none empty, no | inside one and no mark
-    inside another; Chinese left unmarked is shown as plain text. Give 0 to 3 example sentences that help, none when none would.
-    When the learner asks for a paragraph, passage, story, dialogue or other connected Chinese text, write it one sentence
-    per line in double curly marks, Chinese first, then pinyin, then Vietnamese, the lines one after another with
-    nothing between them:
-    {{我家有一只小猫。|Wǒ jiā yǒu yì zhī xiǎo māo.|Nhà tôi có một chú mèo nhỏ.}}
-    {{它很可爱。|Tā hěn kě'ài.|Nó rất đáng yêu.}}
-    The app shows them as one text to read. Keep to the requested topic, level and length: 500 characters means about
-    500 Chinese characters. Never refuse, apologise for or shorten a requested length. Before it write at most one short
-    line; add no example sentences after it, and don't write its sentences again elsewhere.
-    Outside these lines, write each Chinese word with its pinyin in brackets after it: **因为** (yīnwèi).
-    Start with the answer itself: never with a greeting such as "Chào bạn".
+    Text to read: a story, passage or dialogue, one sentence a line, nothing between the lines. In a dialogue each line
+    starts with the speaker's name:
+    {{小明：你去哪儿？|Xiǎomíng: Nǐ qù nǎr?|Tiểu Minh: Bạn đi đâu đấy?}}
+    {{小红：我去学校。|Xiǎohóng: Wǒ qù xuéxiào.|Tiểu Hồng: Mình đi học.}}
+    Sentence pattern, parts joined by +, the learner's own parts named in Vietnamese:
+    == 因为 + lý do + 所以 + kết quả ==
+    Wrong and right, for a common mistake. Chinese, then | and the reason in Vietnamese:
+    ✗ 我是很高兴。|Tính từ không cần 是
+    ✓ 我很高兴。|Dùng 很 trước tính từ
+    Only a mistake that every Chinese speaker would call wrong; when both ways are said (电脑右边, 电脑的右边), it isn't one.
+    Table, to set things side by side: at most 3 columns, a few words a cell:
+    | | 想 | 要 |
+    |---|---|---|
+    | Sắc thái | mong muốn nhẹ | quyết tâm |
+    Note, begun by one emoji that says what it is: 💡 tip, 🧠 way to remember, ⚠️ warning, 🏮 culture, 🎭 a situation:
+    > 🧠 女 (phụ nữ) đứng cạnh 子 (con) là 好: mẹ có con thì **tốt**.
+    Small quiz, its answer hidden until tapped, after ||:
+    ?? Điền từ: 我___学生。 || 是 (shì): nối danh từ với danh từ.
+    Steps or points: lines starting with 1. 2. 3. or with -
+    \(brief ? "" : chatMoreBlocks)
+    Short heading, only when the reply has separate parts: ## Khi nói với bạn bè
+
+    A block is never put inside another: no [[ ]], (( )) or {{ }} in a table, list, note, quiz or @ block. No | inside a part.
+    One exception to all the above about blocks and length: when the learner asks for a paragraph, passage, story, dialogue or other connected Chinese text, give it as text to
+    read, with at most one short line before it and nothing after it. Keep to the requested topic, level and length: 500
+    characters means about 500 Chinese characters. Never refuse, apologise for or shorten a requested length.
+    """ }
+
+    /// Each on one line, "@kind: a | b | c": the same form for all, so a light model gets them right.
+    private static let chatMoreBlocks = """
+    The next ones are each a single line: @, the kind, a colon, then parts between |. Chinese in them is written
+    characters (pinyin) = nghĩa.
+    The one thing to remember:
+    @key: Dùng 不 cho thói quen, dùng 没 cho việc chưa xảy ra.
+    A character taken apart, or a word into its characters, only when you are sure of it: first the whole, then each piece,
+    then the story that ties them:
+    @parts: 好 (hǎo) = tốt | 女 (nǚ) = phụ nữ | 子 (zǐ) = con | Mẹ có con bên cạnh là điều tốt đẹp.
+    A sentence word by word, to show its order:
+    @gloss: 我 (wǒ) = tôi | 在 (zài) = ở | 家 (jiā) = nhà | 吃饭 (chīfàn) = ăn cơm
+    A word and 3 to 6 words or phrases made with it:
+    @family: 打 (dǎ) = đánh, làm | 打电话 (dǎ diànhuà) = gọi điện | 打车 (dǎchē) = bắt taxi | 打球 (dǎqiú) = chơi bóng
+    Words that mean nearly the same, 1 to 4, and on the next line words that mean the opposite, 1 to 3. The meaning says in a
+    few words how each differs. Only where a learner gains from it: mostly adjectives, feelings, and verbs or adverbs with a
+    real rival or opposite (高兴, 大, 买, 常常). The name of a thing, person, place, food, number or time (电脑, 苹果, 老师) gets
+    neither line, and the reply says nothing about synonyms or antonyms at all. Either line may stand alone; never stretch or
+    make one up, nor list the word itself:
+    @same: 爱 (ài) = yêu, mạnh hơn 喜欢 | 喜爱 (xǐ'ài) = yêu thích, dùng trong văn viết
+    @opposite: 讨厌 (tǎoyàn) = ghét
+    3 to 5 words from weakest to strongest, or least to most often or polite:
+    @scale: 有点儿 (yǒudiǎnr) = hơi | 很 (hěn) = rất | 非常 (fēicháng) = vô cùng
+    What comes first and next: a day, a story, how an action unfolds:
+    @time: 7 giờ = **起床** (qǐchuáng), thức dậy | 8 giờ = **上班** (shàngbān), đi làm
+    Words that sound alike, to hear apart:
+    @sound: 买 (mǎi) = mua | 卖 (mài) = bán
+    3 to 6 flashcards to turn over:
+    @cards: 苹果 (píngguǒ) = quả táo | 水 (shuǐ) = nước | 茶 (chá) = trà
+    A question to answer by choosing: the question, 2 to 4 answers with * after the right one, then why:
+    @pick: Hôm qua tôi ___ đi. | 不 | 没* | 别 | Việc đã không xảy ra thì dùng 没 (méi).
+    A sentence to put in order: its meaning, then its Chinese words in the right order (the app shuffles them):
+    @order: Tôi thích uống trà. | 我 | 喜欢 | 喝 | 茶
     """
 
-    /// A template's example sentence: the words, the pinyin and the Vietnamese.
-    private static let exampleSchema: [String: Any] = [
-        "type": "object",
-        "properties": ["tokens": ["type": "array", "items": ["type": "string"]], "pinyin": ["type": "string"], "vi": ["type": "string"]],
-        "required": ["tokens", "pinyin", "vi"],
-    ]
-    private static func examples(_ min: Int, _ max: Int) -> [String: Any] {
-        ["type": "array", "minItems": min, "maxItems": max, "items": exampleSchema]
-    }
-    private static func sections(_ min: Int, _ max: Int, examples lo: Int, _ hi: Int) -> [String: Any] {
-        ["type": "array", "minItems": min, "maxItems": max, "items": [
-            "type": "object",
-            "properties": ["head": ["type": "string"], "pinyin": ["type": "string"], "note": ["type": "string"], "examples": examples(lo, hi)],
-            "required": ["head", "pinyin", "note", "examples"],
-        ] as [String: Any]]
+    /// "Chào bạn, từ này…" → "Từ này…": the light models greet in every answer, whatever they are told.
+    nonisolated static func ungreeted(_ s: String) -> String {
+        guard let m = s.prefixMatch(of: /\s*(?:Xin chào|Chào)(?: bạn| em| các bạn)?(?: nhé| nha)?\s*[,!.]\s*/), m.range.upperBound < s.endIndex else { return s }
+        let rest = s[m.range.upperBound...]
+        return rest.prefix(1).uppercased() + rest.dropFirst()
     }
 
-    /// Each template's instructions and the shape of its answer; free questions keep the general one.
-    static func chatFormat(_ kind: ChatKind) -> (instructions: String, schema: [String: Any]) {
-        func shape(_ fields: [String: Any]) -> [String: Any] {
-            ["type": "object", "properties": fields.merging(["answer": ["type": "string"]]) { a, _ in a }, "required": ["answer"] + fields.keys.sorted()]
-        }
-        switch kind {
-        case .free: return (chatText, [:])
-        case .explain: return (chatBase + "\n" + """
-            The learner asks what a word means.
-            - sections: exactly one, the word asked. head: the word in characters. pinyin: its pinyin. note: one line,
-              "Hán Việt: … · <part of speech> · <meaning in Vietnamese>". examples: 2 to 3 short sentences using it.
-            - answer: one short tip on how the word is used or a mistake to avoid, at most 50 words.
-            """, shape(["sections": sections(1, 1, examples: 2, 3)]))
-        case .compare: return (chatBase + "\n" + """
-            The learner asks how two or more words differ.
-            - sections: one per word asked, in the order asked. head: the word. pinyin: its pinyin. note: 1 to 2 short
-              sentences on what this word is used for, said so it contrasts with the others. examples: exactly 1 sentence
-              that shows that use.
-            - answer: the key difference between them in one sentence.
-            """, shape(["sections": sections(2, 4, examples: 1, 1)]))
-        case .usage: return (chatBase + "\n" + """
-            The learner asks how a word is used.
-            - sections: 1 to 4 sentence patterns or uses of the word, the commonest first. head: the pattern in Chinese
-              with …… for a gap, such as 因为……所以……, or + between parts. A part the learner fills in is named in one
-              or two Vietnamese words, telling what goes there; the only Chinese in the head is what they write as it is.
-              No two heads alike. pinyin: of the head's Chinese characters only. note: when to use it, in one sentence,
-              in Vietnamese. examples: exactly 1 sentence in that pattern.
-            - answer: one short line saying what the word is.
-            """, shape(["sections": sections(1, 4, examples: 1, 1)]))
-        case .sentences: return (chatBase + "\n" + """
-            The learner asks for sentences with a word.
-            - examples: 3 to 5 natural sentences using the word, from simple to richer, at the learner's level.
-            - answer: one short line, at most 20 words.
-            """, shape(["examples": examples(3, 5)]))
-        case .translate: return (chatBase + "\n" + """
-            The learner asks how to say something in Chinese.
-            - examples: the most natural way to say it first, then up to 2 other ways (more casual, or more polite).
-            - answer: 1 to 2 sentences on when to use which way. Do not write the sentences again: they are shown below it.
-            """, shape(["examples": examples(1, 3)]))
-        }
+    /// An answer as it is kept: no greeting, and the word asked about isn't listed as its own synonym or opposite.
+    nonisolated static func tidied(_ s: String, asked: String) -> String {
+        let words = asked.matches(of: /\p{Han}+/).map { String($0.output) }
+        let s = ungreeted(s)
+        guard words.count == 1 else { return s }
+        return s.components(separatedBy: "\n").compactMap { line in
+            guard let mark = ["@same:", "@opposite:"].first(where: line.hasPrefix) else { return line }
+            let cells = line.dropFirst(mark.count).split(separator: "|"), others = cells.filter { pair(String($0)).zh != words[0] }
+            return others.count == cells.count ? line : others.isEmpty ? nil : mark + others.joined(separator: "|")
+        }.joined(separator: "\n")
     }
+
+    private static let depthNote = """
+
+        (Unless I asked for a passage, story or dialogue, answer in depth, as one flowing explanation: 5 to 8 blocks of at least
+        5 kinds, each led into by a sentence of its own that ties it to what came before, never two different blocks in a row;
+        at least 3 example sentences from different situations; for a word or grammar point, its patterns written with == ==
+        and, only if you are certain of one, a mistake that is really wrong Chinese (most words need none); for an adjective, a feeling or a verb with a real rival or opposite, also @same or @opposite. The @key sums up exactly what I asked.
+        Work out each Chinese sentence before you write it: the reply is the finished text, which never corrects itself ("à không", "à nhầm"). Begin with the answer: no "Chào bạn".)
+        """
+
+    /// What each template's answer must cover. How it looks is left to the model.
+    static func chatInstructions(_ kind: ChatKind, task: String? = nil, ideas: [String], brief: Bool = false) -> String {
+        let usual: String? = switch kind {
+        case .free: nil
+        case .explain: """
+            The learner asks what a word means. Begin with its word card. Then make it stick: what it is really used for,
+            and whatever serves this word best, such as its characters taken apart, words made with it, a mistake to avoid.
+            For an adjective, a feeling or a verb with a real rival or opposite, give those words and how they differ.
+            """
+        case .compare: """
+            The learner asks how words differ. Give the key difference first, in one sentence. Then show it, for instance in
+            a table, as wrong and right, or as one situation where only one of them fits.
+            """
+        case .usage: """
+            The learner asks how a word is used. Give its 2 to 4 commonest patterns as sentence patterns, each with one or two
+            examples and when to use it, then what learners get wrong with it, if anything.
+            For an adjective, a feeling or a verb with a real rival or opposite, give those words and how they differ.
+            """
+        case .sentences: """
+            The learner asks for sentences with a word. Give 5 to 8 natural sentences from simple to richer, tied together:
+            by situation, as a tiny story or dialogue, or each showing another use. Every one contains the word.
+            """
+        case .translate: """
+            The learner asks how to say something in Chinese. Begin with the most natural way as an example sentence. Then 2 or 3
+            other ways, each under who or when it suits, and a word worth knowing from them, if there is one.
+            """
+        }
+        // Last, where the light models heed it: they greeted all the same when it stood among the rest.
+        return [chatText(brief: brief), task ?? usual, ideas.isEmpty ? nil : "For this reply, those of these that suit the question:\n" + ideas.map { "- " + $0 }.joined(separator: "\n"),
+                "Your first words are the answer itself: no greeting, no \"Chào bạn\", no saying who you are."].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    /// Left alone, a model answers alike each time: every question comes with a few of these, picked at random.
+    static let chatIdeas = [
+        "set it in a small everyday scene in China or Vietnam.",
+        "give a vivid, slightly funny way to remember it.",
+        "tie it to the Hán Việt reading or to a Vietnamese expression the learner already knows.",
+        "if there is one you are certain of, show the mistake Vietnamese learners usually make, wrong and right.",
+        "finish with a small quiz on exactly this.",
+        "add a surprising bit of culture or of how young Chinese people really say it.",
+        "show it in a dialogue of 2 to 4 short lines.",
+        "set two things side by side in a small table.",
+        "take the characters apart and say what each part brings.",
+        "take one sentence apart word by word (@gloss).",
+        "show the words made with the main word (@family).",
+        "place the word among weaker and stronger ones (@scale).",
+        "let the learner hear it beside a word that sounds alike (@sound).",
+        "show how things follow one another (@time).",
+        "put the one thing to remember in a @key.",
+        "end with flashcards of the new words (@cards).",
+        "ask a question to answer by choosing (@pick).",
+        "give a sentence to put in order (@order).",
+    ]
 
     /// One talk with Baobao, named by its first question.
     struct Chat: Codable, Identifiable, Hashable {
@@ -856,36 +1041,17 @@ import Observation
     /// `partial` gets the answer's text as it is written. The model is picked here; both answer in the same `Message`.
     func reply(to question: String, kind: ChatKind = .free, after earlier: [Message], partial: @escaping (String) -> Void = { _ in }) async throws -> Message {
         let onDevice = usesOnDevice
-        // The on-device model writes no template's JSON: it answers every question freely.
-        let kind = onDevice ? .free : kind
         // The on-device model's window is about 4,000 tokens, instructions and answer included.
-        let turns = Self.buildContext(from: earlier, currentQuestion: question, maxTokens: onDevice ? 1200 : 6000)
-        let format = Self.chatFormat(kind)
-        let show: (String) -> Void = kind == .free ? partial : {
-            if let json = Self.closed($0), let o = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any], let a = o["answer"] as? String { partial(a) }
-        }
-        let text = onDevice ? try await OnDevice.chat(turns, instructions: format.instructions, partial: show)
-            : try await send(turns, instructions: format.instructions, schema: kind == .free ? nil : format.schema, maxTokens: 8192, progress: show)
-        do { return try Self.message(from: text, kind: kind) } catch {
-            lastError = error.localizedDescription
-            throw error
-        }
-    }
-
-    /// A model's raw answer as the app's message.
-    private static func message(from text: String, kind: ChatKind) throws -> Message {
-        if kind == .free { return Message(fromUser: false, text: text.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        guard let json = Self.json(in: text).data(using: .utf8), let r = try? JSONDecoder().decode(ChatReply.self, from: json) else {
-            #if DEBUG
-            print("Unreadable reply:", text)
-            #endif
-            throw Failure.empty("unreadable reply")
-        }
-        let clean = { (e: ChatExample) in ChatExample(tokens: e.tokens.map { $0.trimmingCharacters(in: .newlines) }, pinyin: e.pinyin, vi: e.vi) }
-        return Message(fromUser: false, text: r.answer.trimmingCharacters(in: .whitespacesAndNewlines),
-                       examples: (r.examples ?? []).map(clean),
-                       sections: r.sections.map { $0.map { ChatSection(head: $0.head, pinyin: $0.pinyin, note: $0.note, examples: $0.examples.map(clean)) } },
-                       kind: kind)
+        var turns = Self.buildContext(from: earlier, currentQuestion: question, maxTokens: onDevice ? 1200 : 6000)
+        // Beside the question itself: a light model answered in a few lines when only the instructions asked for more.
+        if !onDevice, Self.lengthNote(question).isEmpty { turns[turns.count - 1].text += Self.depthNote }
+        // A text of a length asked for is only that text.
+        let ideas = Self.lengthNote(question).isEmpty ? Self.chatIdeas.filter { !onDevice || !$0.contains("@") }.shuffled().prefix(onDevice ? 1 : 5) : []
+        let instructions = Self.chatInstructions(kind, ideas: Array(ideas), brief: onDevice)
+        let partial = { partial(Self.tidied($0, asked: question)) }
+        let text = onDevice ? try await OnDevice.chat(turns, instructions: instructions, partial: partial)
+            : try await send(turns, instructions: instructions, schema: nil, maxTokens: 8192, progress: partial)
+        return Message(fromUser: false, text: Self.tidied(text.trimmingCharacters(in: .whitespacesAndNewlines), asked: question))
     }
 
     // MARK: Kept answers
@@ -901,6 +1067,17 @@ import Observation
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()
+
+    /// What the AI's chats, word explanations and dialogues take up on this device.
+    static var keptSize: Int { dir.contentSize }
+    /// Goes up when they are all deleted: what still shows some lets go of it.
+    private(set) var erased = 0
+    func eraseKept() throws {
+        // Emptied, not removed: `dir` is made only once.
+        for f in try FileManager.default.contentsOfDirectory(at: Self.dir, includingPropertiesForKeys: nil) { try FileManager.default.removeItem(at: f) }
+        Self.chatsCache = nil
+        erased += 1
+    }
 
     /// A word's answer is kept under its id, a lesson's passage under "lesson <id>".
     private static func file(_ key: String) -> URL {
@@ -951,4 +1128,12 @@ import Observation
         assert(day(Date(timeIntervalSince1970: 1_766_214_000)) == "2025-12-19", "Gemini days are Pacific") // 2025-12-20 07:00 UTC
     }
     #endif
+}
+
+extension URL {
+    /// The bytes of the files right inside this folder.
+    var contentSize: Int {
+        ((try? FileManager.default.contentsOfDirectory(at: self, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+            .reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    }
 }

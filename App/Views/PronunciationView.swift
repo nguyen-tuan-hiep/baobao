@@ -14,7 +14,7 @@ struct PronunciationView: View {
                 // A plain Grid: the lazy one misjudged the last row with one card, which then spilled over the section below.
                 // A lone last card spans the row instead of leaving half of it empty.
                 let perRow = size == .regular ? 3 : 2, tones = Catalog.tones
-                Grid(horizontalSpacing: 12, verticalSpacing: 16) {
+                Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                     ForEach(Array(stride(from: 0, to: tones.count, by: perRow)), id: \.self) { start in
                         let row = tones[start..<min(start + perRow, tones.count)]
                         GridRow {
@@ -25,7 +25,7 @@ struct PronunciationView: View {
                     }
                 }
 
-                NavigationLink { PinyinChartView() } label: {
+                NavigationLink { PinyinChartView().eventSky() } label: {
                     HStack(spacing: 14) {
                         Text("pīn").font(.pinyin(.headline, .heavy)).foregroundStyle(.white)
                             .frame(width: 48, height: 48).background(Color(hex: Palette.accent), in: .rect(cornerRadius: 14, style: .continuous))
@@ -39,7 +39,6 @@ struct PronunciationView: View {
                     .padding(14)
                 }
                 .buttonStyle(SoftStyle())
-                .padding(.top, 8)
 
                 SectionTitle(text: "Sounds")
                 Segmented(options: [("initials", "Initials"), ("finals", "Finals")], selection: $kind)
@@ -48,7 +47,7 @@ struct PronunciationView: View {
                     if !sounds.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(group.title).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary).padding(.leading, 4)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 10)], spacing: 14) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 10)], spacing: 10) {
                                 ForEach(sounds) { sound in
                                     Button { open = sound; Speech.shared.say(sound.say) } label: {
                                         VStack(spacing: 2) {
@@ -62,7 +61,6 @@ struct PronunciationView: View {
                                 }
                             }
                         }
-                        .padding(.top, 4)
                     }
                 }
             }
@@ -89,7 +87,10 @@ private struct ToneCard: View {
                     Text(tone.pinyin).font(.pinyin(.largeTitle, .heavy)).foregroundStyle(Palette.tone(tone.tone)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(tone.say).font(.han(20))
                 }
-                ToneContour(tone: tone.tone).opacity(0.25).frame(height: 30)
+                // A short line on a small staff, as the web draws it, not one across the whole card.
+                ToneContour(tone: tone.tone).opacity(0.25)
+                    .background { ToneStaff() }
+                    .frame(width: 56, height: 56)
                     // The pitch line draws itself as the voice says it.
                     .overlay { ToneContour(tone: tone.tone).mask(alignment: .leading) {
                         Rectangle().keyframeAnimator(initialValue: 1.0, trigger: plays) { $0.scaleEffect(x: $1, anchor: .leading) } keyframes: { _ in
@@ -107,31 +108,45 @@ private struct ToneCard: View {
     }
 }
 
-/// The pitch line of a tone on the five-level scale (55, 35, 214, 51); the neutral tone is a short mid dash.
+/// The pitch line of a tone on the five-level scale (55, 35, 214, 51) in a square, the neutral tone a short mid dash.
+/// Same geometry as the web's ToneContour (a 100-unit box): short and thick, not stretched across its card.
 struct ToneContour: View {
     let tone: Int
     var body: some View {
-        Line(tone: tone).stroke(Palette.tone(tone), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            .accessibilityHidden(true)
+        GeometryReader { g in
+            Line(tone: tone).stroke(Palette.tone(tone), style: StrokeStyle(lineWidth: g.size.width * 0.11, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
     }
 
     private struct Line: Shape {
         let tone: Int
         func path(in rect: CGRect) -> Path {
-            let size = rect.size
-            let y = { (l: Double) in (5 - l) / 4 * (size.height - 6) + 3 }
+            let k = rect.width / 100
+            let y = { (l: Double) in (90 - (l - 1) / 4 * 80) * k }
+            let x = { (v: Double) in v * k }
             var p = Path()
             switch tone {
-            case 1: p.move(to: CGPoint(x: 3, y: y(5))); p.addLine(to: CGPoint(x: size.width - 3, y: y(5)))
-            case 2: p.move(to: CGPoint(x: 3, y: y(3))); p.addLine(to: CGPoint(x: size.width - 3, y: y(5)))
-            // The control point puts the bottom of the dip at level 1 whatever the size: a fixed +10 pt sent it below
-            // small contours, which clipped it into a tick.
-            case 3: p.move(to: CGPoint(x: 3, y: y(2))); p.addQuadCurve(to: CGPoint(x: size.width - 3, y: y(4)), control: CGPoint(x: size.width * 0.45, y: 2 * y(1) - (y(2) + y(4)) / 2))
-            case 4: p.move(to: CGPoint(x: 3, y: y(5))); p.addLine(to: CGPoint(x: size.width - 3, y: y(1)))
-            default: p.move(to: CGPoint(x: size.width * 0.4, y: y(2.5))); p.addLine(to: CGPoint(x: size.width * 0.6, y: y(2.5)))
+            case 1: p.move(to: CGPoint(x: x(10), y: y(5))); p.addLine(to: CGPoint(x: x(90), y: y(5)))
+            case 2: p.move(to: CGPoint(x: x(10), y: y(3))); p.addLine(to: CGPoint(x: x(90), y: y(5)))
+            case 3: p.move(to: CGPoint(x: x(10), y: y(2))); p.addQuadCurve(to: CGPoint(x: x(90), y: y(4)), control: CGPoint(x: x(50), y: y(1) + 12 * k))
+            case 4: p.move(to: CGPoint(x: x(10), y: y(5))); p.addLine(to: CGPoint(x: x(90), y: y(1)))
+            default: p.move(to: CGPoint(x: x(35), y: y(3))); p.addLine(to: CGPoint(x: x(65), y: y(3)))
             }
             return p
         }
+    }
+}
+
+/// The five dotted pitch levels behind a ToneContour.
+private struct ToneStaff: View {
+    var body: some View {
+        GeometryReader { g in
+            let k = g.size.width / 100
+            Path { p in for y in [10.0, 30, 50, 70, 90] { p.move(to: CGPoint(x: 6 * k, y: y * k)); p.addLine(to: CGPoint(x: 94 * k, y: y * k)) } }
+                .stroke(Ink.separator, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 5]))
+        }
+        .accessibilityHidden(true)
     }
 }
 

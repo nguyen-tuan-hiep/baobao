@@ -91,7 +91,7 @@ private struct KeyFace: ViewModifier {
             label.foregroundStyle(.white).background(.white.opacity(0.2), in: shape)
         } else if let rating {
             let tint = [Palette.cherry, Palette.tangerine, Palette.grass, Palette.sky][rating - 1]
-            label.foregroundStyle(Palette.tone(rating)).modifier(GlassCard(radius: 13, tint: tint, pressed: pressed)).padding(.bottom, GlassCard.depth)
+            label.foregroundStyle(Palette.tone(rating)).modifier(GlassCard(radius: 13, tint: tint, pressed: pressed))
         } else {
             label.foregroundStyle(Ink.pillFG)
                 .modifier(Raised(face: Ink.pillBG, edge: Palette.edge(Palette.grass), shape: shape, depth: GlassCard.depth, pressed: pressed))

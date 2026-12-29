@@ -9,14 +9,14 @@ enum PixelArt {
     ]
 
     /// A cell for each letter `colors` knows, or for each # in `ink`.
-    static func cells(_ ctx: GraphicsContext, _ rows: ArraySlice<String>, x: CGFloat, y: CGFloat, cell: CGFloat, ink: UInt32? = nil) {
+    static func cells(_ ctx: GraphicsContext, _ rows: ArraySlice<String>, x: CGFloat, y: CGFloat, cell: CGFloat, ink: UInt32? = nil, scene: Bool = false) {
         for (j, row) in rows.enumerated() {
             // Neighbours of one colour are painted as one box.
             var i = 0, rest = row[...]
             while let ch = rest.first {
                 let after = rest.drop { $0 == ch }, n = rest.count - after.count
                 if let hex = ink.flatMap({ ch == "#" ? $0 : nil }) ?? colors[ch] {
-                    ctx.fill(Path(CGRect(x: x + CGFloat(i) * cell, y: y + CGFloat(j) * cell, width: CGFloat(n) * cell + 0.3, height: cell + 0.3)), with: .color(Color(hex: hex)))
+                    ctx.fill(Path(CGRect(x: x + CGFloat(i) * cell, y: y + CGFloat(j) * cell, width: CGFloat(n) * cell + 0.3, height: cell + 0.3)), with: .color(scene ? .scene(hex) : Color(hex: hex)))
                 }
                 i += n; rest = after
             }

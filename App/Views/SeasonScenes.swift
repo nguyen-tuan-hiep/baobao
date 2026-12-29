@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 春: a swallow kite on its string. It swoops to wherever is tapped, and a flower comes up below.
 enum Spring {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Spring", note: "春天 · Fly a kite",
         label: { _ in ("Mascot flying a kite", "Sends the kite there and plants a flower") },
         rest: { _ in 0.3 }, fall: .init(count: 30, size: CGSize(width: 6, height: 4), colors: [0xff9dbb, 0xffc4d6]),
@@ -95,7 +95,7 @@ enum Spring {
 
 /// 夏: afloat in a swimming ring, in sunglasses. A tap sends the mascot flying out of the water for a trick and a splash.
 enum Summer {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Summer", note: "夏天 · Tricks in the sea",
         label: { _ in ("Mascot in a swimming ring", "Does a trick out of the water") },
         rest: { _ in 1.3 }, fall: .init(count: 16, size: CGSize(width: 5, height: 5), colors: [0x7cc4ff, 0x9ad4f7], round: true, up: true),
@@ -209,7 +209,7 @@ enum Summer {
 
 /// 秋: three heaps of leaves, and the mascot in one of them. Tap a heap and it burrows across and bursts out of that one.
 enum Autumn {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Autumn", note: "秋天 · Hide in the leaves",
         label: { _ in ("Mascot in a heap of leaves", "Moves it to another heap") },
         rest: { _ in 0.95 }, fall: .init(count: 24, size: CGSize(width: 8, height: 6), colors: [0xf08a24, 0xd8433a, 0xffc83d, 0xc9651a]),
@@ -291,7 +291,7 @@ enum Autumn {
 
 /// 冬: the mascot lives in a snow globe. A tap shakes it: head over heels, a blizzard, and it settles on another view.
 enum Winter {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Winter", note: "冬天 · Shake the snow globe",
         label: { _ in ("Mascot in a snow globe", "Shakes the globe") },
         rest: { _ in 0.5 }, fall: .init(count: 60, size: CGSize(width: 3, height: 3), colors: [0x9aa6b8], round: true),

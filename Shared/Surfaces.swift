@@ -19,6 +19,8 @@ struct GlassCard: ViewModifier {
             // Only the press springs: a tile's new colour shows at once.
             .animation(.spring(response: 0.2, dampingFraction: 0.7)) { $0.offset(y: pressed ? Self.depth - 1 : 0) }
             .background { shape.fill(edge).offset(y: Self.depth) }
+            // The edge counts in its size, as a button's does, so the gaps between cards are what the page asks for.
+            .padding(.bottom, Self.depth)
     }
 
     /// The colour mixed into white by day and into the dark card at night.

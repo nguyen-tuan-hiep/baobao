@@ -139,7 +139,7 @@ struct AISettingsView: View {
     }
 }
 
-/// The word sheet's AI part: Gemini's explanation, Hán Việt, two example sentences and a memory tip, kept once asked.
+/// The word sheet's AI part: the word explained in the chat's blocks, kept once asked.
 struct WordAI: View {
     let word: Word
     /// Asks at once when nothing is kept: opened on purpose (Review's AI key), not just scrolled past.
@@ -147,6 +147,8 @@ struct WordAI: View {
     @State private var answer: Gemini.Answer?
     @State private var asking = false
     @State private var error: String?
+    /// Another course word, tapped in the answer.
+    @State private var other: Word?
     private var ai: Gemini { .shared }
 
     var body: some View {
@@ -175,6 +177,13 @@ struct WordAI: View {
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
+        .sheet(item: $other) { WordSheet(word: $0) }
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "baobao-word" else { return .systemAction }
+            // This sheet's own word is open already.
+            if let w = Catalog.wordIndex[String(url.absoluteString.dropFirst("baobao-word:".count))]?.word, w.id != word.id { other = w }
+            return .handled
+        })
         .task(id: word.id) {
             answer = Gemini.kept(word.id); error = nil
             if auto && answer == nil && ai.ready { ask() }
@@ -222,6 +231,13 @@ struct WordAI: View {
     }
 
     @ViewBuilder private func content(_ a: Gemini.Answer) -> some View {
+        if let text = a.text { AnswerParts(parts: Gemini.chatParts(text, writing: asking)) } else { fixed(a) }
+        Text([a.model, a.date?.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
+            .font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary)
+    }
+
+    /// Apple Intelligence's answer, or one kept from before Gemini wrote in blocks.
+    @ViewBuilder private func fixed(_ a: Gemini.Answer) -> some View {
         Text(a.meaning).font(.ui(.body, .semibold)).fixedSize(horizontal: false, vertical: true)
         if !a.hanviet.isEmpty {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -249,12 +265,9 @@ struct WordAI: View {
                 Text("💡 " + a.tip).font(.ui(.callout, .semibold)).fixedSize(horizontal: false, vertical: true)
             }
         }
-        // Kept from before these parts were asked for: one more ask brings them.
-        if a.similar == nil {
-            Text("Ask again for similar words, look-alikes and a new memory trick.").font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary)
+        if !asking && !ai.usesOnDevice && ai.ready {
+            Text("Ask again for a fuller answer, with more examples and exercises.").font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary)
         }
-        Text([a.model, a.date?.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
-            .font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary)
     }
 }
 
@@ -344,6 +357,7 @@ struct LessonPassage: View {
             }
             .padding(.top, 8)
             .task(id: lesson.id) { passage = Gemini.kept("lesson " + lesson.id); error = nil }
+            .onChange(of: ai.erased) { passage = nil }
         }
     }
 
@@ -414,7 +428,6 @@ struct Dialogue: View {
         .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 10)
         // Tinted like Review's Again / Hard / Good / Easy keys.
         .modifier(GlassCard(radius: 18, tint: tint))
-        .padding(.bottom, GlassCard.depth)
         return HStack(spacing: 0) {
             if right { Spacer(minLength: 28) }
             // The name sits over the avatar, centred on it, running on over the bubble when it is longer.

@@ -30,7 +30,7 @@ struct LessonsView: View {
                         LessonLayout.Switch()
                     }
                     // A card per level, each opening into its lessons.
-                    VStack(spacing: 14) {
+                    VStack(spacing: 16) {
                         ForEach(books) { book in
                             LevelSection(book: book, learned: learned, isNext: book.id == next?.book.id, expanded: Binding {
                                 open.contains(book.id)
@@ -136,7 +136,7 @@ private struct LevelSection: View {
                             ForEach(book.lessons) { lesson in
                                 if lesson.id != book.lessons.first?.id { Ink.separator.frame(height: 2).padding(.leading, Self.indent) }
                                 NavigationLink(value: lesson) {
-                                    LessonStop(lesson: lesson, color: book.scene.sky, learned: learned, current: lesson.id == current, setDone: { setLesson(lesson, $0) }).zoomSource(lesson.id)
+                                    LessonStop(lesson: lesson, color: book.scene.sky, learned: learned, current: lesson.id == current, setDone: { setLesson(lesson, $0) })
                                 }
                                 .buttonStyle(.press)
                             }
@@ -153,8 +153,8 @@ private struct LevelSection: View {
         }
         // Closing, the level below slides up over lessons still fading out; the edge hides them like a drawer.
         .clipShape(.rect(cornerRadius: list ? 22 : 0, style: .continuous))
-        .background { if list { Color.clear.glassCard(radius: 22) } }
         .padding(.bottom, list ? GlassCard.depth : 0)
+        .background { if list { Color.clear.glassCard(radius: 22) } }
     }
 }
 
@@ -163,7 +163,7 @@ private struct LevelHeader: ButtonStyle {
     let card: Bool
     func makeBody(configuration: Configuration) -> some View {
         if card {
-            SoftStyle().makeBody(configuration: configuration).padding(.bottom, GlassCard.depth)
+            SoftStyle().makeBody(configuration: configuration)
         } else {
             configuration.label  // no dimming: the whole top of the card would flash as it opens
         }
@@ -322,7 +322,6 @@ private struct PathStop: View {
                         }
                 }
                 .frame(width: 76, height: 76)
-                .zoomSource(lesson.id)
                 .frame(height: Self.box)
                 .overlay(alignment: .top) {
                     if current {
@@ -467,7 +466,7 @@ struct LessonDetailView: View {
         let all = done == lesson.words.count
         let shown = lesson.words.filter { filter == .all || (filter == .learned) == learned.contains($0.id) }
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 hero(learned: learned, done: done, all: all)
 
                 Segmented(options: Filter.allCases.map { f in
@@ -484,7 +483,7 @@ struct LessonDetailView: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 28)
                 } else {
-                    LazyVGrid(columns: Self.columns, spacing: 14) {
+                    LazyVGrid(columns: Self.columns, spacing: 10) {
                         ForEach(shown) { word in
                             let on = learned.contains(word.id)
                             WordCard(word: word, learned: on, showPinyin: showPinyin, toggle: { toggle(word, learned) })
@@ -501,7 +500,7 @@ struct LessonDetailView: View {
                     }
                     .padding(.top, 8)
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: Self.columns, spacing: 14) {
+                    LazyVGrid(columns: Self.columns, spacing: 10) {
                         ForEach(lesson.properNouns) { word in
                             WordCard(word: word, learned: false, showPinyin: showPinyin)
                                 .softScroll()
@@ -510,7 +509,7 @@ struct LessonDetailView: View {
                     }
                 }
                 LessonPassage(lesson: lesson, book: book, open: $open)
-                if let next = nextLesson { NextLesson(lesson: next.lesson, book: next.book).padding(.top, 6) }
+                if let next = nextLesson { NextLesson(lesson: next.lesson, book: next.book) }
             }
             .foregroundStyle(Ink.label)
             .page()
@@ -571,7 +570,7 @@ struct LessonDetailView: View {
                 } else { set() }
             } label: { Label(all ? "All learned" : "Learn all", glyph: all ? "tick" : "plus") }
                 .buttonStyle(.inkPill)
-                .padding(.top, 16)
+                .padding(.top, 22)
         }
         .foregroundStyle(Ink.label)
         .padding(22)
@@ -674,7 +673,8 @@ private struct WordCard: View {
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // As tall as its neighbour: a meaning shrunk to fit made its card a little shorter.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glassCard(radius: 22, tint: learned ? Palette.grass : nil)
         .contentShape(.rect(cornerRadius: 22))
         .accessibilityElement(children: .contain)

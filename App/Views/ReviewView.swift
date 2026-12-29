@@ -27,6 +27,7 @@ struct ReviewView: View {
     /// The card's drag while answering by swipe, and where it flies when let go. In an observable box read only by the
     /// card and Baobao's slot, so a drag redraws those two each frame, not the whole screen (queue, FSRS waits, stats).
     @State private var swipe = Swipe()
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
     /// The card just thrown off. It stays hidden until the next takes its place: the review list updates a beat
     /// after the answer, and without this the old card would snap back to centre, back face up, for a moment.
     @State private var gone: String?
@@ -55,7 +56,7 @@ struct ReviewView: View {
         // Right after the queue, which works it out.
         let next = memo.nextArrival.map { Self.next($0, now: now) }
         NavigationStack(path: $path) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 if !keyboard {
                     // With the deck done, the card below says it.
                     PageHeader(eyebrow: custom != nil ? "Custom study" : due.isEmpty ? "Spaced repetition" : next ?? "Spaced repetition", title: custom == nil ? "Review" : custom!.title, pose: .hello,
@@ -225,14 +226,15 @@ struct ReviewView: View {
         .opacity(gone == id ? 0 : 1)
         .id(id)
         .transition(Self.arrive)
-        .padding(.top, 4)
     }
 
     /// The next card fades and grows into place; the old one has already flown off. (A blur over the glass card dropped frames.)
     private static let arrive = AnyTransition.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.94)), removal: .identity)
     fileprivate static let threshold: CGFloat = 100
+    /// Shorter drags head for no answer yet.
+    fileprivate static let slack: CGFloat = 24
     fileprivate static func rating(_ d: CGSize) -> Rating? {
-        guard hypot(d.width, d.height) > 24 else { return nil }
+        guard hypot(d.width, d.height) > slack else { return nil }
         return abs(d.width) > abs(d.height) ? (d.width < 0 ? .again : .good) : (d.height < 0 ? .easy : .hard)
     }
 
@@ -288,7 +290,6 @@ struct ReviewView: View {
         }
         .frame(maxWidth: .infinity)
         .glassCard(radius: 36)
-        .padding(.top, 4)
         .transition(.blurReplace)
     }
 
@@ -306,11 +307,12 @@ struct ReviewView: View {
                         .frame(maxWidth: .infinity, minHeight: 58)
                     }
                     .buttonStyle(SoftStyle(radius: 18, tint: Self.tint(r)))
-                    .padding(.bottom, GlassCard.depth)
                     // 1 to 4 on a hardware keyboard (iPad), as in Anki; held back with the taps until the buttons settle.
                     .keyboardShortcut(armed ? KeyboardShortcut(KeyEquivalent(Character("\(r.rawValue)")), modifiers: []) : nil)
                 }
             }
+            // As the button they take the place of.
+            .modifier(HatRoom())
             .allowsHitTesting(armed)
             .transition(.blurReplace)
             .task { armed = false; try? await Task.sleep(for: .milliseconds(400)); armed = true }
@@ -433,7 +435,7 @@ private struct SessionProgress: View {
     var body: some View {
         // Hidden while a card flies off; read here, not by the Review screen, so a throw doesn't rebuild the whole page.
         let undo = swipe.flying ? nil : undo
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
         HStack(spacing: 8) {
             if custom != nil {
                 // Always there, dim until there is an answer to take back, so the counts never move.
@@ -472,7 +474,7 @@ private struct SessionProgress: View {
             Text(label).font(.ui(.caption, .heavy)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: 54)
+        .frame(maxWidth: .infinity, minHeight: 56)
         .glassCard(radius: 16)
         .accessibilityElement(children: .combine)
     }
@@ -593,21 +595,25 @@ private struct SwipeCard: View {
     var body: some View {
         let drag = swipe.drag
         let r = ReviewView.rating(drag)
-        let reach = min(1, hypot(drag.width, drag.height) / ReviewView.threshold)
+        // From 0 where an answer is first picked, so its colour starts from nothing.
+        let reach = min(1, max(0, hypot(drag.width, drag.height) - ReviewView.slack) / (ReviewView.threshold - ReviewView.slack))
         Flashcard(word: word, flipped: $flipped, typed: typed)
             // Always the full width; on a short screen it gives up height instead. 280 clears the tone keys above the keyboard.
             .frame(maxWidth: .infinity, maxHeight: size == .regular ? 520 : 280)
             // While dragging, the card turns into the button of the answer it's heading for, firming up as it nears the threshold.
             .overlay {
-                if let r, flipped {
-                    Text(r.label).font(.display(40, .black)).foregroundStyle(Palette.tone(r.rawValue))
-                        .scaleEffect(0.7 + 0.3 * reach)
+                // All four stay in place, so turning to another answer fades one colour into the other.
+                ForEach(Rating.allCases) { one in
+                    let shown = one == r ? reach : 0
+                    Text(one.label).font(.display(40, .black)).foregroundStyle(Palette.tone(one.rawValue))
+                        .scaleEffect(0.7 + 0.3 * shown)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .glassCard(radius: 36, tint: ReviewView.tint(r))
-                        .opacity(reach)
-                        .animation(.easeOut(duration: 0.15), value: r)
-                        .allowsHitTesting(false)
+                        .glassCard(radius: 36, tint: ReviewView.tint(one))
+                        // Trails the finger a little, so a quick flick fades in too. The opacity only: the place must stay on the card.
+                        .animation(.easeOut(duration: 0.2)) { $0.opacity(shown) }
                 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             .offset(drag)
             .rotationEffect(.degrees(Double(drag.width) / 22), anchor: .bottom)
@@ -814,7 +820,6 @@ private struct CustomStudySheet: View {
                         .padding(16)
                     }
                     .buttonStyle(SoftStyle(radius: 28))
-                    .padding(.bottom, GlassCard.depth)
                     .listRowBackground(Color.clear)
                     // Clear of the section's own rounder corners, which would clip the cards'.
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -841,7 +846,6 @@ private struct CustomStudySheet: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(SoftStyle())
-                            .padding(.bottom, GlassCard.depth)
                             .accessibilityLabel("\(book.name), \(words.count) words, \(words.filter(ids.contains).count) learned")
                         }
                     }

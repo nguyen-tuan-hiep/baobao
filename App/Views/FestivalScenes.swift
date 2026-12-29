@@ -6,7 +6,7 @@ import SwiftUI
 /// 春节: New Year's Eve at the temple gate. The mascot drums on a big red drum; a tap is a great beat that sends a firework up to the finger, where it
 /// bursts about a New Year word, and sets off the firecrackers on the gate.
 enum LunarNewYear {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Lunar New Year", note: "春节 · Drum up the fireworks",
         label: { _ in ("Mascot drumming under New Year fireworks", "Beats the drum and sends up a firework") },
         height: 196, rest: { _ in 0.25 }, still: 1.15, fall: .init(count: 34, size: CGSize(width: 5, height: 4), colors: [0xd8433a, 0xffc83d, 0xd8433a]),
@@ -274,7 +274,7 @@ enum LunarNewYear {
 
 /// 端午节: a dragon boat race down a river, against a crew of zongzi. Each tap is a hard stroke; stop, and they pull ahead.
 enum DragonBoat {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Dragon Boat", note: "端午节 · Race the zongzi",
         label: { _ in ("Mascot racing a dragon boat", "Rows harder") },
         still: 1.2, fall: .init(count: 18, size: CGSize(width: 10, height: 3), colors: [0x4f9a4a, 0x7dbb5e]),
@@ -377,7 +377,7 @@ enum DragonBoat {
 /// 中秋节: the mascot rocks in a crescent moon, with the jade rabbit pounding on its cloud. A tap lets a sky lantern go
 /// from there, with a word of the festival on it.
 enum MidAutumn {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Mid-Autumn", note: "中秋节 · Lanterns by the moon",
         label: { _ in ("Mascot rocking in a crescent moon", "Lets a lantern go") },
         still: 1.2, fall: .init(count: 34, size: CGSize(width: 4, height: 4), colors: [0xffc83d, 0xf0a030]),
@@ -452,7 +452,7 @@ enum MidAutumn {
 /// 万圣节: a dressing-up box. Each tap goes off in a puff of smoke, and the mascot comes out as something else: a witch
 /// who flies off and back, a pumpkin that rolls, a ghost that fades, a vampire who scatters into bats.
 enum Halloween {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Halloween", note: "万圣节 · A new costume each tap",
         label: { ("Mascot dressed as a " + ["witch", "pumpkin", "ghost", "vampire"][$0 % 4], "Changes costume") },
         rest: { _ in 0.7 }, fall: .init(count: 24, size: CGSize(width: 7, height: 5), colors: [0xf08a24, 0x6a45a8, 0xc9651a]),

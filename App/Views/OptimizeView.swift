@@ -13,7 +13,7 @@ struct OptimizeView: View {
     var body: some View {
         let m = material, ready = m?.ready == true
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Spaced repetition", title: "Optimize", pose: .clock)
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {

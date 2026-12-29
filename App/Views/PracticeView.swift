@@ -32,7 +32,7 @@ struct PracticeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "Play with words you know", title: "Practice", pose: .play)
                 if loaded && words.count < Game.length {
                     VStack(spacing: 12) {
@@ -42,7 +42,7 @@ struct PracticeView: View {
                     }
                     .padding(24).frame(maxWidth: .infinity).glassCard()
                 } else if loaded {
-                    LazyVGrid(columns: columns(size == .regular ? 4 : 2, spacing: 14), spacing: 18) {
+                    LazyVGrid(columns: columns(size == .regular ? 4 : 2, spacing: 14), spacing: 14) {
                         ForEach(Array(Game.allCases.enumerated()), id: \.element) { i, g in tile(g).popIn(i) }
                     }
                     Text("Just for fun: scores aren't kept, and your review schedule stays as it is.")
@@ -75,7 +75,7 @@ struct PracticeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         return Group {
             // Its words first, with the game on their page.
-            if g == .tricky { NavigationLink { ForgottenView() } label: { label } } else { Button { game = g } label: { label } }
+            if g == .tricky { NavigationLink { ForgottenView().eventSky() } label: { label } } else { Button { game = g } label: { label } }
         }
         .buttonStyle(SoftStyle(radius: 26))
         .matchedTransitionSource(id: g, in: tiles)
@@ -228,7 +228,7 @@ private struct QuizGame: View {
                         .font(.display(24, .black, relativeTo: .title2)).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
                     prompt(q).frame(maxWidth: .infinity, minHeight: 130)
-                    LazyVGrid(columns: columns(q.kind == .meaning ? 1 : 2, spacing: 12), spacing: 16) {
+                    LazyVGrid(columns: columns(q.kind == .meaning ? 1 : 2, spacing: 12), spacing: 12) {
                         ForEach(q.options.indices, id: \.self) { i in option(q, i) }
                     }
                     .allowsHitTesting(chosen == nil)

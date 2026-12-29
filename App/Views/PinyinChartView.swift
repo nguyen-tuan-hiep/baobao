@@ -33,7 +33,7 @@ struct PinyinChartView: View {
                 }
                 .padding(.horizontal, 32).padding(.top, 40)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: 10) {
                     ForEach(hits) { s in
                         Button { open = s } label: { SyllableCell(syllable: s).frame(maxWidth: .infinity, minHeight: 68) }
                             .buttonStyle(SoftStyle(radius: 20))

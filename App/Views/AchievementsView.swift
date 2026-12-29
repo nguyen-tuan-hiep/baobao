@@ -34,7 +34,7 @@ struct AchievementsView: View {
     var body: some View {
         let earned = Dictionary(rows.map { ($0.id, $0.at) }, uniquingKeysWith: min)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "\(Achievements.all.count { earned[$0.id] != nil }) of \(Achievements.all.count) earned", title: "Achievements", pose: .cheer)
                 ForEach(Achievement.Kind.allCases, id: \.self) { section($0, earned) }
             }

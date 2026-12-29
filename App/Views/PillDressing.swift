@@ -152,7 +152,7 @@ struct PillDressing: View {
             Pixels.box(ctx, x, h - 6, 4, 6, ((i + step) % 2 == 0 ? [0xff5a4f, 0xffe066, 0x7cc4ff, 0xffffff] : [0xa82a24, 0xc98a10, 0x2f6fc0, 0x9ab0a0])[i % 4])
         }
         snow(ctx, w)
-        art(ctx, ["....rrrr...", "..rrrrrrr..", ".rrrrrrrrr.", ".rrrrrrr.ss", "rrrrrrrr.ss", "sssssssss..", "sssssssss.."], 5, -16, Flat.santa)
+        art(ctx, ["....rrrr...", "..rrrrrrr..", ".rrrrrrrrr.", ".rrrrrrr.ss", "rrrrrrrr.ss", "sssssssss..", "sssssssss.."], 5, -12, Flat.santa)
     }
 
     private static func art(_ ctx: GraphicsContext, _ rows: [String], _ x: CGFloat, _ y: CGFloat, _ flat: Flat.Art? = nil) { Pixels.cells(ctx, rows[...], x: x, y: y, cell: 2, flat: flat) }

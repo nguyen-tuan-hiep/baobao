@@ -1,3 +1,4 @@
+import NaturalLanguage
 import SwiftUI
 
 /// Talk with Baobao: questions about Chinese answered by the Gemini model chosen in Settings.
@@ -53,6 +54,35 @@ struct ChatView: View {
         Template(kind: .translate, lead: "", tail: "nói bằng tiếng Trung thế nào?", quote: true),
     ]
 
+    /// Whole questions to tap, in place of the chats while there are none: one for each way Baobao answers.
+    private static let examples: [(icon: Icon, name: String, question: String, kind: Gemini.ChatKind)] = [
+        (.book, "Meaning", "Giải thích từ 缘分", .explain),
+        (.cards, "Compare", "Phân biệt 想 và 要", .compare),
+        (.target, "Usage", "Cách dùng 把", .usage),
+        (.brush, "Examples", "Đặt câu với 已经", .sentences),
+        (.translate, "Translate", "“Hôm nay trời đẹp quá” nói bằng tiếng Trung thế nào?", .translate),
+        (.lessons, "Dialogue", "Viết một đoạn hội thoại gọi món ở nhà hàng", .free),
+    ]
+
+    private func example(_ e: (icon: Icon, name: String, question: String, kind: Gemini.ChatKind)) -> some View {
+        Button { start(e.question, as: e.kind) } label: {
+            HStack(spacing: 14) {
+                IconView(icon: e.icon, size: 34).frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.name).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary)
+                    Text(e.question).font(.ui(.headline, .heavy)).foregroundStyle(Ink.label).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary).frame(width: 26)
+            }
+            .padding(.top, 8).padding(.bottom, 12)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .background(RaisedRow())
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press)
+    }
+
     var body: some View {
         Group {
             if !ai.ready { setup } else { list }
@@ -63,10 +93,11 @@ struct ChatView: View {
             if ai.ready {
                 // The model, the key and today's free requests, one tap from the chats.
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { AISettingsView() } label: { IconView(icon: .gear, size: 26) }.accessibilityLabel("AI Settings")
+                    NavigationLink { AISettingsView().eventSky() } label: { IconView(icon: .gear, size: 26) }.accessibilityLabel("AI Settings")
                 }
             }
         }
+        .onChange(of: ai.erased) { chats = [] }
         .navigationDestination(item: $asked) { ChatThread(id: $0.id, first: $0.question, kind: $0.kind, chats: $chats, askingIn: $askingIn, typed: typed) }
     }
 
@@ -76,12 +107,13 @@ struct ChatView: View {
             Text("Chat with \(mascot.name)").font(.ui(.title2, .heavy))
             Text("Add a free Gemini API key in Settings, or turn on Apple Intelligence there, then ask \(mascot.name) anything about Chinese.")
                 .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
-            NavigationLink { AISettingsView() } label: {
+            NavigationLink { AISettingsView().eventSky() } label: {
                 Label { Text("Set Up Gemini") } icon: { IconView(icon: .key, size: 24) }
             }
             .buttonStyle(.inkPillFull)
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .eventSky()
     }
 
     /// Laid out as Saved is: raised rows in a ScrollView, held to delete. Not a List: beside the iPad sidebar
@@ -91,12 +123,13 @@ struct ChatView: View {
             LazyVStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 24) {
                     PageHeader(eyebrow: "Ask anything about Chinese", title: "Chat", pose: .ai)
-                    if !chats.isEmpty { recentTitle }
+                    if chats.isEmpty { Text("Try asking").font(.display(22, .heavy)).foregroundStyle(Ink.label).padding(.top, 8).accessibilityAddTraits(.isHeader) } else { recentTitle }
                 }
-                .padding(.bottom, 4)
+                .padding(.bottom, 8)
                 // A tap off the box lets it go, and the starters with it. Only here: on the rows it took their taps.
                 .contentShape(.rect)
                 .onTapGesture { boxFocused = false; blank = nil }
+                if chats.isEmpty { ForEach(Self.examples, id: \.question) { example($0) } }
                 ForEach(chats.sorted { $0.updated > $1.updated }) { chat in
                     row(chat)
                         .padding(.horizontal, 16).padding(.vertical, 6)
@@ -118,6 +151,7 @@ struct ChatView: View {
         // Over the list, not an inset: the starters opening and closing then never relay the list out under the glass.
         .contentMargins(.bottom, 80, for: .scrollContent)
         .sensoryFeedback(.selection, trigger: picked)
+        .eventSky()
         .overlay(alignment: .bottom) {
             if selecting {
                 SelectActions(total: chats.count, picked: picked.count, toggleAll: {
@@ -461,6 +495,7 @@ private struct ChatThread: View {
             .scrollDismissesKeyboard(.immediately)
             // A short chat doesn't scroll: a swipe down puts the keyboard away there too.
             .gesture(swipeDown)
+            .eventSky()
             // The box too: a swipe down on it puts the keyboard away, as on the messages.
             .safeAreaInset(edge: .bottom) { composer.gesture(swipeDown) }
             // The app's paper, as the chat list: without it dark mode showed the system's pure black.
@@ -548,6 +583,8 @@ private struct ChatThread: View {
     /// Adds to this chat in the kept list, which stays even if the page is closed before Baobao answers.
     private func add(_ m: Gemini.Message) {
         guard let i = chats.firstIndex(where: { $0.id == id }) else { return }
+        // Settings deleted every chat while Baobao was answering: this one must not bring them back.
+        guard m.fromUser || Gemini.savedChats.contains(where: { $0.id == id }) else { return }
         chats[i].messages.append(m)
         chats[i].updated = .now
         Gemini.savedChats = chats
@@ -555,7 +592,7 @@ private struct ChatThread: View {
 }
 
 /// One message. Equatable, so a message already shown isn't drawn again while the next one is typed.
-private struct Bubble: View, Equatable {
+struct Bubble: View, Equatable {
     let m: Gemini.Message
     var writing = false
 
@@ -563,53 +600,59 @@ private struct Bubble: View, Equatable {
         LiveMascot(mood: .happy, size: 40).frame(width: 36, height: 36).accessibilityHidden(true)
     }
 
-    /// The learner, across from Baobao.
-    private var me: some View {
-        IconView(icon: .me, size: 34).frame(width: 36, height: 36).accessibilityHidden(true)
+    /// What is said, under the picture of who says it, so the bubble has the page's whole width. The learner's is blue, on the right.
+    static func said(byMe: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        let face = byMe ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : Ink.card
+        let edge = byMe ? GlassCard.pastel(Palette.sky, 0.5, 0.5) : Ink.cardEdge
+        let side: HorizontalAlignment = byMe ? .trailing : .leading
+        let shape = SpeechBubble(up: side)
+        return VStack(alignment: side, spacing: 12) {
+            Group { if byMe { IconView(icon: .me, size: 34).frame(width: 36, height: 36).accessibilityHidden(true) } else { avatar } }
+                // Its middle over the tail.
+                .padding(byMe ? .trailing : .leading, 12)
+            content()
+                // One short word still has room for the tail.
+                .frame(minWidth: 32)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background { shape.fill(face).overlay { shape.stroke(edge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
+                .background { shape.fill(edge).offset(y: GlassCard.depth) }
+                .padding(.bottom, GlassCard.depth)
+        }
+        .frame(maxWidth: .infinity, alignment: byMe ? .trailing : .leading)
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            if m.fromUser { Spacer(minLength: 0) } else { Self.avatar }
-            VStack(alignment: .leading, spacing: 10) {
-                // Baobao's text with its marked sentences as cards in place; the learner's as written.
-                ForEach(Array((m.fromUser ? [.text(m.text)] : Gemini.chatParts(m.text, writing: writing)).enumerated()), id: \.offset) { _, part in
-                    switch part {
-                    case .text(let t): prose(t)
-                    case .card(let e): example(Gemini.ChatExample(tokens: Self.words(e.hanzi), pinyin: e.pinyin, vi: e.vi))
-                    case .reading(let sentences): ReadingCard(sentences: sentences)
-                    // A sentence or passage still being written: it shows once whole, with its pinyin and meaning.
-                    case .writing:
-                        Loading(size: 24).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 12).padding(.vertical, 14)
-                            .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
-                    }
-                }
+        Self.said(byMe: m.fromUser) {
+            let parts: [Gemini.ChatPart] = m.fromUser ? [.text(m.text)] : Gemini.chatParts(m.text, writing: writing)
+            VStack(alignment: .leading, spacing: 0) {
+                AnswerParts(parts: parts)
+                VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array((m.sections ?? []).enumerated()), id: \.offset) { i, s in sectionCard(s, index: i) }
                 ForEach(Array((m.examples ?? []).enumerated()), id: \.offset) { i, e in
                     // How to say it: the first way is the one to learn, the rest are other ways.
                     if m.kind == .translate && i == 1 { Text("Other ways").font(.ui(.caption, .heavy)).foregroundStyle(Ink.secondary).padding(.top, 2) }
-                    example(e)
+                    AnswerParts.example(e)
                 }
+                }
+                .padding(.top, m.sections?.isEmpty == false || m.examples?.isEmpty == false ? 12 : 0)
             }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .modifier(GlassCard(radius: 18, tint: m.fromUser ? Palette.sky : nil))
-                .padding(.bottom, GlassCard.depth)
-            if m.fromUser { me } else { Spacer(minLength: 0) }
+            // An answer is as wide as the page from its first letter, or it would widen as it is typed.
+            .frame(maxWidth: m.fromUser ? nil : .infinity, alignment: .leading)
         }
     }
 
-    private func prose(_ t: String) -> some View {
-        let text = (try? AttributedString(markdown: t, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(t)
-        return Text(text).font(.ui(.body, .medium)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-    }
-
     /// A sentence cut into the course's words, longest first, so they can be tapped; other characters one by one.
+    /// A character inside a word the course doesn't have isn't one of the course's: 缘分 is not 缘 and 分 (phút).
     static func words(_ hanzi: String) -> [String] {
-        let c = Array(hanzi)
+        let c = Array(hanzi), cutter = NLTokenizer(unit: .word)
+        cutter.setLanguage(.simplifiedChinese); cutter.string = hanzi
+        let whole = Dictionary(uniqueKeysWithValues: cutter.tokens(for: hanzi.startIndex..<hanzi.endIndex).map {
+            (hanzi.distance(from: hanzi.startIndex, to: $0.lowerBound), hanzi.distance(from: $0.lowerBound, to: $0.upperBound))
+        })
         var out: [String] = [], i = 0
         while i < c.count {
-            let n = (1...min(4, c.count - i)).reversed().first { Dialogue.byHanzi[String(c[i..<i + $0])] != nil } ?? 1
+            let n = (1...min(4, c.count - i)).reversed().first { Dialogue.byHanzi[String(c[i..<i + $0])] != nil && ($0 > 1 || whole[i, default: 1] == 1) }
+                ?? max(1, whole[i, default: 1])
             out.append(String(c[i..<i + n])); i += n
         }
         return out
@@ -642,8 +685,7 @@ private struct Bubble: View, Equatable {
                 // A pattern isn't read aloud: only a word or phrase.
                 if s.speakable { SpeakButton(text: s.head, size: 36, plain: true) }
             }
-            let note = (try? AttributedString(markdown: s.note, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s.note)
-            Text(note).font(.ui(.subheadline, .semibold)).fixedSize(horizontal: false, vertical: true)
+            Text(rich(s.note)).font(.ui(.subheadline, .semibold)).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(s.examples.enumerated()), id: \.offset) { _, e in
                 Divider().overlay(Ink.separator)
                 HStack(alignment: .top, spacing: 8) {
@@ -666,23 +708,6 @@ private struct Bubble: View, Equatable {
         }
     }
 
-    /// An example as the word sheet shows one: the sentence, its pinyin and meaning, and a speaker.
-    private func example(_ e: Gemini.ChatExample) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(Self.linked(e.tokens)).font(.han(22))
-                Text(e.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
-                // A sentence the model didn't mark has no translation.
-                if !e.vi.isEmpty { Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            SpeakButton(text: e.hanzi, size: 36, plain: true)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
-    }
-
     /// The sentence with its course words as links, underlined so they show they can be tapped.
     /// Underlined in short sentences; not in a reading, where nearly every word is one and the lines turned to stripes.
     static func linked(_ tokens: [String], underline: Bool = true) -> AttributedString {
@@ -700,6 +725,69 @@ private struct Bubble: View, Equatable {
 
 }
 
+/// An answer's pieces from top to bottom, each kind drawn its own way: in a chat's bubble and in the word sheet.
+struct AnswerParts: View {
+    let parts: [Gemini.ChatPart]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+                Group { switch part {
+                case .text(let t): prose(t)
+                case .card(let e): Self.example(Gemini.ChatExample(tokens: Bubble.words(e.hanzi), pinyin: e.pinyin, vi: e.vi))
+                case .reading(let sentences): ReadingCard(sentences: sentences)
+                case .words(let w): WordCards(words: w)
+                case .title(let t): Text(t).font(.display(19, .black, relativeTo: .headline)).foregroundStyle(Ink.label).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                case .list(let items): ItemList(items: items)
+                case .table(let rows): AnswerTable(rows: rows)
+                case .formula(let f): Formula(parts: f)
+                case .checks(let c): Checks(checks: c)
+                case .callout(let icon, let t): Callout(icon: icon, text: t)
+                case .quiz(let q, let a): Quiz(question: q, answer: a)
+                case .block(let kind, let cells): AnswerBlock(kind: kind, cells: cells)
+                // A sentence or passage still being written: it shows once whole, with its pinyin and meaning.
+                case .writing:
+                    Loading(size: 24).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                } }
+                .padding(.top, i == 0 ? 0 : Self.gap(parts[i - 1], part))
+            }
+        }
+        // As the linked words, which are drawn in it: plain black beside them made one sentence two colours.
+        .foregroundStyle(Ink.label)
+    }
+
+    /// What a sentence leads to follows it closely; the next sentence starts a new paragraph.
+    private static func gap(_ before: Gemini.ChatPart, _ part: Gemini.ChatPart) -> CGFloat {
+        switch (before, part) {
+        case (_, .title): 22
+        case (.title, _), (.block(.same, _), .block(.opposite, _)), (.text, _), (.card, .card), (.formula, .formula), (.formula, .card): 9
+        default: 16
+        }
+    }
+
+    private func prose(_ t: String) -> some View {
+        Text(rich(t)).font(.ui(.body, .medium)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// An example as the word sheet shows one: the sentence, its pinyin and meaning, and a speaker.
+    static func example(_ e: Gemini.ChatExample) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Bubble.linked(e.tokens)).font(.han(22)).foregroundStyle(Ink.label)
+                Text(e.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
+                // A sentence the model didn't mark has no translation.
+                if !e.vi.isEmpty { Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            SpeakButton(text: e.hanzi, size: 36, plain: true)
+        }
+        // Set in from the text by a bar, as a quotation.
+        .padding(.leading, 13)
+        .overlay(alignment: .leading) { Capsule().fill(GlassCard.pastel(Palette.sky, 0.5, 0.5)).frame(width: 3) }
+    }
+}
+
 /// A passage to read, a sentence a row. Pinyin and the translation show or hide for all readings at once (kept), so
 /// the learner reads the characters first; a sentence is heard on a tap, the whole text from the top button, the
 /// sentence being heard lit up as it goes.
@@ -712,6 +800,7 @@ private struct ReadingCard: View {
 
     var body: some View {
         let all = sentences.map(\.hanzi)
+        let speakers = sentences.reduce(into: [String]()) { if let s = $1.speaker, !$0.contains(s) { $0.append(s) } }
         let playingAll = speech.playing == all.joined() && all.count > 1
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -736,26 +825,35 @@ private struct ReadingCard: View {
                 .buttonStyle(.pressSmall)
             }
             .padding(.bottom, 6)
+            // Its length, characters only: with pinyin and meaning between the lines, it can't be judged by eye.
+            if all.count > 1 {
+                Text("\(Gemini.hanCount(all.joined())) chữ Hán").font(.ui(.caption, .bold)).foregroundStyle(Ink.secondary)
+                    .padding(.horizontal, 8).padding(.bottom, 4)
+            }
             ForEach(Array(sentences.enumerated()), id: \.offset) { i, s in
                 let lit = playingAll ? heard == i : speech.playing == s.hanzi
+                // A dialogue: each speaker in a colour, the second across from the first.
+                let who = s.speaker.flatMap { speakers.firstIndex(of: $0) }
                 Button { lit ? speech.stop() : speech.say(s.hanzi) } label: {
                     VStack(alignment: .leading, spacing: 2) {
+                        if let who, let name = s.speaker { Text(name).font(.ui(.caption, .heavy)).foregroundStyle(Palette.tone(4 - who % 4)) }
                         Text(Bubble.linked(Bubble.words(s.hanzi), underline: false)).font(.han(21))
                         if pinyin { Text(s.pinyin).font(.pinyin(.footnote, .bold)).foregroundStyle(Palette.accentInk) }
                         if vi, !s.vi.isEmpty { Text(s.vi).font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8).padding(.vertical, 7)
-                    .background(Color(hex: Palette.sky).opacity(lit ? 0.18 : 0), in: .rect(cornerRadius: 10, style: .continuous))
+                    .frame(maxWidth: who == nil ? .infinity : nil, alignment: .leading)
+                    .padding(.horizontal, who == nil ? 8 : 10).padding(.vertical, 7)
+                    .background((who.map { Palette.tone(4 - $0 % 4) } ?? Color(hex: Palette.sky)).opacity(lit ? 0.18 : 0), in: .rect(cornerRadius: who == nil ? 10 : 14, style: .continuous))
+                    .modifier(SpeakerCard(tint: who.map { [Palette.sky, Palette.grass, Palette.tangerine, Palette.cherry][$0 % 4] }))
+                    .frame(maxWidth: .infinity, alignment: who.map { $0 % 2 == 1 } == true ? .trailing : .leading)
+                    .padding(.bottom, who == nil ? 0 : 6)
                     .contentShape(.rect)
                 }
                 .buttonStyle(StillStyle())
                 .accessibilityHint("Plays this sentence")
             }
         }
-        .padding(.horizontal, 6).padding(.top, 8).padding(.bottom, 4)
-        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
         .animation(.smooth(duration: 0.2), value: pinyin)
         .animation(.smooth(duration: 0.2), value: vi)
         .animation(.smooth(duration: 0.15), value: heard)
@@ -778,6 +876,12 @@ private struct ReadingCard: View {
     }
 }
 
+/// A speaker's line on a raised card in their colour; a passage's sentences lie flat.
+private struct SpeakerCard: ViewModifier {
+    let tint: UInt32?
+    func body(content: Content) -> some View { if let tint { content.glassCard(radius: 14, tint: tint) } else { content } }
+}
+
 /// Baobao's answer as it is typed: the only row drawn again with each letter.
 private struct TypingRow: View {
     let typed: Typing
@@ -785,7 +889,7 @@ private struct TypingRow: View {
 
     var body: some View {
         Group {
-            if typed.shown.isEmpty { HStack(alignment: .top, spacing: 8) { Bubble.avatar; Loading(size: 28).padding(10) }.id("asking") }
+            if typed.shown.isEmpty { Bubble.said(byMe: false) { Loading(size: 28) }.id("asking") }
             else { Bubble(m: .init(fromUser: false, text: typed.shown), writing: true).id("typing") }
         }
         .onChange(of: typed.shown) { scroll.scrollTo("end", anchor: .bottom) }

@@ -28,7 +28,6 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.theme) private var theme = "system"
     @AppStorage(Settings.reminders) private var reminders = true
-    @AppStorage(Settings.event) private var event = SeasonEvent.none
     private var cards: [Card] { CardStore.shared.cards }
     @State private var memo = QueueMemo()
     /// A level tapped on Home, for Lessons to open.
@@ -45,7 +44,8 @@ struct RootView: View {
     @State private var built = false
     var body: some View {
         ZStack { Color.clear; if built { shell } }
-        .overlay { if event != .none { EventFall(event: event).ignoresSafeArea() } }
+        // On iPhone it falls inside each page instead, behind the glass of the bars (see eventSky).
+        .overlay { if size == .regular { EventSky() } }
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
         .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
         .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
@@ -385,6 +385,7 @@ private struct MenuShell<Content: View>: View {
             if mounted || shift > 0.5 {
                 MenuPanel(close: { settle(false) }, open: { page in openPage(page); settle(false) })
                     .frame(width: width)
+                    .eventSky()
                     // Parallax: the menu drifts in a little behind the page, and fades in with it.
                     .offset(x: (shift - width) * 0.3)
                     .opacity(progress)
@@ -636,8 +637,8 @@ private struct MenuPanel: View {
                     MascotName(size: 28)
                 }
                 .padding(.horizontal, 4)
-                TodayCard().padding(.top, 24)
-                LearnedCard().padding(.top, 12)
+                TodayCard().padding(.top, 16)
+                LearnedCard().padding(.top, 16)
                 VStack(spacing: 0) {
                     row("Practice", "Games with your words", .practice, .practice)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
@@ -654,7 +655,7 @@ private struct MenuPanel: View {
                     row("Settings", "Goal, reviews, speech", .gear, .settings)
                 }
                 .glassCard()
-                .padding(.top, 24)
+                .padding(.top, 16)
             }
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 16)

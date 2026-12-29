@@ -106,6 +106,21 @@ struct EventScene: View {
     }
 }
 
+extension View {
+    /// The picked event's fall, over this page but under every bar and button of glass laid on it: the top bar's, the tab bar's, Chat's box.
+    func eventSky() -> some View { modifier(PageSky()) }
+}
+private struct PageSky: ViewModifier {
+    /// iPad has one fall over the whole window (see RootView).
+    @Environment(\.horizontalSizeClass) private var size
+    func body(content: Content) -> some View { content.overlay { if size != .regular { EventSky() } } }
+}
+
+struct EventSky: View {
+    @AppStorage(Settings.event) private var event = SeasonEvent.none
+    var body: some View { if event != .none { EventFall(event: event).ignoresSafeArea() } }
+}
+
 /// What falls over the whole app during an event; it never takes a tap, and under Reduce Motion there is none.
 /// Core Animation moves it in the render server: redrawn by SwiftUI, it kept the CPU busy on every page.
 struct EventFall: UIViewRepresentable {
@@ -133,6 +148,8 @@ struct EventFall: UIViewRepresentable {
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
+            // Light or dark: what falls has other colours.
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (sky: Sky, _) in sky.fill() }
             accessibilityElementsHidden = true
         }
         required init?(coder: NSCoder) { fatalError() }
@@ -147,7 +164,9 @@ struct EventFall: UIViewRepresentable {
             layer.sublayers?.forEach { $0.removeFromSuperlayer() }
             filled = bounds.size
             guard filled.width > 0, filled.height > 0, let kind = event.kit?.fall else { return }
-            let round = kind.round, crystal = kind.flakes > 0 ? Self.crystal(flat: flat) : nil
+            // Fuller on white paper, where a thin one is lost.
+            let light = traitCollection.userInterfaceStyle != .dark
+            let round = kind.round, crystal = kind.flakes > 0 ? Self.crystal(flat: flat, light ? 0x86b2de : 0x8fbce6) : nil
             for i in 0..<kind.count + kind.flakes {
                 let flake = i >= kind.count
                 let seed = Double(i) * 97.31, speed = 20 + Double(i % 5) * 8, piece = CALayer()
@@ -160,14 +179,15 @@ struct EventFall: UIViewRepresentable {
                     // 11 cells wide: 4, 5 or 6 of the screen's pixels to a cell, so pixel ones keep even squares.
                     let side = [44.0, 55, 66][i % 3] / 3
                     piece.bounds.size = CGSize(width: side, height: side); piece.cornerRadius = 0
-                    piece.contents = crystal; piece.opacity = 0.6
+                    piece.contents = crystal; piece.allowsEdgeAntialiasing = true; piece.opacity = light ? 0.75 : 0.6
                     if !flat { piece.minificationFilter = .nearest }
-                } else { piece.backgroundColor = UIColor(Color(hex: kind.colors[i % kind.colors.count])).withAlphaComponent(0.7).cgColor }
+                } else { piece.backgroundColor = UIColor(Color(hex: kind.colors[i % kind.colors.count])).withAlphaComponent(light ? 1 : 0.7).cgColor }
                 func loop(_ path: String, _ from: Double, _ to: Double, _ seconds: Double, back: Bool) {
                     let a = CABasicAnimation(keyPath: path)
                     a.fromValue = from; a.toValue = to; a.duration = seconds; a.autoreverses = back; a.repeatCount = .infinity
-                    // Each starts partway, so they are spread out from the first moment.
-                    a.timeOffset = seed
+                    // Each starts partway, so they are spread out from the first moment; and by the clock, so that every
+                    // tab, with a sky of its own, shows the same one.
+                    a.timeOffset = seed + CACurrentMediaTime()
                     if back { a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut) }
                     // It drifts slowly: 30 frames a second is smooth, and saves the battery.
                     a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
@@ -182,16 +202,15 @@ struct EventFall: UIViewRepresentable {
                     loop("transform.rotation.z", 0, 2 * .pi, 2 * .pi / 0.8, back: false)
                     loop("transform.scale.y", 1, 0.35, .pi / 2 / 1.7, back: true)
                 }
-                // A pixel one stays upright, on its grid.
-                if flake && flat { loop("transform.rotation.z", 0, i % 2 == 0 ? 2 * .pi : -2 * .pi, 14, back: false) }
+                // A snowflake turns slowly, one to the left and the next to the right.
+                if flake { loop("transform.rotation.z", 0, i % 2 == 0 ? 2 * .pi : -2 * .pi, 14, back: false) }
                 layer.addSublayer(piece)
             }
         }
 
-        /// A snowflake in a blue that shows on white paper and on dark.
-        private static func crystal(flat: Bool) -> CGImage? {
+        private static func crystal(flat: Bool, _ hex: UInt32) -> CGImage? {
             UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { r in
-                let c = r.cgContext, blue = UIColor(Color(hex: 0x8fbce6))
+                let c = r.cgContext, blue = UIColor(Color(hex: hex))
                 guard flat else {
                     blue.setFill()
                     let rows = ["....#.#....", ".#...#...#.", "..#..#..#..", "...#.#.#...", "#...###...#", ".#########."]
@@ -252,7 +271,7 @@ enum Pixels {
             c.translateBy(x: x, y: y); c.scaleBy(x: cell / 10, y: cell / 10)
             return art(c)
         }
-        PixelArt.cells(ctx, rows, x: x, y: y, cell: cell)
+        PixelArt.cells(ctx, rows, x: x, y: y, cell: cell, scene: true)
     }
 
     /// Art drawn as its left half, made whole.
@@ -262,7 +281,7 @@ enum Pixels {
         let rect = CGRect(x: x, y: y, width: w, height: h), thin = min(w, h)
         // Flat, a small box is a dot, a thin one a bar with round ends, and the rest have soft corners.
         let path = !flat ? Path(rect) : max(w, h) <= 12.5 && max(w, h) < thin * 1.6 ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: thin <= 5 ? thin / 2 : min(6, thin * 0.35))
-        ctx.fill(path, with: .color(Color(hex: hex).opacity(opacity)))
+        ctx.fill(path, with: .color(.scene(hex).opacity(opacity)))
     }
 
     /// A ball of pixels (snow, rice, the moon), shaded on its left and bottom.

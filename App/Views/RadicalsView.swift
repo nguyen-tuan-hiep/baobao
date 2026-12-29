@@ -24,11 +24,11 @@ struct RadicalsView: View {
                     .accessibilityLabel("Group")
                     .fixedSize()
                 }
-                .padding(.top, 4)
+                .padding(.top, 8)
                 ForEach(shown) { g in
                     let members = Catalog.radicals.filter { $0.group == g.id }
                     SectionTitle(text: g.label, trailing: "\(members.count) radicals")
-                    LazyVGrid(columns: columns(size == .regular ? 6 : 4, spacing: 10), spacing: 14) {
+                    LazyVGrid(columns: columns(size == .regular ? 6 : 4, spacing: 10), spacing: 10) {
                         ForEach(Array(members.enumerated()), id: \.element.id) { i, r in
                             NavigationLink(value: r) { RadicalTile(radical: r).zoomSource(r.id) }.buttonStyle(.press).softScroll().popIn(i % 4)
                         }
@@ -150,7 +150,7 @@ struct RadicalDetailView: View {
                 .glassCard(radius: 34)
 
                 SectionTitle(text: "Characters", trailing: "\(chars.count)")
-                LazyVGrid(columns: columns(size == .regular ? 6 : 4, spacing: 10), spacing: 14) {
+                LazyVGrid(columns: columns(size == .regular ? 6 : 4, spacing: 10), spacing: 10) {
                     ForEach(chars) { c in
                         let tone = Tones.of(c.pinyin, count: 1)[0]
                         Button { open = c } label: {

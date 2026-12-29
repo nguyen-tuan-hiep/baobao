@@ -3,16 +3,16 @@ import WidgetKit
 
 /// Shorthand for flat drawings: each call paints one solid shape.
 extension GraphicsContext {
-    func shape(_ d: String, _ hex: UInt32) { fill(SVGPath.cached(d), with: .color(Color(hex: hex))) }
+    func shape(_ d: String, _ hex: UInt32) { fill(SVGPath.cached(d), with: .color(.scene(hex))) }
     func line(_ d: String, _ hex: UInt32, _ width: CGFloat) {
-        stroke(SVGPath.cached(d), with: .color(Color(hex: hex)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        stroke(SVGPath.cached(d), with: .color(.scene(hex)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
     func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ hex: UInt32) { oval(x, y, r, r, hex) }
     func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ hex: UInt32) {
-        fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(Color(hex: hex)))
+        fill(Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2)), with: .color(.scene(hex)))
     }
     func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ hex: UInt32) {
-        fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous), with: .color(Color(hex: hex)))
+        fill(Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous), with: .color(.scene(hex)))
     }
     /// A copy turned and scaled about a point.
     func about(_ x: CGFloat, _ y: CGFloat, turn degrees: Double = 0, sx: CGFloat = 1, sy: CGFloat = 1) -> GraphicsContext {
@@ -59,6 +59,7 @@ enum Icon: String, CaseIterable {
     case copyGlyph, trace
     case ai, aiGlyph, translate, translateOff, brush, me
     case mascot, event, sound, backup
+    case noteKey, noteQuiz, noteAlert, noteTip, noteBrain, noteLantern, noteMask, noteSparkle, noteRight, noteWrong
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -348,6 +349,44 @@ enum Icon: String, CaseIterable {
         case .warning:
             c.shape("M20 8Q24 2 28 8L45 37Q48 44 41 44H7Q0 44 3 37Z", 0xe6a800); c.shape("M20 6Q24 0 28 6L45 34Q48 41 41 41H7Q0 41 3 34Z", 0xffc800)
             c.line("M24 15V26", 0x7a4a00, 5.5); c.dot(24, 34, 3.2, 0x7a4a00)
+        // The marks on the cards of the AI's answers, each in its card's colour.
+        case .noteKey:
+            c.line("M24 24L40 40M34 34L39 29", 0x58a700, 6); c.line("M24 23L40 38.5M34 32.5L39 27.5", 0x58cc02, 5.5)
+            c.dot(16, 17.5, 12.5, 0x58a700); c.dot(16, 15.5, 12.5, 0x58cc02); c.dot(14.5, 14, 4.8, 0xffffff)
+            c.line("M8 20Q10 24 14 24.5", 0xa5ed6e, 2.6)
+        case .noteQuiz:
+            c.shape("M11 8H37Q45 8 45 16V31Q45 39 37 39H26L15 47V39H11Q3 39 3 31V16Q3 8 11 8Z", 0x1899d6)
+            c.shape("M11 4H37Q45 4 45 12V28Q45 36 37 36H26L15 44V36H11Q3 36 3 28V12Q3 4 11 4Z", 0x1cb0f6)
+            c.line("M18.5 14Q19 9.5 24 9.5Q29.5 9.5 29.5 14.5Q29.5 17.5 26.5 19Q24 20.5 24 23", 0xffffff, 4.6); c.dot(24, 30, 2.8, 0xffffff)
+        case .noteAlert:
+            c.shape("M20 8Q24 2 28 8L45 37Q48 44 41 44H7Q0 44 3 37Z", 0xd33131); c.shape("M20 6Q24 0 28 6L45 34Q48 41 41 41H7Q0 41 3 34Z", 0xff4b4b)
+            c.line("M24 15V26", 0xffffff, 5.5); c.dot(24, 34, 3.2, 0xffffff)
+        case .noteTip:
+            c.box(16, 34, 16, 12, 4, 0x7d8c96); c.box(16, 32, 16, 11, 4, 0xa9b6be); c.line("M17 38H31", 0x7d8c96, 2.4)
+            c.shape("M24 4Q40 4 40 20Q40 27 33 32V37H15V32Q8 27 8 20Q8 4 24 4Z", 0xe07b00)
+            c.shape("M24 2Q40 2 40 18Q40 25 33 30V34H15V30Q8 25 8 18Q8 2 24 2Z", 0xff9600)
+            c.line("M19 22L24 26L29 22M24 26V33", 0xffe89a, 3); c.line("M14 17Q14.5 9.5 22 8", 0xffd08a, 3.4)
+        case .noteBrain:
+            c.oval(24, 27, 20, 17, 0xe07b00)
+            for (x, y, r) in [(14, 18, 9), (25, 13, 9), (35, 19, 9), (12, 28, 9), (24, 25, 11), (36, 29, 8), (22, 34, 8)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, 0xffb84d) }
+            c.line("M24 8V38M14 17Q20 18 18 24M12 30Q17 28 20 32M34 17Q29 19 31 24M36 31Q31 29 29 33", 0xe07b00, 2.6)
+        case .noteLantern:
+            c.line("M24 2V8", 0xe6a800, 3); c.line("M24 38V46M19.5 39V43M28.5 39V43", 0xffc800, 2.8)
+            c.shape("M15 10H33Q46 13 46 24Q46 35 33 38H15Q2 35 2 24Q2 13 15 10Z", 0x1899d6)
+            c.shape("M15 9H33Q46 12 46 22Q46 32 33 35H15Q2 32 2 22Q2 12 15 9Z", 0x1cb0f6)
+            c.line("M17 11Q8 22 17 33M31 11Q40 22 31 33M24 11V33", 0x84d8ff, 2.8)
+            c.box(14, 6, 20, 6, 2.5, 0xffc800); c.box(14, 32, 20, 6, 2.5, 0xffc800)
+        case .noteMask:
+            c.shape("M5 9Q24 15 43 9V24Q43 40 24 46Q5 40 5 24Z", 0x1899d6); c.shape("M5 6Q24 12 43 6V21Q43 37 24 43Q5 37 5 21Z", 0x1cb0f6)
+            c.line("M12 20Q16 15.5 20 20M28 20Q32 15.5 36 20", 0xffffff, 3.4); c.shape("M13 26Q24 30 35 26Q33 37 24 37Q15 37 13 26Z", 0xffffff)
+            c.dot(10.5, 26, 2.4, 0x84d8ff); c.dot(37.5, 26, 2.4, 0x84d8ff)
+        case .noteSparkle:
+            c.fill(Icon.sparkle(21, 28, 19), with: .color(Color(hex: 0x1899d6))); c.fill(Icon.sparkle(21, 26, 19), with: .color(Color(hex: 0x1cb0f6)))
+            c.fill(Icon.sparkle(18, 22, 6), with: .color(Color(hex: 0xb9e8ff))); c.fill(Icon.sparkle(39, 10, 8), with: .color(Color(hex: 0x84d8ff)))
+        case .noteRight:
+            c.dot(24, 26, 19, 0x58a700); c.dot(24, 23.5, 19, 0x58cc02); c.line("M15.5 24.5L21.5 30.5L33 17.5", 0xffffff, 6)
+        case .noteWrong:
+            c.dot(24, 26, 19, 0xd33131); c.dot(24, 23.5, 19, 0xff4b4b); c.line("M17 16.5L31 30.5M31 16.5L17 30.5", 0xffffff, 6)
         }
     }
 

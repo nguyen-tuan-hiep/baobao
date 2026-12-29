@@ -12,10 +12,10 @@ enum Flat {
 
     /// `path` in its shade, and then lit from the top left: the shade is what is left along the right and the bottom.
     static func shaded(_ ctx: GraphicsContext, _ path: Path, _ lit: UInt32, _ shade: UInt32, dx: CGFloat, dy: CGFloat) {
-        ctx.fill(path, with: .color(Color(hex: shade)))
+        ctx.fill(path, with: .color(.scene(shade)))
         var c = ctx
         c.clip(to: path); c.translateBy(x: -dx, y: -dy)
-        c.fill(path, with: .color(Color(hex: lit)))
+        c.fill(path, with: .color(.scene(lit)))
     }
 
     static func ball(_ ctx: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ lit: UInt32 = snow, _ shade: UInt32 = frost) {
@@ -28,7 +28,7 @@ enum Flat {
         p.move(to: CGPoint(x: 0, y: bottom))
         for x in stride(from: CGFloat(0), through: width + 4, by: 2) { p.addLine(to: CGPoint(x: x, y: top(x))) }
         p.addLine(to: CGPoint(x: width + 4, y: bottom)); p.closeSubpath()
-        ctx.fill(p, with: .color(Color(hex: hex).opacity(opacity)))
+        ctx.fill(p, with: .color(.scene(hex).opacity(opacity)))
     }
 
     /// Snow lying along the ground at `y`.
@@ -448,7 +448,7 @@ enum Flat {
             for x in stride(from: CGFloat(0), to: w, by: 1.5) + [w] { p.addLine(to: CGPoint(x: x, y: corner(x) * 0.8 + depth(x) + more)) }
             p.addLine(to: CGPoint(x: w, y: -above))
             p.closeSubpath()
-            c.fill(p, with: .color(Color(hex: hex)))
+            c.fill(p, with: .color(.scene(hex)))
         }
         lay(1.8, under); lay(0, hex)
     }

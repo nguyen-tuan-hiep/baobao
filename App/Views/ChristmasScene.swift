@@ -3,7 +3,7 @@ import SwiftUI
 /// Christmas, in a Santa hat: the mascot runs into the snowman, which breaks up and melts into the ice, and goes skating on it (a glide, a jump with a spin, another glide)
 /// and stays on its skates; then it builds the snowman again: snow thrown up, three balls dropping into a pile, the hat, the carrot, the buttons.
 enum ChristmasScene {
-    nonisolated(unsafe) static let kit = SeasonEvent.Kit(
+    static let kit = SeasonEvent.Kit(
         name: "Christmas", note: "圣诞节 · A snowman and skates",
         label: { $0 % 2 == 1 ? ("Mascot on ice skates", "Builds a snowman") : ("Mascot beside a snowman", "Goes skating") },
         height: 132,

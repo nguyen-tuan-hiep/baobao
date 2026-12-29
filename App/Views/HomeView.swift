@@ -9,6 +9,12 @@ struct HomeView: View {
     @State private var day = Date.now.dayKey
     @Environment(\.openLevel) private var openLevel
     @AppStorage(Settings.event) private var event = SeasonEvent.none
+    @Environment(\.horizontalSizeClass) private var width
+
+    /// The lesson to go on with, or the path's end.
+    @ViewBuilder private func hero(_ next: (lesson: Lesson, book: Book)?, _ learned: Set<String>) -> some View {
+        if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned) } else { FinishedHero() }
+    }
 
     var body: some View {
         let learned = Set(cards.map(\.wordId))
@@ -35,14 +41,25 @@ struct HomeView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background { SpeechBubble().fill(Ink.card).overlay { SpeechBubble().stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 2, lineJoin: .round)) } }
                             .background { SpeechBubble().fill(Ink.cardEdge).offset(y: GlassCard.depth) }
+                            .padding(.bottom, GlassCard.depth)
                         }
                         .popIn(0)
                     }
-                    WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)
-                    if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned).popIn(2) } else { FinishedHero().popIn(2) }
+                    if width == .regular {
+                        // Where an iPad has the room: the lesson to go on with on the left, the words of the day on the right,
+                        // half each and as tall as each other.
+                        HStack(alignment: .top, spacing: 16) {
+                            hero(next, learned).frame(maxWidth: .infinity).popIn(1)
+                            WordsOfDay(words: Course.wordsOfDay(books)).frame(maxWidth: .infinity).popIn(2)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        WordsOfDay(words: Course.wordsOfDay(books)).popIn(1)
+                        hero(next, learned).popIn(2)
+                    }
                     SectionTitle(text: "HSK journey", trailing: "\(lessonsDone)/\(lessonsAll) lessons")
                     // One column, or two where an iPad has the room.
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16)], spacing: 16) {
                         ForEach(Array(books.enumerated()), id: \.element.id) { i, book in
                             Button { openLevel(book.id) } label: { LevelRow(book: book, learned: learned, isNext: book.id == next?.book.id) }
                                 .buttonStyle(.press)
@@ -51,7 +68,6 @@ struct HomeView: View {
                                 .popIn(i < 2 ? 3 + i : 0)
                         }
                     }
-                    .padding(.top, 4)
                     if !Catalog.comingSoon.isEmpty { ComingSoon(books: Catalog.comingSoon).popIn() }
                 }
                 .foregroundStyle(Ink.label)
@@ -114,6 +130,8 @@ struct LessonHero: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 LiveMascot(.reading, size: 76).accessibilityHidden(true)
             }
+            // Beside the words of the day on an iPad, the bar keeps to the bottom of the taller card.
+            Spacer(minLength: 0)
             HStack(spacing: 10) {
                 ProgressBar(value: Double(pct) / 100, fill: AnyShapeStyle(Color(hex: Palette.grass)))
                 Text("\(pct)%").font(.ui(.footnote, .heavy)).monospacedDigit().rolls(pct).foregroundStyle(Ink.secondary)
@@ -121,6 +139,7 @@ struct LessonHero: View {
                     .buttonStyle(.inkPill).fixedSize().padding(.leading, 6)
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .padding(16)
         .glassCard(radius: 26)
         .accessibilityElement(children: .contain)
@@ -141,6 +160,7 @@ struct FinishedHero: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             LiveMascot(.cheer, size: 96).accessibilityHidden(true)
         }
+        .frame(maxHeight: .infinity)
         .padding(16)
         .glassCard(radius: 26)
     }
@@ -179,6 +199,7 @@ private struct WordsOfDay: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Shows how to write it")
             }
+            .frame(maxHeight: .infinity, alignment: .top)
             .padding(16)
             .glassCard(radius: 26)
             .sheet(item: $open) { WordSheet(word: $0) }
@@ -186,10 +207,17 @@ private struct WordsOfDay: View {
     }
 }
 
-/// A rounded box with a tail on its left side, pointing at whoever is speaking.
-private struct SpeechBubble: Shape {
+/// A rounded box with a tail pointing at whoever is speaking: on its left side, or on top at the picture above its `up` end.
+struct SpeechBubble: Shape {
+    var up: HorizontalAlignment?
     func path(in r: CGRect) -> Path {
         let tail = Path { p in
+            if let up {
+                let x = up == .trailing ? r.maxX - 30 : r.minX + 30
+                p.move(to: CGPoint(x: x - 10, y: r.minY + 2)); p.addLine(to: CGPoint(x: x, y: r.minY - 9)); p.addLine(to: CGPoint(x: x + 10, y: r.minY + 2))
+                p.closeSubpath()
+                return
+            }
             p.move(to: CGPoint(x: r.minX + 2, y: r.midY - 10)); p.addLine(to: CGPoint(x: r.minX - 10, y: r.midY)); p.addLine(to: CGPoint(x: r.minX + 2, y: r.midY + 10))
             p.closeSubpath()
         }

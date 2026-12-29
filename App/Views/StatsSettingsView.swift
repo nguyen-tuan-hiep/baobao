@@ -35,7 +35,7 @@ struct StatsView: View {
 
         ScrollView {
             // Lazy: five charts at once held the page up as it opened.
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: 24) {
                 PageHeader(eyebrow: "Your progress", title: "Stats", pose: .stats)
 
                 StatSection("Today") {
@@ -491,6 +491,23 @@ struct SettingsView: View {
     @State private var exportFile: BackupFile?
     @State private var importing = false
     @State private var message: String?
+    /// Bytes the AI's answers and the stroke orders take up.
+    @State private var kept = (ai: 0, strokes: 0)
+
+    private func measure() { kept = (Gemini.keptSize, StrokeStore.size) }
+
+    /// A row that deletes something kept on this device, with the space it takes.
+    private func eraser(_ name: String, _ bytes: Int, icon: Icon, ask: @escaping () -> Void) -> some View {
+        Button(role: .destructive, action: ask) {
+            HStack {
+                Label { Text(name) } icon: { IconView(icon: icon) }
+                Spacer()
+                Text(bytes == 0 ? "None" : bytes.formatted(.byteCount(style: .file))).foregroundStyle(Ink.secondary)
+            }
+        }
+        .foregroundStyle(bytes == 0 ? AnyShapeStyle(Ink.secondary) : AnyShapeStyle(.red))
+        .disabled(bytes == 0)
+    }
 
     private func checkNotifications() async {
         // Focus can't be read here, so it isn't named.
@@ -575,7 +592,7 @@ struct SettingsView: View {
                 dialRow("New words a day", .cards, "\(newPerDay)", .newPerDay)
                 dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
                 dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
-                NavigationLink { OptimizeView() } label: {
+                NavigationLink { OptimizeView().eventSky() } label: {
                     LabeledContent { HStack(spacing: 8) { Text(optimizing); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) } } label: { Label("Optimize", icon: .sliders) }
                 }
                 .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
@@ -610,7 +627,7 @@ struct SettingsView: View {
                 }
                 // Key and model are Google's: only Gemini needs them.
                 if !Gemini.shared.onDevice {
-                NavigationLink { AISettingsView() } label: {
+                NavigationLink { AISettingsView().eventSky() } label: {
                     LabeledContent {
                         HStack(spacing: 8) {
                             Text(Gemini.shared.key == nil ? "No key" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")
@@ -663,6 +680,21 @@ struct SettingsView: View {
             } footer: { Group {
                 Text("A JSON file in the same format as the web app, so you can move progress between them.")
             }.font(.ui(.footnote)) }
+            Section {
+                eraser("Delete AI Data", kept.ai, icon: .ai) {
+                    confirmDestructive("Delete all AI data?", message: "Every chat, word explanation and lesson dialogue is deleted from this device. This cannot be undone. Your learning progress and Gemini key stay.", action: "Delete AI Data") {
+                        do { try Gemini.shared.eraseKept() } catch { message = error.localizedDescription }
+                        measure()
+                    }
+                }
+                eraser("Clear Stroke Cache", kept.strokes, icon: .brush) {
+                    confirmDestructive("Clear the stroke cache?", message: "Stroke orders are downloaded again when you open a word, which needs the internet.", action: "Clear Cache") {
+                        do { try StrokeStore.clear() } catch { message = error.localizedDescription }
+                        measure()
+                    }
+                }
+            } header: { Text("On this device") } footer: { Text("AI answers are kept only here: they are not synced and not in a backup.").font(.ui(.footnote)) }
+            .onAppear(perform: measure)
         }
     }
 

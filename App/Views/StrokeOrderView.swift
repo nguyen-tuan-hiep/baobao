@@ -31,6 +31,12 @@ struct StrokeData: Sendable {
     /// Saved characters, so stroke order seen once also works offline later (the system may clear Caches when space is low).
     private nonisolated static let folder = URL.cachesDirectory.appending(path: "strokes", directoryHint: .isDirectory)
 
+    static var size: Int { folder.contentSize }
+    static func clear() throws {
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        loads = [:]
+    }
+
     /// Fetched on first use and kept on disk afterwards, so the app stays small.
     static func load(_ char: String) async throws -> StrokeData {
         let load = loads[char] ?? Task.detached(priority: .userInitiated) { try await read(char) }
@@ -231,7 +237,6 @@ struct StrokeSequence: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .glassCard(radius: 12)
-        .padding(.bottom, GlassCard.depth)
         .accessibilityLabel("Stroke \(step + 1)")
     }
 }

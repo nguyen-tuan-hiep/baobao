@@ -22,7 +22,7 @@ struct ForgottenView: View {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader(eyebrow: "\(all.count) \(all.count == 1 ? "word" : "words")", title: "Often forgotten", pose: .searching)
                 if !all.isEmpty {
-                    Button { playing = true } label: { Text("Practice") }.buttonStyle(.inkPillFull).padding(.bottom, GlassCard.depth)
+                    Button { playing = true } label: { Text("Practice") }.buttonStyle(.inkPillFull)
                     LazyVStack(spacing: 0) {
                         ForEach(Array(all.enumerated()), id: \.element.wordId) { i, card in
                             if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84).padding(.trailing, 2) }
