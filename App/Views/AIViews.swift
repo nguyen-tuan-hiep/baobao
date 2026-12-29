@@ -8,6 +8,10 @@ struct AISettingsView: View {
     @State private var editingLimits = false
     @State private var perDay = ""
     @State private var perMinute = ""
+    /// A key was just saved, and its models are still being tested.
+    @State private var proving = false
+    @State private var readyCard = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         // Only models that answered, and only those the picker offers: tests of other models aren't use.
@@ -18,7 +22,11 @@ struct AISettingsView: View {
                 Section {
                     if let key = ai.key {
                         LabeledContent { Text("…" + key.suffix(4)).font(.body.monospaced()) } label: { Label("Key", icon: .key) }
-                        Button(role: .destructive) { ai.key = nil; ai.models = [] } label: {
+                        Button(role: .destructive) {
+                            confirmDestructive("Remove the Gemini key?", message: "Gemini stops answering until you add a key again. Chats and explanations you already have stay.", action: "Remove Key") {
+                                proving = false; ai.key = nil; ai.models = []
+                            }
+                        } label: {
                             Label { Text("Remove Key") } icon: { IconView(icon: .trash) }
                         }
                         .foregroundStyle(.red)
@@ -93,12 +101,23 @@ struct AISettingsView: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        // Only once a model has answered: a mistyped key saves too.
+        .onChange(of: ai.models.isEmpty) { _, empty in if !empty && proving { proving = false; readyCard = true } }
+        .background {
+            TopWindow(shown: readyCard) {
+                Color.clear.floatingCard(isPresented: $readyCard) { GeminiReadyCard { readyCard = false } }.preferredColorScheme(scheme)
+            }
+        }
+        #if DEBUG
+        // Screenshot hook, as Shell's: `-keyCard YES`.
+        .task { if UserDefaults.standard.bool(forKey: "keyCard") { try? await Task.sleep(for: .seconds(1)); readyCard = true } }
+        #endif
         .alert("Gemini API Key", isPresented: $entering) {
             SecureField("AIza…", text: $typed).autocorrectionDisabled().textInputAutocapitalization(.never)
             Button("Cancel", role: .cancel) {}
             Button("Save") {
                 let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !key.isEmpty { ai.key = key; Task { await ai.loadModels() } }
+                if !key.isEmpty { ai.models = []; proving = true; ai.key = key; Task { await ai.loadModels() } }
             }
         } message: { Text("From Google AI Studio › Get API key.") }
         .alert("Free Limit", isPresented: $editingLimits) {
@@ -136,6 +155,28 @@ struct AISettingsView: View {
                 .font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Shown once a new key works.
+private struct GeminiReadyCard: View {
+    let close: () -> Void
+    private var ai: Gemini { .shared }
+    var body: some View {
+        VStack(spacing: 10) {
+            LiveMascot(.cheer, size: 130)
+                .overlay { Burst(reach: 150) }
+                .overlay(alignment: .bottomTrailing) {
+                    CheckTick(size: 20).foregroundStyle(.white).frame(width: 40, height: 40)
+                        .background(Color(hex: Palette.grass), in: .circle)
+                }
+                .padding(.bottom, 4)
+            Text("Gemini is ready").font(.display(28, .black, relativeTo: .title)).foregroundStyle(Ink.label)
+            Text("Your key works, and \(ai.models.first { $0.id == ai.model }?.displayName ?? "a model") is picked for you.")
+                .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+            Button("Nice", action: close).buttonStyle(.inkPillFull).padding(.top, 10)
+        }
+        .onAppear { Sfx.play(.goal); UINotificationFeedbackGenerator().notificationOccurred(.success) }
     }
 }
 
