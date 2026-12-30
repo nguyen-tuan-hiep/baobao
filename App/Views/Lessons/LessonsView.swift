@@ -26,10 +26,11 @@ struct LessonsView: View {
                         PageHeader(eyebrow: "New HSK 3.0 · \(lessons.filter { $0.isDone(learned) }.count)/\(lessons.count) lessons", title: "Lessons", pose: .graduate)
                         if let next { LessonHero(lesson: next.lesson, book: next.book, learned: learned) } else { FinishedHero() }
                         HStack {
-                            SectionTitle(text: "Levels")
+                            Text("Levels").font(.display(22, .heavy)).accessibilityAddTraits(.isHeader)
                             Spacer()
                             LessonLayout.Switch()
                         }
+                        .padding(.top, 8)
                         // A card per level, each opening into its lessons.
                         VStack(spacing: 16) {
                             ForEach(books) { book in

@@ -230,6 +230,7 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
 struct Sidebar: View {
     enum Item: Hashable { case tab(AppTab), page(MenuPage) }
     @Binding var selection: Item?
+    @AppStorage(Settings.mascot) private var mascot = Mascot.baobao
     let due: Int
 
     var body: some View {
@@ -275,7 +276,7 @@ struct Sidebar: View {
             // In the bar, beside the system's button that hides the sidebar: below it, the bar stood empty.
             ToolbarItem(placement: .topBarLeading) {
                 HStack(spacing: 10) {
-                    LiveMascot(size: 40)
+                    LiveMascot(size: 40).offset(y: 40 * mascot.level)
                     MascotName(size: 22).fixedSize()
                 }
                 .padding(.leading, 8)
@@ -308,12 +309,13 @@ private struct MascotName: View {
 private struct MenuPanel: View {
     let close: () -> Void
     let open: (MenuPage) -> Void
+    @AppStorage(Settings.mascot) private var mascot = Mascot.baobao
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    LiveMascot(mood: .happy, size: 60, waves: true)
+                    LiveMascot(mood: .happy, size: 60, waves: true).offset(y: 60 * mascot.level)
                     MascotName(size: 28)
                 }
                 .padding(.horizontal, 4)

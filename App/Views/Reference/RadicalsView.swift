@@ -11,7 +11,7 @@ struct RadicalsView: View {
                 PageHeader(eyebrow: "Building blocks of characters", title: "Radicals", pose: .brush)
                 RadicalOfDay().popIn(1)
                 HStack {
-                    Text("All radicals").font(.display(22, .heavy))
+                    Text("All radicals").font(.display(22, .heavy)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Menu {
                         Picker("Group", selection: $group) {
@@ -74,7 +74,7 @@ private struct RadicalOfDay: View {
                             Text(c.meaning).font(.ui(.caption2, .bold)).foregroundStyle(Ink.secondary).lineLimit(1)
                         }
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Ink.group, in: .rect(cornerRadius: 14, style: .continuous))
+                        .background(Ink.fill, in: .rect(cornerRadius: 14, style: .continuous))
                     }
                 }
                 .padding(.horizontal, 20)

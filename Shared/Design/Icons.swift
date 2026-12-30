@@ -57,7 +57,7 @@ enum Icon: String, CaseIterable {
     case printer, eye, eyeOff, sliders
     case practice, trophy
     case copyGlyph, trace
-    case ai, aiGlyph, translate, translateOff, brush, me
+    case ai, aiErase, strokeErase, aiGlyph, translate, translateOff, brush, me
     case mascot, event, sound, backup
     case noteKey, noteQuiz, noteAlert, noteTip, noteBrain, noteLantern, noteMask, noteSparkle, noteRight, noteWrong
 
@@ -315,6 +315,14 @@ enum Icon: String, CaseIterable {
             s.fill(Icon.sparkle(17, 23, 5), with: .color(Color(hex: 0xf0d4ff)))
             c.about(37, 11, sx: 1 - 0.12 * w, sy: 1 - 0.12 * w).fill(Icon.sparkle(37, 11, 9), with: .color(Color(hex: 0xffc800)))
             c.dot(39, 36, 3.5, 0xff86d0)
+        case .aiErase:
+            c.fill(Icon.sparkle(18, 20, 17), with: .color(Color(hex: 0xa568cc))); c.fill(Icon.sparkle(18, 18, 17), with: .color(Color(hex: 0xce82ff)))
+            c.fill(Icon.sparkle(15, 14, 5), with: .color(Color(hex: 0xf0d4ff)))
+            Self.eraser(c, w); c.dot(7, 40, 2.6, 0xce82ff); c.dot(15, 44, 2, 0xf0d4ff)
+        case .strokeErase:
+            // A character in the brush icon's orange, its last stroke half wiped away.
+            c.line("M5 14.5H32M18.5 5.5Q18.5 21 5 30M19.5 16Q23 24 31 28", 0xe07b00, 5.5); c.line("M5 13H32M18.5 4Q18.5 19.5 5 28.5M19.5 14.5Q23 22.5 31 26.5", 0xff9600, 5.5)
+            Self.eraser(c, w); c.dot(7, 40, 2.6, 0xff9600); c.dot(15, 44, 2, 0xffc88a)
         case .aiGlyph:
             // The sparkles in white, for a coloured key (AIButton) or the green pill.
             c.fill(Icon.sparkle(20, 27, 17), with: .color(.white))
@@ -402,6 +410,14 @@ enum Icon: String, CaseIterable {
     }
 
     /// A four-point sparkle with curved sides, `r` from its middle to a tip.
+    /// A tilted eraser at the bottom right, its pink tip on what it wipes away, rubbing a little.
+    private static func eraser(_ c: GraphicsContext, _ w: Double) {
+        var e = c.about(32, 31, turn: -45)
+        e.translateBy(x: 0, y: 1.5 * w)
+        e.box(17, 25, 30, 16, 5, 0x1899d6); e.box(17, 23, 30, 15, 5, 0x1cb0f6)
+        e.shape("M28 25V41H22Q17 41 17 36V30Z", 0xd45fa8); e.shape("M28 23V38H22Q17 38 17 33V28Q17 23 22 23Z", 0xff86d0)
+        e.line("M33 27.5H42", 0x84d8ff, 3)
+    }
     static func sparkle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
         var p = Path(), k = r * 0.16
         p.move(to: CGPoint(x: x, y: y - r))

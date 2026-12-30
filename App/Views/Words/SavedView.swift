@@ -33,7 +33,7 @@ struct SavedView: View {
                     .padding(.bottom, 8)
                 card(row(.all, icon: "bookmark", tint: Color(hex: Palette.tangerine), subtitle: "Every saved word", count: shown.count))
                     .disabled(selecting).opacity(selecting ? 0.5 : 1)
-                collectionsTitle.padding(.top, 16).padding(.bottom, 8)
+                collectionsTitle.padding(.vertical, 8)
                 // Default: it can't be renamed or deleted.
                 card(row(.standard, icon: "folder", tint: Color(hex: Palette.accent), subtitle: counted(counts[WordList.defaultID, default: 0], "word"), count: nil))
                     .disabled(selecting).opacity(selecting ? 0.5 : 1)

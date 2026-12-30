@@ -25,6 +25,8 @@ enum Mascot: String, CaseIterable {
     }
     var name: String { about.name }
     var flat: FlatLook? { about.flat }
+    /// How far down to move it beside a line of text, as a share of its size: its middle, not its box's, is level with the text's.
+    var level: CGFloat { about.crest - 0.0375 }
     /// Who it says it is in the chat.
     var persona: String { "\(name) (\(about.han)), a cheerful \(about.who)" }
 

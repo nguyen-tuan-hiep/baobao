@@ -89,7 +89,7 @@ struct ChatView: View {
     private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 16) {
                     PageHeader(eyebrow: "Ask anything about Chinese", title: "Chat", pose: .ai)
                     if chats.isEmpty { Text("Try asking").font(.display(22, .heavy)).foregroundStyle(Ink.label).padding(.top, 8).accessibilityAddTraits(.isHeader) } else { recentTitle }
                 }

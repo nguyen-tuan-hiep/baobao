@@ -27,7 +27,7 @@ struct LessonGrammar: View {
                 Text("The grammar of this lesson is coming soon.").font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary)
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard()
             } else {
-                SectionTitle(text: counted(points.count, "grammar point"))
+                Text(counted(points.count, "grammar point")).font(.display(20, .black)).foregroundStyle(Ink.label).accessibilityAddTraits(.isHeader)
                 ForEach(Array(points.enumerated()), id: \.offset) { i, point in
                     GrammarCard(number: i + 1, point: point, ask: { ask(point) }, backToTop: { page.scrollTo(point.titleVi, anchor: .top) })
                         .id(point.titleVi)

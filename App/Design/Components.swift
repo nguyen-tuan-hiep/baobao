@@ -337,7 +337,8 @@ struct SelectBar: View {
                 .accessibilityLabel(selecting ? "Done" : "Select")
             }
         }
-        .frame(height: 36)
+        // As tall as the title beside it, so the row takes no more room than a plain SectionTitle.
+        .frame(height: 36).padding(.vertical, -3)
     }
 }
 

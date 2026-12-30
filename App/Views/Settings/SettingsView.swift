@@ -261,13 +261,13 @@ struct SettingsView: View {
                 Text("A JSON file in the same format as the web app, so you can move progress between them.")
             }.font(.ui(.footnote)) }
             Section {
-                eraser("Delete AI Data", kept.ai, icon: .ai) {
+                eraser("Delete AI Data", kept.ai, icon: .aiErase) {
                     confirmDestructive("Delete all AI data?", message: "Every chat, word explanation and lesson dialogue is deleted from this device. This cannot be undone. Your learning progress and Gemini key stay.", action: "Delete AI Data") {
                         do { try Gemini.shared.eraseKept() } catch { message = error.localizedDescription }
                         measure()
                     }
                 }
-                eraser("Clear Stroke Cache", kept.strokes, icon: .brush) {
+                eraser("Clear Stroke Cache", kept.strokes, icon: .strokeErase) {
                     confirmDestructive("Clear the stroke cache?", message: "Stroke orders are downloaded again when you open a word, which needs the internet.", action: "Clear Cache") {
                         do { try StrokeStore.clear() } catch { message = error.localizedDescription }
                         measure()

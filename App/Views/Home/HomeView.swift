@@ -32,7 +32,7 @@ struct HomeView: View {
                         HStack(spacing: 14) {
                             // As tall as the bubble, not Baobao: taller, he'd widen the gap under it. He overhangs into the
                             // clear margins of his own picture.
-                            Color.clear.frame(width: 96).overlay { LiveMascot(mood: .happy, size: 96, waves: true).offset(y: 96 * mascot.about.crest) }
+                            Color.clear.frame(width: 96).overlay { LiveMascot(mood: .happy, size: 96, waves: true).offset(y: 96 * mascot.level) }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(Date.now.studyNoon.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
                                 Text("\(greeting) 👋").font(.display(25, .black, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
@@ -130,14 +130,14 @@ struct LessonHero: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 LiveMascot(.reading, size: 76).accessibilityHidden(true)
             }
-            // Beside the words of the day on an iPad, the bar keeps to the bottom of the taller card.
-            Spacer(minLength: 0)
             HStack(spacing: 10) {
                 ProgressBar(value: Double(pct) / 100, fill: AnyShapeStyle(Color(hex: Palette.grass)))
                 Text("\(pct)%").font(.ui(.footnote, .heavy)).monospacedDigit().rolls(pct).foregroundStyle(Ink.secondary)
                 Button { openLesson(lesson) } label: { Label(done == 0 ? "Start" : "Continue", glyph: "arrow").labelStyle(TrailingIcon()) }
                     .buttonStyle(.inkPill).fixedSize().padding(.leading, 6)
             }
+            // Beside the words of the day on an iPad, the bar keeps to the bottom of the taller card.
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .padding(16)

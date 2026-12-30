@@ -35,6 +35,7 @@ struct StatsView: View {
             // Lazy: five charts at once held the page up as it opened.
             LazyVStack(alignment: .leading, spacing: 24) {
                 PageHeader(eyebrow: "Your progress", title: "Stats", pose: .stats)
+                    .padding(.bottom, -8)
 
                 StatSection("Today") {
                     ProgressBar(value: Double(today) / Double(max(1, goal)), fill: AnyShapeStyle(Palette.chart))
