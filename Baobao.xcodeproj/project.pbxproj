@@ -42,6 +42,10 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		BB0000000000000000000002 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFolders = (
+				Resources/Data/grammar,
+				Resources/Data/vocabulary,
+			);
 			path = App;
 			sourceTree = "<group>";
 		};

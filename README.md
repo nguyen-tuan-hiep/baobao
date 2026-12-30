@@ -11,7 +11,7 @@ App tự học từ vựng tiếng Trung cho iPhone và iPad: học từ theo gi
 |---|---|
 | **Home** | Từ của ngày, chuỗi ngày học, bài học tiếp theo và tiến độ từng cấp. |
 | **Review** | Ôn các từ đến hạn bằng nút hoặc vuốt. Có thể hiện nghĩa trước, gõ pinyin trước khi lật thẻ, và ôn tự do (Custom study) mà không đổi lịch. |
-| **Lessons** | Các bài theo cấp, xem dạng đường đi hoặc danh sách. Mỗi từ có âm đọc, nghĩa tiếng Việt và thứ tự nét; in được phiếu tập viết. |
+| **Lessons** | Các bài theo cấp, xem dạng đường đi hoặc danh sách. Mỗi từ có âm đọc, nghĩa tiếng Việt và thứ tự nét; in được phiếu tập viết. Mỗi bài có hai phần: Vocabulary và Grammar (từng điểm ngữ pháp, hỏi thêm AI). |
 | **Chat** | Hỏi Baobao (AI Gemini, cần API key miễn phí) bất cứ điều gì về tiếng Trung; mỗi câu hỏi gửi kèm 5 tin nhắn gần nhất. |
 | **Search** | Tìm theo chữ Hán, pinyin hoặc nghĩa. |
 | **Saved** | Từ đã lưu, theo bộ sưu tập. |
@@ -24,7 +24,7 @@ Ngoài ra có widget (Review, Streak, Word of the day) cho màn hình chính và
 
 ### Giáo trình
 
-Hiện có HSK 1, 2, 3, 4A và 4B: 68 bài, 1.810 từ. Mỗi quyển là một file `hsk<cấp>[tập].json` trong `App/Resources/Data/`. Thêm file mới (ví dụ `hsk5a.json`) cùng cấu trúc rồi build lại là app tự hiện quyển đó; quyển chưa có file hiện "Coming soon".
+Hiện có HSK 1, 2, 3, 4A và 4B: 68 bài, 1.810 từ. Mỗi quyển có hai file cùng tên `hsk<cấp>[tập].json`: từ vựng trong `App/Resources/Data/vocabulary/` và ngữ pháp trong `App/Resources/Data/grammar/`, giống hệt file của bản web. Ngữ pháp chỉ để đọc, không lưu tiến độ. Thêm file từ vựng mới (ví dụ `hsk5a.json`) cùng cấu trúc rồi build lại là app tự hiện quyển đó (chưa có file ngữ pháp thì tab Grammar hiện "coming soon"); quyển chưa có file hiện "Coming soon".
 
 Font chữ Hán chỉ chứa các chữ app đang dùng, nên khi thêm quyển mới hãy kiểm tra các chữ mới có hiện đúng kiểu chữ không.
 
@@ -53,7 +53,7 @@ Cần Xcode 26 và thiết bị hoặc simulator chạy iOS 26 trở lên. Proje
 open Baobao.xcodeproj
 ```
 
-Chọn scheme **Baobao** rồi bấm Run. Để cài lên iPhone bằng tài khoản Apple khác, đổi Team, bundle id và App Group `group.app.baobao.hanyu` (có trong hai file `.entitlements` và `Shared/WidgetSnapshot.swift`).
+Chọn scheme **Baobao** rồi bấm Run. Để cài lên iPhone bằng tài khoản Apple khác, đổi Team, bundle id và App Group `group.app.baobao.hanyu` (có trong hai file `.entitlements` và `Shared/Model/WidgetSnapshot.swift`).
 
 Build từ dòng lệnh:
 
@@ -66,13 +66,22 @@ xcodebuild -project Baobao.xcodeproj -scheme Baobao -destination 'generic/platfo
 ## Cấu trúc
 
 ```
-App/                điểm vào, SwiftData container
-App/Model/          thẻ, lượt ôn, giáo trình, sao lưu, huy hiệu, Optimize
-App/Support/        đồng bộ, nhắc ôn, giọng đọc, Live Activity, chuyển động, theme
-App/Views/          các màn hình
-App/Resources/      dữ liệu giáo trình và âm thanh
-Widgets/            widget và Live Activity
-Shared/             dùng chung cho app và widget: FSRS, cài đặt, icon, màu, font
+App/                    điểm vào, SwiftData container
+  Model/                thẻ, lượt ôn, giáo trình, sao lưu, huy hiệu, Optimize
+  Services/             đồng bộ, Gemini, nhắc ôn, giọng đọc, Live Activity
+  Design/               thành phần dùng chung: nút, thẻ, chuyển động, theme
+  Views/                các màn hình, mỗi tính năng một thư mục
+    Shell/              khung app: tab, menu, điều hướng, màn mở đầu
+    Home/  Lessons/  Review/  Practice/  Chat/  Stats/  Settings/
+    Words/              từ đã lưu, tìm kiếm, thứ tự nét, tập viết
+    Reference/          phát âm, bảng pinyin, bộ thủ
+    Events/             cảnh theo mùa và lễ hội
+  Resources/            dữ liệu giáo trình và âm thanh
+Shared/                 dùng chung cho app và widget
+  Model/                FSRS, cài đặt, dữ liệu cho widget
+  Design/               màu, font, icon, bề mặt
+  Mascots/              các linh vật
+Widgets/                widget và Live Activity
 ```
 
 Tài liệu khác:

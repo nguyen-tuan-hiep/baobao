@@ -108,6 +108,7 @@ struct BaobaoApp: App {
         WidgetSnapshot.selfCheck()
         Question.selfCheck()
         Syllable.selfCheck()
+        GrammarPoint.selfCheck()
         SearchView.selfCheck()
         CardStore.selfCheck()
         Achievements.selfCheck()

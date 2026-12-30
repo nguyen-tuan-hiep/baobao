@@ -357,13 +357,17 @@ enum Progress {
 
     /// Takes an answer back: the card's schedule as it was before, and its review deleted.
     /// Stamped now, so sync spreads the restored schedule; a review already pushed is marked undone on the server.
-    @MainActor static func ungrade(_ g: Graded, card: Card, in context: ModelContext, now: Date = .now) {
+    /// False, and nothing changes, when it is no longer the card's last answer: the word was answered on another device,
+    /// taken out and learned again, or a backup was restored since. (The log first: a deleted one can't be read.)
+    @MainActor static func ungrade(_ g: Graded, card: Card, in context: ModelContext, now: Date = .now) -> Bool {
+        guard g.log.modelContext != nil, let last = card.lastReview, abs(last.timeIntervalSince(g.log.date)) < 0.001 else { return false }
         card.memory = g.memory
         card.firstReview = g.firstReview
         card.updatedAt = now
         Sync.undone(wordId: g.wordId, review: g.log.date, at: now)
-        if g.log.modelContext != nil { context.delete(g.log) }
+        context.delete(g.log)
         Sync.soon()
+        return true
     }
 }
 
@@ -400,6 +404,9 @@ enum Progress {
         let before = store.cards
         Progress.grade(card, .good, in: context); try! context.save()
         assert(zip(before, store.cards).allSatisfy { $0 === $1 } && store.cards.count == 1, "an answer doesn't fetch again")
+        let one = Progress.grade(card, .good, in: context), two = Progress.grade(card, .again, in: context, now: .now.addingTimeInterval(1))
+        assert(!Progress.ungrade(one, card: card, in: context) && Progress.ungrade(two, card: card, in: context)
+               && Progress.ungrade(one, card: card, in: context), "only a card's last answer is taken back")
         context.delete(card); try! context.save()
         assert(store.cards.isEmpty, "a deleted card goes")
     }

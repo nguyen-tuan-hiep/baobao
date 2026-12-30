@@ -1,0 +1,4105 @@
+{
+  "book": "hsk2",
+  "title": "Giáo trình New HSK 2",
+  "lessons": [
+    {
+      "lesson": 1,
+      "title": "她请我们吃了北京烤鸭",
+      "title_pinyin": "Tā qǐng wǒmen chīle Běijīng Kǎoyā",
+      "title_vi": "Chị ấy đã mời chúng em ăn vịt quay Bắc Kinh",
+      "point_count": 3,
+      "points": [
+        {
+          "title": "语气助词“吧”（2）",
+          "title_vi": "吧 để phỏng đoán: … phải không?",
+          "patterns": [
+            "Câu đoán + 吧？"
+          ],
+          "explanation": "Khi đã đoán được phần nào và chỉ muốn người kia xác nhận, thêm **吧** (ba) vào cuối câu hỏi. Hỏi với **吗** thì chưa biết gì, hỏi với **吧** thì đã đoán sẵn.",
+          "examples": [
+            {
+              "hanzi": "你是越南人吧？",
+              "pinyin": "Nǐ shì Yuènán rén ba?",
+              "meaning": "Bạn là người Việt Nam phải không?"
+            },
+            {
+              "hanzi": "你们已经认识了吧？",
+              "pinyin": "Nǐmen yǐjīng rènshi le ba?",
+              "meaning": "Hai bạn quen nhau rồi nhỉ?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Mức độ chắc chắn",
+              "text": "| Câu | Người hỏi nghĩ gì |\n|---|---|\n| 你是越南人吗？ | chưa biết, hỏi thật |\n| 你是不是越南人？ | hơi nghi, muốn rõ |\n| 你是越南人吧？ | gần như chắc, chờ gật đầu |\nVì đã đoán sẵn nên câu có 吧 thường kèm một dấu hiệu: giọng nói, quần áo, giờ giấc.",
+              "examples": [
+                {
+                  "hanzi": "你还没吃饭吧？",
+                  "pinyin": "Nǐ hái méi chīfàn ba?",
+                  "meaning": "Bạn chưa ăn cơm đúng không?"
+                },
+                {
+                  "hanzi": "这是你妹妹吧？你们真像。",
+                  "pinyin": "Zhè shì nǐ mèimei ba? Nǐmen zhēn xiàng.",
+                  "meaning": "Đây là em gái bạn phải không? Hai người giống nhau thật."
+                }
+              ],
+              "notes": "@scale: 吗 (ma) = chưa biết | 是不是 (shì bu shì) = hơi nghi | 吧 (ba) = gần như chắc"
+            },
+            {
+              "title": "Trả lời",
+              "text": "Đoán đúng: 对 hoặc 是的. Đoán sai: 不是, rồi nói lại cho đúng.\n{{A：您是王老师吧？|A: Nín shì Wáng lǎoshī ba?|A: Cô là cô Vương phải không ạ?}}\n{{B：对，你是新来的学生吧？|B: Duì, nǐ shì xīn lái de xuésheng ba?|B: Đúng rồi, em là học sinh mới phải không?}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Ghép với từ phỏng đoán",
+              "text": "吧 hay đi cùng 可能 (có thể), 一定 (chắc chắn), 大概 (khoảng, có lẽ) trong câu kể: \"chắc là …\".",
+              "examples": [
+                {
+                  "hanzi": "他可能还在路上吧。",
+                  "pinyin": "Tā kěnéng hái zài lùshang ba.",
+                  "meaning": "Chắc anh ấy vẫn đang trên đường."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hai chữ 吧 đã học",
+              "text": "| | 吧 để rủ | 吧 để đoán |\n|---|---|---|\n| Ví dụ | 我们走吧。 | 他走了吧？ |\n| Dấu câu | 。 | ？ (hoặc 。) |\n| Nghĩa | … đi, … nhé | … phải không |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 你叫什么名字吧？|Câu có từ để hỏi không thêm 吧\n✓ 你叫什么名字？\n✗ 你是学生吗吧？\n✓ 你是学生吧？",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Bạn đoán người kia rất mệt, hỏi để xác nhận. || 你很累吧？ (Nǐ hěn lèi ba?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "“是……的”句",
+          "title_vi": "是……的: nói rõ khi nào, ở đâu, bằng cách nào",
+          "patterns": [
+            "是 + thời gian / nơi chốn / cách thức + động từ + 的",
+            "不是 + … + 的"
+          ],
+          "explanation": "Việc đã xảy ra rồi, người nói chỉ muốn nhấn mạnh nó xảy ra **lúc nào, ở đâu, bằng cách nào** hay **với ai**. Chữ 是 có thể bỏ trong câu khẳng định, chữ 的 thì không.",
+          "examples": [
+            {
+              "hanzi": "你是什么时候来的？",
+              "pinyin": "Nǐ shì shénme shíhou lái de?",
+              "meaning": "Bạn đến từ khi nào?"
+            },
+            {
+              "hanzi": "我是坐飞机来的。",
+              "pinyin": "Wǒ shì zuò fēijī lái de.",
+              "meaning": "Tôi đến bằng máy bay."
+            },
+            {
+              "hanzi": "这件衣服不是在网上买的。",
+              "pinyin": "Zhè jiàn yīfu bú shì zài wǎngshang mǎi de.",
+              "meaning": "Cái áo này không phải mua trên mạng."
+            }
+          ],
+          "notes": "> 💡 Hỏi **việc gì đã xảy ra** thì dùng 了: 他来了吗？ Đã biết là đến rồi, hỏi **chi tiết** thì dùng 是……的: 他是怎么来的？",
+          "sections": [
+            {
+              "title": "Nhấn mạnh được những gì",
+              "text": "| Nhấn vào | Ví dụ |\n|---|---|\n| thời gian | 我是昨天来的 |\n| nơi chốn | 我是在北京学的 |\n| cách thức | 我是坐火车来的 |\n| người cùng làm | 我是跟朋友一起去的 |\n| người làm | 是他告诉我的 |\n| mục đích | 我是来旅游的 |",
+              "examples": [
+                {
+                  "hanzi": "这个包是谁送给你的？",
+                  "pinyin": "Zhège bāo shì shéi sòng gěi nǐ de?",
+                  "meaning": "Cái túi này ai tặng bạn vậy?"
+                },
+                {
+                  "hanzi": "他是来北京工作的。",
+                  "pinyin": "Tā shì lái Běijīng gōngzuò de.",
+                  "meaning": "Anh ấy đến Bắc Kinh để làm việc."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "了 và 是……的",
+              "text": "Dùng **了** để báo một việc đã xảy ra. Khi cả hai đã biết việc đó rồi và hỏi thêm chi tiết, chuyển sang **是……的**.\n{{A：我昨天去看电影了。|A: Wǒ zuótiān qù kàn diànyǐng le.|A: Hôm qua tôi đi xem phim.}}\n{{B：你是跟谁一起去的？|B: Nǐ shì gēn shéi yìqǐ qù de?|B: Bạn đi với ai thế?}}\n{{A：跟我姐姐。|A: Gēn wǒ jiějie.|A: Với chị tôi.}}\n@key: Hỏi \"có xảy ra không\" thì dùng 了. Hỏi \"xảy ra khi nào, ở đâu, thế nào\" thì dùng 是……的.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tân ngữ đứng ở đâu",
+              "text": "Có tân ngữ thì đặt trước hoặc sau 的 đều gặp. Người miền Bắc hay để 的 trước tân ngữ.",
+              "examples": [
+                {
+                  "hanzi": "我是在网上买的票。",
+                  "pinyin": "Wǒ shì zài wǎngshang mǎi de piào.",
+                  "meaning": "Tôi mua vé trên mạng."
+                },
+                {
+                  "hanzi": "我是去年学的游泳。",
+                  "pinyin": "Wǒ shì qùnián xué de yóuyǒng.",
+                  "meaning": "Tôi học bơi từ năm ngoái."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 你什么时候来了？|Hỏi chi tiết của việc đã xong thì không dùng 了\n✓ 你是什么时候来的？\n✗ 我是明天来的。|Việc chưa xảy ra không dùng mẫu này\n✓ 我明天来。\n✗ 我不坐飞机来的。\n✓ 我不是坐飞机来的。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Chúng tôi quen nhau ở trường. | 我们 | 是 | 在学校 | 认识 | 的\n?? Hỏi: \"Bạn đi bằng gì đến đây?\" || 你是怎么来的？ (Nǐ shì zěnme lái de?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "兼语句",
+          "title_vi": "Câu kiêm ngữ với 请, 让, 叫",
+          "patterns": [
+            "Người 1 + 请 / 让 / 叫 + người 2 + động từ"
+          ],
+          "explanation": "Người thứ nhất mời, bảo hoặc nhờ người thứ hai làm việc gì. **请** (qǐng) là mời, lịch sự nhất; **让** (ràng) là để, bảo; **叫** (jiào) là gọi, bảo, thân mật hơn.",
+          "examples": [
+            {
+              "hanzi": "他请我们吃晚饭。",
+              "pinyin": "Tā qǐng wǒmen chī wǎnfàn.",
+              "meaning": "Anh ấy mời chúng tôi ăn tối."
+            },
+            {
+              "hanzi": "妈妈让我去买牛奶。",
+              "pinyin": "Māma ràng wǒ qù mǎi niúnǎi.",
+              "meaning": "Mẹ bảo tôi đi mua sữa."
+            },
+            {
+              "hanzi": "医生不让他喝咖啡。",
+              "pinyin": "Yīshēng bú ràng tā hē kāfēi.",
+              "meaning": "Bác sĩ không cho anh ấy uống cà phê."
+            }
+          ],
+          "notes": "> ⚠️ 不 và 没 đứng **trước** 让 / 叫 / 请, không đứng trước động từ thứ hai.",
+          "sections": [
+            {
+              "title": "Vì sao gọi là kiêm ngữ",
+              "text": "Người ở giữa làm hai việc: là **tân ngữ** của 请 / 让, đồng thời là **chủ ngữ** của động từ sau.\n| Người 1 | | Người 2 | Việc |\n|---|---|---|---|\n| 妈妈 | 让 | 我 | 买牛奶 |\n| 他 | 请 | 我们 | 吃饭 |",
+              "examples": [
+                {
+                  "hanzi": "老师让我们写汉字。",
+                  "pinyin": "Lǎoshī ràng wǒmen xiě Hànzì.",
+                  "meaning": "Thầy bảo chúng tôi viết chữ Hán."
+                },
+                {
+                  "hanzi": "我想请你帮我一个忙。",
+                  "pinyin": "Wǒ xiǎng qǐng nǐ bāng wǒ yí ge máng.",
+                  "meaning": "Tôi muốn nhờ bạn giúp một việc."
+                },
+                {
+                  "hanzi": "爸爸叫你回家。",
+                  "pinyin": "Bàba jiào nǐ huí jiā.",
+                  "meaning": "Bố gọi bạn về nhà."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Chọn 请, 让 hay 叫",
+              "text": "| | Ý | Ai nói với ai |\n|---|---|---|\n| 请 | mời, nhờ | với khách, người trên |\n| 让 | bảo, cho phép, khiến | dùng rộng nhất |\n| 叫 | bảo, gọi | thân mật, người trên với người dưới |\n让 còn nghĩa là \"**khiến cho**\": 这件事让我很高兴.",
+              "examples": [
+                {
+                  "hanzi": "这个消息让大家很高兴。",
+                  "pinyin": "Zhège xiāoxi ràng dàjiā hěn gāoxìng.",
+                  "meaning": "Tin này khiến mọi người rất vui."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định và 了",
+              "text": "不让 là \"không cho\", 没让 là \"đã không bảo, không cho\". 了 đứng ở động từ **thứ hai**.",
+              "examples": [
+                {
+                  "hanzi": "妈妈不让我喝可乐。",
+                  "pinyin": "Māma bú ràng wǒ hē kělè.",
+                  "meaning": "Mẹ không cho tôi uống cô-ca."
+                },
+                {
+                  "hanzi": "他请我吃了一次北京烤鸭。",
+                  "pinyin": "Tā qǐng wǒ chīle yí cì Běijīng kǎoyā.",
+                  "meaning": "Anh ấy mời tôi ăn vịt quay Bắc Kinh một lần."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 妈妈让我不看电视。|Muốn nói mẹ không cho xem\n✓ 妈妈不让我看电视。\n✗ 他请了我吃饭。|Thường không để 了 ngay sau 请\n✓ 他请我吃饭了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 医生 (yīshēng) = bác sĩ | 不让 (bú ràng) = không cho | 他 (tā) = anh ấy | 喝 (hē) = uống | 咖啡 (kāfēi) = cà phê",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Bác sĩ bảo tôi uống nhiều nước. | 医生 | 让 | 我 | 多 | 喝水",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 2,
+      "title": "还是打车去北大吧",
+      "title_pinyin": "háishi dǎchē qù Běidà ba",
+      "title_vi": "Chúng ta vẫn nên gọi taxi đi Đại học Bắc Kinh nhé",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "固定格式“还是……吧”",
+          "title_vi": "还是……吧: hay là … đi",
+          "patterns": [
+            "还是 + động từ + 吧"
+          ],
+          "explanation": "Sau khi cân nhắc, người nói chọn cách mình thấy tốt hơn và khuyên hoặc rủ theo: **还是……吧** (háishi … ba).",
+          "examples": [
+            {
+              "hanzi": "车站太远了，还是打车吧。",
+              "pinyin": "Chēzhàn tài yuǎn le, háishi dǎ chē ba.",
+              "meaning": "Bến xe xa quá, hay là gọi taxi đi."
+            },
+            {
+              "hanzi": "今天下雨，我们还是在家看电影吧。",
+              "pinyin": "Jīntiān xià yǔ, wǒmen háishi zài jiā kàn diànyǐng ba.",
+              "meaning": "Hôm nay mưa, hay là mình ở nhà xem phim nhé."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Cân nhắc rồi mới khuyên",
+              "text": "Câu này thường có hai phần: **lý do** trước, **lựa chọn** sau.",
+              "examples": [
+                {
+                  "hanzi": "外面很冷，你还是多穿点儿吧。",
+                  "pinyin": "Wàimiàn hěn lěng, nǐ háishi duō chuān diǎnr ba.",
+                  "meaning": "Bên ngoài rất lạnh, bạn nên mặc thêm thì hơn."
+                },
+                {
+                  "hanzi": "我不会开车，还是你开吧。",
+                  "pinyin": "Wǒ bú huì kāichē, háishi nǐ kāi ba.",
+                  "meaning": "Tôi không biết lái, hay là bạn lái đi."
+                },
+                {
+                  "hanzi": "太晚了，还是明天再说吧。",
+                  "pinyin": "Tài wǎn le, háishi míngtiān zài shuō ba.",
+                  "meaning": "Muộn quá rồi, thôi để mai nói tiếp."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "还是 đứng trước hay sau chủ ngữ",
+              "text": "Trước hoặc sau chủ ngữ đều được. Đứng **trước** thì nhấn vào người: \"hay là **bạn** … đi\".",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Ba nghĩa của 还是",
+              "text": "| Nghĩa | Ví dụ |\n|---|---|\n| hay là (câu hỏi) | 喝茶还是喝咖啡？ |\n| hay là … thì hơn | 还是喝茶吧 |\n| vẫn | 他还是没来 |",
+              "examples": [
+                {
+                  "hanzi": "我说了两次，他还是不懂。",
+                  "pinyin": "Wǒ shuōle liǎng cì, tā háishi bù dǒng.",
+                  "meaning": "Tôi nói hai lần mà nó vẫn không hiểu."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 还是打车吗？|Đây là lời khuyên, không phải câu hỏi\n✓ 还是打车吧。\n✗ 我们打车还是吧。\n✓ 我们还是打车吧。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Bàn nhau cách đi",
+              "text": "{{A：我们坐公交车去吧。|A: Wǒmen zuò gōngjiāochē qù ba.|A: Mình đi xe buýt nhé.}}\n{{B：公交车太慢了，还是打车吧。|B: Gōngjiāochē tài màn le, háishi dǎchē ba.|B: Xe buýt chậm lắm, hay là bắt taxi đi.}}\n{{A：好，听你的。|A: Hǎo, tīng nǐ de.|A: Được, nghe bạn.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Trời sắp muộn, khuyên cả nhóm về nhà. || 太晚了，我们还是回家吧。 (Tài wǎn le, wǒmen háishi huí jiā ba.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "用“多”表达概数",
+          "title_vi": "多: hơn một chút so với con số",
+          "patterns": [
+            "10, 20, 100… + 多 + lượng từ",
+            "Số lẻ + lượng từ + 多"
+          ],
+          "explanation": "**多** (duō) thêm vào số để nói \"hơn\". Vị trí tùy con số: với số tròn chục trở lên, 多 đứng **trước** lượng từ; với số từ 1 đến 9, 多 đứng **sau** lượng từ.",
+          "examples": [
+            {
+              "hanzi": "教室里有二十多个学生。",
+              "pinyin": "Jiàoshì li yǒu èrshí duō ge xuésheng.",
+              "meaning": "Trong lớp có hơn hai mươi học sinh."
+            },
+            {
+              "hanzi": "这些苹果五块多。",
+              "pinyin": "Zhèxiē píngguǒ wǔ kuài duō.",
+              "meaning": "Chỗ táo này hơn năm đồng."
+            }
+          ],
+          "notes": "✗ 二十个多学生\n✓ 二十多个学生",
+          "sections": [
+            {
+              "title": "Hai vị trí của 多",
+              "text": "| Con số | Mẫu | Ví dụ | Nghĩa |\n|---|---|---|---|\n| tròn chục trở lên | số + 多 + lượng từ | 二十多个人 | hơn hai mươi người |\n| 1 đến 9 | số + lượng từ + 多 | 三个多月 | hơn ba tháng |\n| 1 đến 9 | số + 块 + 多 | 五块多 | hơn năm đồng |",
+              "examples": [
+                {
+                  "hanzi": "他三十多岁。",
+                  "pinyin": "Tā sānshí duō suì.",
+                  "meaning": "Anh ấy hơn ba mươi tuổi."
+                },
+                {
+                  "hanzi": "我等了一个多小时。",
+                  "pinyin": "Wǒ děngle yí ge duō xiǎoshí.",
+                  "meaning": "Tôi đợi hơn một tiếng."
+                },
+                {
+                  "hanzi": "我学汉语一年多了。",
+                  "pinyin": "Wǒ xué Hànyǔ yì nián duō le.",
+                  "meaning": "Tôi học tiếng Trung hơn một năm rồi."
+                }
+              ],
+              "notes": "@pick: \"Hơn ba tháng\" là: | 三多个月 | 三个多月* | 多三个月 | Số từ 1 đến 9 thì 多 đứng sau lượng từ."
+            },
+            {
+              "title": "Riêng số 10",
+              "text": "Cả hai vị trí đều có nhưng nghĩa khác nhau:\n| Cụm | Nghĩa |\n|---|---|\n| 十**多**块钱 | mười mấy đồng (11 đến 19) |\n| 十块**多**钱 | mười đồng mấy hào |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Phần dư là gì",
+              "text": "多 thay cho phần lẻ chưa đến đơn vị kế tiếp. 二十多 là 21 đến 29. 三个多月 là ba tháng cộng vài ngày.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 三多个月\n✓ 三个多月\n✗ 一百个多人\n✓ 一百多个人\n✗ 多二十个人|\"hơn hai mươi\" theo trật tự tiếng Việt\n✓ 二十多个人",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Hơn năm mươi tuổi\" || 五十多岁 (wǔshí duō suì)\n?? \"Hơn hai tiếng\" || 两个多小时 (liǎng ge duō xiǎoshí)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动词或动词性短语、主谓短语作定语",
+          "title_vi": "Dùng cả một cụm động từ để tả danh từ",
+          "patterns": [
+            "Cụm động từ + 的 + danh từ",
+            "Chủ ngữ + động từ + 的 + danh từ"
+          ],
+          "explanation": "Phần tả đứng **trước** danh từ và nối bằng **的**. Tiếng Việt nói \"quyển sách tôi mua\", tiếng Trung nói \"tôi mua 的 sách\".",
+          "examples": [
+            {
+              "hanzi": "这是我昨天买的书。",
+              "pinyin": "Zhè shì wǒ zuótiān mǎi de shū.",
+              "meaning": "Đây là quyển sách tôi mua hôm qua."
+            },
+            {
+              "hanzi": "在那边打电话的人是谁？",
+              "pinyin": "Zài nàbian dǎ diànhuà de rén shì shéi?",
+              "meaning": "Người đang gọi điện đằng kia là ai?"
+            }
+          ],
+          "notes": "✗ 书我买的很好看。\n✓ 我买的书很好看。",
+          "sections": [
+            {
+              "title": "Các kiểu phần tả",
+              "text": "| Kiểu | Ví dụ | Nghĩa |\n|---|---|---|\n| động từ + tân ngữ | 会开车的人 | người biết lái xe |\n| chủ ngữ + động từ | 妈妈做的饭 | cơm mẹ nấu |\n| nơi chốn + động từ | 在这儿工作的人 | người làm ở đây |\n| thời gian + động từ | 昨天来的学生 | học sinh đến hôm qua |",
+              "examples": [
+                {
+                  "hanzi": "穿白衣服的那个人是我哥哥。",
+                  "pinyin": "Chuān bái yīfu de nàge rén shì wǒ gēge.",
+                  "meaning": "Người mặc áo trắng kia là anh tôi."
+                },
+                {
+                  "hanzi": "我想看你昨天说的那本书。",
+                  "pinyin": "Wǒ xiǎng kàn nǐ zuótiān shuō de nà běn shū.",
+                  "meaning": "Tôi muốn đọc quyển sách hôm qua bạn nói."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "了 trong phần tả",
+              "text": "Việc đã xảy ra mà nằm trong phần tả thì thường **bỏ 了**.\n✗ 我买了的书很便宜。\n✓ 我买的书很便宜。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Cách dịch sang tiếng Trung",
+              "text": "1. Tìm danh từ chính: \"**quyển sách** tôi mua hôm qua\".\n2. Đưa phần còn lại lên trước, giữ trật tự chủ ngữ, thời gian, động từ.\n3. Chen 的 vào giữa: 我昨天买**的**书.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Có thêm 这 / 那",
+              "text": "Có hai chỗ đặt: 我买的**那本**书 hoặc **那本**我买的书. Cách đầu tự nhiên hơn.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 人在那边打电话是谁？\n✓ 在那边打电话的人是谁？\n✗ 我认识人很多。\n✓ 我认识的人很多。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 我 (wǒ) = tôi | 昨天 (zuótiān) = hôm qua | 买 (mǎi) = mua | 的 (de) = mà | 书 (shū) = sách",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Món mẹ nấu ngon nhất. | 妈妈 | 做 | 的 | 菜 | 最好吃",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“好”“天啊”“到”",
+          "title_vi": "Mẹo nhỏ: 好 là \"dễ\", 天啊, 到 là \"đạt đến\"",
+          "patterns": [],
+          "explanation": "**好** trước động từ có thể nghĩa là \"dễ\": 好找 (hǎo zhǎo), dễ tìm. **天啊** (tiān a) là \"trời ơi\". **到** (dào) trước con số nghĩa là \"đến\", nên 不到 (bú dào) là \"chưa đến\".",
+          "examples": [
+            {
+              "hanzi": "那个车站很好找。",
+              "pinyin": "Nàge chēzhàn hěn hǎo zhǎo.",
+              "meaning": "Bến xe đó rất dễ tìm."
+            },
+            {
+              "hanzi": "天啊，这么多人！",
+              "pinyin": "Tiān a, zhème duō rén!",
+              "meaning": "Trời ơi, đông người thế!"
+            },
+            {
+              "hanzi": "坐车不到十分钟。",
+              "pinyin": "Zuò chē bú dào shí fēnzhōng.",
+              "meaning": "Đi xe chưa đến mười phút."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "好 + động từ",
+              "text": "| Từ | Nghĩa |\n|---|---|\n| 好找 (hǎo zhǎo) | dễ tìm |\n| 好做 (hǎo zuò) | dễ làm |\n| 好走 (hǎo zǒu) | dễ đi |\n| 好吃, 好看, 好听 | ngon, đẹp, hay |\nNgược lại là **不好** hoặc **难** (nán): 不好找, 难找.",
+              "examples": [
+                {
+                  "hanzi": "这个字很好写。",
+                  "pinyin": "Zhège zì hěn hǎo xiě.",
+                  "meaning": "Chữ này dễ viết."
+                },
+                {
+                  "hanzi": "这儿不好打车。",
+                  "pinyin": "Zhèr bù hǎo dǎchē.",
+                  "meaning": "Ở đây khó bắt taxi."
+                }
+              ],
+              "notes": "@family: 好 (hǎo) = dễ, hay | 好找 (hǎo zhǎo) = dễ tìm | 好做 (hǎo zuò) = dễ làm | 好听 (hǎotīng) = hay, êm tai"
+            },
+            {
+              "title": "天啊 và các câu kêu",
+              "text": "**天啊** (tiān a) bày tỏ ngạc nhiên, sợ hoặc bực. Đồng nghĩa: 我的天 (wǒ de tiān).",
+              "examples": [
+                {
+                  "hanzi": "天啊，都十二点了！",
+                  "pinyin": "Tiān a, dōu shí'èr diǎn le!",
+                  "meaning": "Trời ơi, mười hai giờ rồi!"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "到 + con số",
+              "text": "| Cụm | Nghĩa |\n|---|---|\n| 到十点 | đến mười giờ |\n| 不到十分钟 | chưa đến mười phút |\n| 不到一百块 | chưa đến một trăm đồng |",
+              "examples": [
+                {
+                  "hanzi": "这件衣服不到一百块钱。",
+                  "pinyin": "Zhè jiàn yīfu bú dào yìbǎi kuài qián.",
+                  "meaning": "Cái áo này chưa đến một trăm đồng."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 那个车站好很找。|很 đứng trước 好\n✓ 那个车站很好找。\n✗ 坐车没到十分钟。|Ước lượng dưới mức thì dùng 不到\n✓ 坐车不到十分钟。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? 好找 nghĩa là gì? || Dễ tìm. 好 trước động từ là \"dễ\".",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 3,
+      "title": "我想去西安旅游",
+      "title_pinyin": "wǒ xiǎng qù Xī'ān lǚyóu",
+      "title_vi": "Em muốn đi Tây An du lịch",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "结果补语",
+          "title_vi": "Bổ ngữ kết quả: làm xong, nghe hiểu",
+          "patterns": [
+            "Động từ + 完 / 好 / 懂 / 会 / 晚 + 了",
+            "没 + động từ + bổ ngữ"
+          ],
+          "explanation": "Chữ đi ngay sau động từ cho biết hành động đem lại **kết quả** gì: 吃完 (chīwán) ăn hết, 听懂 (tīngdǒng) nghe hiểu, 学会 (xuéhuì) học được, 来晚 (láiwǎn) đến muộn.",
+          "examples": [
+            {
+              "hanzi": "我听懂了。",
+              "pinyin": "Wǒ tīngdǒng le.",
+              "meaning": "Tôi nghe hiểu rồi."
+            },
+            {
+              "hanzi": "饭已经做好了。",
+              "pinyin": "Fàn yǐjīng zuòhǎo le.",
+              "meaning": "Cơm đã nấu xong rồi."
+            },
+            {
+              "hanzi": "我没看完这本书。",
+              "pinyin": "Wǒ méi kànwán zhè běn shū.",
+              "meaning": "Tôi chưa đọc hết quyển sách này."
+            }
+          ],
+          "notes": "✗ 我不听懂。\n✓ 我没听懂。|Kết quả chưa đạt được: phủ định bằng 没",
+          "sections": [
+            {
+              "title": "Bảng bổ ngữ hay gặp",
+              "text": "| Bổ ngữ | Nghĩa | Ví dụ |\n|---|---|---|\n| 完 wán | xong, hết | 吃完, 看完 |\n| 好 hǎo | xong và ổn | 做好, 准备好 |\n| 懂 dǒng | hiểu | 听懂, 看懂 |\n| 会 huì | biết làm | 学会 |\n| 到 dào | đạt được | 找到, 买到 |\n| 见 jiàn | thấy | 看见, 听见 |\n| 对 / 错 | đúng / sai | 写对, 说错 |\n| 晚 / 早 | muộn / sớm | 来晚, 到早 |",
+              "examples": [
+                {
+                  "hanzi": "对不起，我来晚了。",
+                  "pinyin": "Duìbuqǐ, wǒ láiwǎn le.",
+                  "meaning": "Xin lỗi, tôi đến muộn."
+                },
+                {
+                  "hanzi": "这个字你写错了。",
+                  "pinyin": "Zhège zì nǐ xiěcuò le.",
+                  "meaning": "Chữ này bạn viết sai rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định và câu hỏi",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "我还没做完作业。",
+                  "pinyin": "Wǒ hái méi zuòwán zuòyè.",
+                  "meaning": "Tôi chưa làm xong bài tập."
+                },
+                {
+                  "hanzi": "你听懂了吗？",
+                  "pinyin": "Nǐ tīngdǒng le ma?",
+                  "meaning": "Bạn nghe hiểu chưa?"
+                },
+                {
+                  "hanzi": "你吃完了没有？",
+                  "pinyin": "Nǐ chīwán le méiyǒu?",
+                  "meaning": "Bạn ăn xong chưa?"
+                }
+              ],
+              "notes": "Dùng **没**, bỏ 了. Chỉ dùng 不 trong câu điều kiện: 不做完不能走 (không làm xong thì không được về)."
+            },
+            {
+              "title": "完 và 好",
+              "text": "**做完** chỉ báo đã hết việc. **做好** thêm ý đã sẵn sàng, đạt yêu cầu.\n@cards: 看完 (kànwán) = xem xong | 听懂 (tīngdǒng) = nghe hiểu | 找到 (zhǎodào) = tìm thấy | 学会 (xuéhuì) = học được | 写错 (xiěcuò) = viết sai | 来晚 (láiwǎn) = đến muộn",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tân ngữ và 了 đứng sau cả cụm",
+              "text": "Động từ và bổ ngữ dính liền, không chen gì vào giữa.\n✗ 我看书完了。\n✓ 我看完书了。\n✗ 我吃了完饭。\n✓ 我吃完饭了。\n✗ 我听了，没懂听。\n✓ 我没听懂。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Khác tiếng Việt ở đâu",
+              "text": "Nhìn chung giống: \"ăn xong\", \"nghe hiểu\". Khác ở câu có tân ngữ: tiếng Việt nói \"đọc **sách** xong\", tiếng Trung là 看**完书**.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 他说得太快，我没听___。 | 完 | 懂* | 好 | Nghe mà không hiểu: 没听懂.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动词重叠（1）",
+          "title_vi": "Lặp động từ để nói nhẹ: 想一想, 休息休息",
+          "patterns": [],
+          "explanation": "| Kiểu động từ | Cách lặp | Ví dụ |\n|---|---|---|\n| Một chữ | A(一)A | 想想, 想一想 |\n| Hai chữ | ABAB | 休息休息 |\n| Tách được | AAB | 帮帮忙 |\nLặp động từ cho thấy việc làm nhanh, nhẹ hoặc làm thử, nên câu nhờ vả nghe mềm hơn.",
+          "examples": [
+            {
+              "hanzi": "你再想一想。",
+              "pinyin": "Nǐ zài xiǎng yi xiǎng.",
+              "meaning": "Bạn nghĩ lại xem."
+            },
+            {
+              "hanzi": "太累了，我们休息休息吧。",
+              "pinyin": "Tài lèi le, wǒmen xiūxi xiūxi ba.",
+              "meaning": "Mệt quá, mình nghỉ một lát đi."
+            },
+            {
+              "hanzi": "你能帮帮忙吗？",
+              "pinyin": "Nǐ néng bāngbang máng ma?",
+              "meaning": "Bạn giúp một tay được không?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Nhìn lại ba kiểu",
+              "text": "| Kiểu | Lặp thế nào | Thêm ví dụ |\n|---|---|---|\n| một chữ | AA, A一A | 问问, 试一试 |\n| hai chữ | ABAB | 介绍介绍, 准备准备 |\n| tách được | AAB | 见见面, 跑跑步, 洗洗手 |",
+              "examples": [
+                {
+                  "hanzi": "你给我们介绍介绍吧。",
+                  "pinyin": "Nǐ gěi wǒmen jièshào jièshào ba.",
+                  "meaning": "Bạn giới thiệu cho chúng tôi một chút đi."
+                },
+                {
+                  "hanzi": "吃饭以前洗洗手。",
+                  "pinyin": "Chīfàn yǐqián xǐxi shǒu.",
+                  "meaning": "Trước khi ăn thì rửa tay đi."
+                },
+                {
+                  "hanzi": "晚上我们去跑跑步吧。",
+                  "pinyin": "Wǎnshang wǒmen qù pǎopao bù ba.",
+                  "meaning": "Tối mình đi chạy bộ một chút đi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Chữ lặp đọc nhẹ",
+              "text": "Chữ thứ hai trong AA đọc nhẹ: 看看 kànkan, 想想 xiǎngxiang. Chữ 一 ở giữa cũng đọc nhẹ.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Ba sắc thái",
+              "text": "- Nhờ vả lịch sự: 你帮帮我.\n- Làm thử: 你听听这首歌.\n- Việc thoải mái hằng ngày: 看看电视, 听听歌.\n@order: Bạn giới thiệu cho chúng tôi một chút đi. | 你 | 给我们 | 介绍 | 介绍 | 吧",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我们休休息息吧。|AABB là kiểu lặp của tính từ\n✓ 我们休息休息吧。\n✗ 你帮忙帮忙我吧。|帮忙 tách được, chỉ lặp 帮\n✓ 你帮帮忙吧。\n✗ 我想看看完这本书。|Đã có bổ ngữ thì không lặp\n✓ 我想看完这本书。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Lặp từ 见面 (gặp mặt). || 见见面 (jiànjian miàn)\n?? Lặp từ 学习. || 学习学习 (xuéxí xuéxí)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动词重叠（2）",
+          "title_vi": "Lặp động từ cho việc đã xảy ra: 看了看",
+          "patterns": [
+            "A + 了 + A",
+            "AB + 了 + 一下"
+          ],
+          "explanation": "Nếu hành động ngắn đó đã xảy ra, **了** (le) chen vào giữa: 看了看 (kàn le kàn), nhìn một cái. Động từ hai chữ thì thường dùng 了一下.",
+          "examples": [
+            {
+              "hanzi": "他看了看手机，没说话。",
+              "pinyin": "Tā kàn le kàn shǒujī, méi shuō huà.",
+              "meaning": "Anh ấy liếc điện thoại, không nói gì."
+            },
+            {
+              "hanzi": "我们在车站休息了一下。",
+              "pinyin": "Wǒmen zài chēzhàn xiūxi le yíxià.",
+              "meaning": "Chúng tôi nghỉ một lát ở bến xe."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Ba kiểu động từ",
+              "text": "| Kiểu | Chưa làm | Đã làm |\n|---|---|---|\n| một chữ | 看看 | 看了看 |\n| hai chữ | 休息休息 | 休息了一下 / 休息了休息 |\n| tách được | 帮帮忙 | 帮了帮忙 |",
+              "examples": [
+                {
+                  "hanzi": "她想了想，说：“好吧。”",
+                  "pinyin": "Tā xiǎngle xiǎng, shuō: “Hǎo ba.”",
+                  "meaning": "Cô ấy nghĩ một chút rồi nói: \"Thôi được.\""
+                },
+                {
+                  "hanzi": "他点了点头，没说话。",
+                  "pinyin": "Tā diǎnle diǎn tóu, méi shuōhuà.",
+                  "meaning": "Anh ấy gật đầu, không nói gì."
+                },
+                {
+                  "hanzi": "我昨天去帮了帮忙。",
+                  "pinyin": "Wǒ zuótiān qù bāngle bāng máng.",
+                  "meaning": "Hôm qua tôi đến giúp một tay."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hay gặp trong truyện kể",
+              "text": "Kiểu này nối các hành động ngắn liên tiếp: nhìn một cái, cười một cái, rồi đi.",
+              "examples": [
+                {
+                  "hanzi": "爷爷看了看手表，笑了笑。",
+                  "pinyin": "Yéye kànle kàn shǒubiǎo, xiàole xiào.",
+                  "meaning": "Ông nhìn đồng hồ rồi cười."
+                }
+              ],
+              "notes": "@time: Trước hết = **看了看** (kànle kàn), nhìn một cái | Rồi = **想了想** (xiǎngle xiǎng), nghĩ một chút | Sau cùng = **笑了笑** (xiàole xiào), cười một cái"
+            },
+            {
+              "title": "看了看 và 看了一下",
+              "text": "Nghĩa như nhau. 一下 dùng được với mọi động từ, nên khi chưa chắc thì chọn 一下.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他看看了手机。|了 chen vào giữa\n✓ 他看了看手机。\n✗ 他看了一看手机。|Đã có 了 thì bỏ 一\n✓ 他看了看手机。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Đổi sang việc đã xảy ra: 他听听，没懂。 || 他听了听，没懂。 (Tā tīngle tīng, méi dǒng.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“对了”",
+          "title_vi": "Mẹo nhỏ: 对了 là \"à, phải rồi\"",
+          "patterns": [
+            "对了， + điều chợt nhớ ra"
+          ],
+          "explanation": "**对了** (duì le) đứng đầu câu khi bỗng nhớ ra một chuyện khác cần nói, không phải khen ai nói đúng.",
+          "examples": [
+            {
+              "hanzi": "对了，你明天几点来？",
+              "pinyin": "Duì le, nǐ míngtiān jǐ diǎn lái?",
+              "meaning": "À phải rồi, mai mấy giờ bạn đến?"
+            },
+            {
+              "hanzi": "对了，我的手机呢？",
+              "pinyin": "Duì le, wǒ de shǒujī ne?",
+              "meaning": "À, điện thoại của tôi đâu nhỉ?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Khi nào nói 对了",
+              "text": "Bạn đang nói chuyện A, chợt nhớ chuyện B. Nói **对了** để chuyển, người nghe không bị hẫng.\n{{A：明天见！|A: Míngtiān jiàn!|A: Mai gặp nhé!}}\n{{B：好。对了，你的电话号码是多少？|B: Hǎo. Duì le, nǐ de diànhuà hàomǎ shì duōshao?|B: Ừ. À đúng rồi, số điện thoại của bạn là bao nhiêu?}}",
+              "examples": [
+                {
+                  "hanzi": "对了，今天是妈妈的生日！",
+                  "pinyin": "Duì le, jīntiān shì māma de shēngrì!",
+                  "meaning": "À đúng rồi, hôm nay sinh nhật mẹ!"
+                }
+              ],
+              "notes": "@key: 对 là \"đúng\". 对了 ở đầu câu là \"à, nhớ ra rồi\"."
+            },
+            {
+              "title": "Phân biệt các chữ 对",
+              "text": "| Câu | Nghĩa |\n|---|---|\n| 对。 | đúng, vâng |\n| 对了，…… | à này, phải rồi |\n| 你说对了。 | bạn nói đúng rồi |\n| 对不起 | xin lỗi |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ A：你是学生吗？ B：对了。|Xác nhận thì chỉ cần 对\n✓ A：你是学生吗？ B：对。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Bạn chợt nhớ phải hỏi \"Vé mua chưa?\" || 对了，票买了吗？ (Duì le, piào mǎi le ma?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 4,
+      "title": "你穿红色的很好看",
+      "title_pinyin": "nǐ chuān hóngsè de hěn hǎokàn",
+      "title_vi": "Con mặc đồ màu đỏ rất đẹp",
+      "point_count": 3,
+      "points": [
+        {
+          "title": "动态助词“过”",
+          "title_vi": "过: đã từng",
+          "patterns": [
+            "Động từ + 过 + tân ngữ",
+            "没 + động từ + 过 + tân ngữ"
+          ],
+          "explanation": "**过** (guo) sau động từ nói về trải nghiệm: đã từng làm, ít nhất một lần. Khi phủ định bằng 没 thì vẫn **giữ** 过, khác với 了.",
+          "examples": [
+            {
+              "hanzi": "我去过北京。",
+              "pinyin": "Wǒ qùguo Běijīng.",
+              "meaning": "Tôi từng đến Bắc Kinh."
+            },
+            {
+              "hanzi": "你吃过中国菜吗？",
+              "pinyin": "Nǐ chīguo Zhōngguó cài ma?",
+              "meaning": "Bạn đã ăn món Trung Quốc bao giờ chưa?"
+            },
+            {
+              "hanzi": "我没看过这个电影。",
+              "pinyin": "Wǒ méi kànguo zhège diànyǐng.",
+              "meaning": "Tôi chưa xem phim này bao giờ."
+            }
+          ],
+          "notes": "> 💡 **去了北京**: đã đi, có thể vẫn đang ở đó. **去过北京**: từng đi và đã về.",
+          "sections": [
+            {
+              "title": "Hỏi và trả lời",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你坐过飞机吗？",
+                  "pinyin": "Nǐ zuòguo fēijī ma?",
+                  "meaning": "Bạn đi máy bay bao giờ chưa?"
+                },
+                {
+                  "hanzi": "坐过，我坐过两次。",
+                  "pinyin": "Zuòguo, wǒ zuòguo liǎng cì.",
+                  "meaning": "Đi rồi, tôi đi hai lần."
+                },
+                {
+                  "hanzi": "你去过上海没有？",
+                  "pinyin": "Nǐ qùguo Shànghǎi méiyǒu?",
+                  "meaning": "Bạn từng đến Thượng Hải chưa?"
+                }
+              ],
+              "notes": "Trả lời ngắn: **去过** / **没去过**. \"Chưa từng\" có thể nói **还没……过** hoặc mạnh hơn là **从来没……过**."
+            },
+            {
+              "title": "过 và 了",
+              "text": "| | 过 | 了 |\n|---|---|---|\n| Ý | có kinh nghiệm | việc đã hoàn thành |\n| Phủ định | 没去**过** (giữ) | 没去 (bỏ 了) |\n| Còn kéo dài không | đã kết thúc | không nói rõ |\n| Đi với | 以前, 几次 | 昨天, 刚才 |",
+              "examples": [
+                {
+                  "hanzi": "我学过法语，现在都忘了。",
+                  "pinyin": "Wǒ xuéguo Fǎyǔ, xiànzài dōu wàng le.",
+                  "meaning": "Tôi từng học tiếng Pháp, giờ quên hết rồi."
+                }
+              ],
+              "notes": "@key: 了 bỏ đi khi phủ định, 过 thì giữ lại: 没去, 没去过."
+            },
+            {
+              "title": "Vị trí của 过",
+              "text": "Ngay sau động từ. Với từ tách được, 过 chen vào giữa: 见**过**面, 游**过**泳. Có hai động từ thì đặt ở động từ thứ hai.",
+              "examples": [
+                {
+                  "hanzi": "我去中国旅游过。",
+                  "pinyin": "Wǒ qù Zhōngguó lǚyóuguo.",
+                  "meaning": "Tôi từng đi du lịch Trung Quốc."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我不去过北京。\n✓ 我没去过北京。\n✗ 我去北京过。\n✓ 我去过北京。\n✗ 我昨天八点吃过饭。|Có thời điểm cụ thể thì dùng 了\n✓ 我昨天八点吃了饭。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Tôi chưa từng ăn vịt quay Bắc Kinh.\" || 我没吃过北京烤鸭。 (Wǒ méi chīguo Běijīng kǎoyā.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "因果复句“因为……，所以……”",
+          "title_vi": "因为……，所以……: vì … nên …",
+          "patterns": [
+            "因为 + lý do, + 所以 + kết quả"
+          ],
+          "explanation": "**因为** (yīnwèi) nêu lý do, **所以** (suǒyǐ) nêu kết quả. Có thể dùng cả hai hoặc bỏ bớt một.",
+          "examples": [
+            {
+              "hanzi": "因为下雨，所以我没出去。",
+              "pinyin": "Yīnwèi xià yǔ, suǒyǐ wǒ méi chūqù.",
+              "meaning": "Vì trời mưa nên tôi không ra ngoài."
+            },
+            {
+              "hanzi": "我买了这条裤子，因为颜色很好看。",
+              "pinyin": "Wǒ mǎi le zhè tiáo kùzi, yīnwèi yánsè hěn hǎokàn.",
+              "meaning": "Tôi mua cái quần này, vì màu rất đẹp."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Bốn cách ghép",
+              "text": "| Mẫu | Ví dụ |\n|---|---|\n| 因为 A，所以 B | 因为下雨，所以我没去 |\n| 因为 A，B | 因为下雨，我没去 |\n| A，所以 B | 下雨了，所以我没去 |\n| B，因为 A | 我没去，因为下雨了 |\nCách thứ tư nêu kết quả trước, lý do thêm vào sau.",
+              "examples": [
+                {
+                  "hanzi": "我很累，所以想早点儿睡觉。",
+                  "pinyin": "Wǒ hěn lèi, suǒyǐ xiǎng zǎo diǎnr shuìjiào.",
+                  "meaning": "Tôi rất mệt nên muốn ngủ sớm một chút."
+                },
+                {
+                  "hanzi": "因为路太远，我们打车去了。",
+                  "pinyin": "Yīnwèi lù tài yuǎn, wǒmen dǎchē qù le.",
+                  "meaning": "Vì đường quá xa, chúng tôi bắt taxi đi."
+                }
+              ],
+              "notes": "@order: Vì trời mưa nên tôi không ra ngoài. | 因为 | 下雨 | 所以 | 我 | 没出去"
+            },
+            {
+              "title": "Hỏi và trả lời lý do",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你为什么不吃？",
+                  "pinyin": "Nǐ wèi shénme bù chī?",
+                  "meaning": "Sao bạn không ăn?"
+                },
+                {
+                  "hanzi": "因为我不饿。",
+                  "pinyin": "Yīnwèi wǒ bú è.",
+                  "meaning": "Vì tôi không đói."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Chủ ngữ đặt ở đâu",
+              "text": "Hai vế cùng chủ ngữ: chủ ngữ đứng trước hoặc sau 因为 đều được. Khác chủ ngữ: 因为 đứng đầu vế, chủ ngữ sau.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 所以下雨，因为我没去。|Đảo nhầm hai từ\n✓ 因为下雨，所以我没去。\n✗ 我没去，所以下雨了。\n✓ 我没去，因为下雨了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 这条裤子太贵了，___我没买。 | 因为 | 所以* | 但是 | Không mua là kết quả nên dùng 所以.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "“的”字短语",
+          "title_vi": "Cụm 的 thay cho danh từ",
+          "patterns": [
+            "Tính từ / đại từ / động từ + 的"
+          ],
+          "explanation": "Khi người nghe đã biết đang nói về vật gì, bỏ danh từ đi và chỉ giữ **的**: \"cái màu đỏ\", \"cái của tôi\", \"đồ ăn\".",
+          "examples": [
+            {
+              "hanzi": "我喜欢红色的。",
+              "pinyin": "Wǒ xǐhuan hóngsè de.",
+              "meaning": "Tôi thích cái màu đỏ."
+            },
+            {
+              "hanzi": "这个书包是我妹妹的。",
+              "pinyin": "Zhège shūbāo shì wǒ mèimei de.",
+              "meaning": "Cái cặp này là của em gái tôi."
+            },
+            {
+              "hanzi": "桌子上有吃的，也有喝的。",
+              "pinyin": "Zhuōzi shang yǒu chī de, yě yǒu hē de.",
+              "meaning": "Trên bàn có đồ ăn, cũng có đồ uống."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Bốn kiểu cụm 的",
+              "text": "| Trước 的 | Ví dụ | Nghĩa |\n|---|---|---|\n| đại từ, người | 我的, 妈妈的 | cái của tôi, của mẹ |\n| tính từ | 白色的, 新的 | cái màu trắng, cái mới |\n| động từ | 吃的, 喝的 | đồ ăn, đồ uống |\n| cả câu nhỏ | 我买的 | cái tôi mua |",
+              "examples": [
+                {
+                  "hanzi": "白色的好看，还是绿色的好看？",
+                  "pinyin": "Báisè de hǎokàn, háishi lǜsè de hǎokàn?",
+                  "meaning": "Cái màu trắng đẹp hay cái màu xanh đẹp?"
+                },
+                {
+                  "hanzi": "这些都是我做的。",
+                  "pinyin": "Zhèxiē dōu shì wǒ zuò de.",
+                  "meaning": "Những cái này đều do tôi làm."
+                },
+                {
+                  "hanzi": "家里没有喝的了。",
+                  "pinyin": "Jiā li méiyǒu hē de le.",
+                  "meaning": "Nhà hết đồ uống rồi."
+                }
+              ],
+              "notes": "@family: 的 (de) = cái, thứ, người | 吃的 (chī de) = đồ ăn | 喝的 (hē de) = đồ uống | 红的 (hóng de) = cái màu đỏ | 我的 (wǒ de) = cái của tôi"
+            },
+            {
+              "title": "Chỉ người",
+              "text": "Động từ + 的 còn chỉ người làm nghề: 开车的 (người lái xe), 卖菜的 (người bán rau). Cách nói này suồng sã, trước mặt nên gọi 师傅 (shīfu).",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Khi mua hàng",
+              "text": "{{A：您要大的还是小的？|A: Nín yào dà de háishi xiǎo de?|A: Anh lấy cái to hay cái nhỏ?}}\n{{B：小的，要红色的。|B: Xiǎo de, yào hóngsè de.|B: Cái nhỏ, màu đỏ.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我喜欢红色。|Đúng nếu nói thích màu đỏ, sai nếu muốn nói \"cái màu đỏ\"\n✓ 我喜欢红色的。\n✗ 这本书是我。\n✓ 这本书是我的。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Có đồ ăn không?\" || 有吃的吗？ (Yǒu chī de ma?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 5,
+      "title": "第一次去中国朋友家",
+      "title_pinyin": "dì-yī cì qù Zhōngguó péngyou jiā",
+      "title_vi": "Lần đầu đến thăm nhà bạn người Trung Quốc",
+      "point_count": 3,
+      "points": [
+        {
+          "title": "简单趋向补语（1）",
+          "title_vi": "Bổ ngữ xu hướng: 上来, 回去",
+          "patterns": [
+            "Động từ + 来 / 去"
+          ],
+          "explanation": "**来** (lái) là hướng **về phía** người nói, **去** (qù) là hướng **rời xa** người nói. Chọn chữ nào tùy người nói đang đứng ở đâu.",
+          "examples": [
+            {
+              "hanzi": "你快进来吧！",
+              "pinyin": "Nǐ kuài jìnlái ba!",
+              "meaning": "Bạn mau vào đây đi!"
+            },
+            {
+              "hanzi": "爷爷下去了。",
+              "pinyin": "Yéye xiàqù le.",
+              "meaning": "Ông đi xuống rồi."
+            }
+          ],
+          "notes": "| | 来: về phía tôi | 去: rời xa tôi |\n|---|---|---|\n| 进 | 进来: vào đây | 进去: vào trong đó |\n| 上 | 上来: lên đây | 上去: lên đó |\n| 回 | 回来: về đây | 回去: về đó |",
+          "sections": [
+            {
+              "title": "Đủ bộ hướng",
+              "text": "| | 上 | 下 | 进 | 出 | 回 | 过 | 起 |\n|---|---|---|---|---|---|---|---|\n| 来 | 上来 | 下来 | 进来 | 出来 | 回来 | 过来 | 起来 |\n| 去 | 上去 | 下去 | 进去 | 出去 | 回去 | 过去 | không có |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Chọn 来 hay 去",
+              "text": "Hỏi: người nói đang ở **đích** hay không? Ở đích thì dùng 来, không ở đích thì dùng 去.\n| Người nói | Câu |\n|---|---|\n| đang ở trên tầng | 你上**来**吧 |\n| đang ở dưới tầng | 你上**去**吧 |",
+              "examples": [
+                {
+                  "hanzi": "你在外面等什么？快进来！",
+                  "pinyin": "Nǐ zài wàimiàn děng shénme? Kuài jìnlai!",
+                  "meaning": "Bạn đợi gì ngoài đó? Mau vào đây!"
+                },
+                {
+                  "hanzi": "我现在过去，你等我一下。",
+                  "pinyin": "Wǒ xiànzài guòqu, nǐ děng wǒ yíxià.",
+                  "meaning": "Giờ tôi qua đó, bạn đợi tôi chút."
+                },
+                {
+                  "hanzi": "妈妈还没回来。",
+                  "pinyin": "Māma hái méi huílai.",
+                  "meaning": "Mẹ vẫn chưa về."
+                }
+              ],
+              "notes": "@opposite: 进来 (jìnlai) = vào đây, ngược với 出去 | 上来 (shànglai) = lên đây, ngược với 下去 | 回来 (huílai) = về đây, ngược với 回去"
+            },
+            {
+              "title": "Động từ khác + 来 / 去",
+              "text": "带来 (mang đến), 带去 (mang đi), 拿来 (cầm lại đây), 送去 (gửi đến đó).",
+              "examples": [
+                {
+                  "hanzi": "明天把书带来。",
+                  "pinyin": "Míngtiān bǎ shū dàilai.",
+                  "meaning": "Mai mang sách đến nhé."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 你快进去！|Người nói đang ở trong phòng\n✓ 你快进来！\n✗ 我不回来了昨天。\n✓ 我昨天没回来。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Bạn ở tầng dưới, bạn mình ở tầng trên. Gọi bạn xuống. || 你下来吧。 (Nǐ xiàlai ba.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "简单趋向补语（2）",
+          "title_vi": "Đặt tân ngữ ở đâu khi có 来, 去",
+          "patterns": [
+            "Động từ + nơi chốn + 来 / 去",
+            "Động từ + đồ vật + 来 / 去"
+          ],
+          "explanation": "Tân ngữ là **nơi chốn** thì bắt buộc đứng **trước** 来 / 去. Tân ngữ là **đồ vật** thì đứng trước hay sau đều được.",
+          "examples": [
+            {
+              "hanzi": "他回学校去了。",
+              "pinyin": "Tā huí xuéxiào qù le.",
+              "meaning": "Anh ấy về trường rồi."
+            },
+            {
+              "hanzi": "我给奶奶买来了一些水果。",
+              "pinyin": "Wǒ gěi nǎinai mǎilái le yìxiē shuǐguǒ.",
+              "meaning": "Tôi mua về cho bà ít trái cây."
+            }
+          ],
+          "notes": "✗ 我想回去家。\n✓ 我想回家去。|家 là nơi chốn nên đứng trước 去",
+          "sections": [
+            {
+              "title": "Hai loại tân ngữ",
+              "text": "| Tân ngữ | Vị trí | Ví dụ |\n|---|---|---|\n| nơi chốn | **trước** 来 / 去 (bắt buộc) | 上楼去, 回学校来 |\n| đồ vật, việc chưa làm | trước 来 / 去 | 带一本书来 |\n| đồ vật, việc đã làm | trước hoặc sau | 带来了一本书 / 带了一本书来 |",
+              "examples": [
+                {
+                  "hanzi": "外面冷，快进房间来。",
+                  "pinyin": "Wàimiàn lěng, kuài jìn fángjiān lai.",
+                  "meaning": "Bên ngoài lạnh, vào phòng mau."
+                },
+                {
+                  "hanzi": "明天你带一点儿水果来吧。",
+                  "pinyin": "Míngtiān nǐ dài yìdiǎnr shuǐguǒ lai ba.",
+                  "meaning": "Mai bạn mang ít hoa quả đến nhé."
+                },
+                {
+                  "hanzi": "朋友送来了一个大蛋糕。",
+                  "pinyin": "Péngyou sònglaile yí ge dà dàngāo.",
+                  "meaning": "Bạn gửi đến một cái bánh kem to."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "了 đặt ở đâu",
+              "text": "- Đồ vật đứng sau: 了 theo sau 来 / 去: 带来**了**一本书.\n- Nơi chốn: 了 ở cuối câu: 他回家去**了**.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Vì sao nơi chốn đứng giữa",
+              "text": "Nơi chốn là đích của 上, 下, 进, 出, 回, nên dính với các động từ này trước, rồi mới đến 来 / 去 cho biết hướng.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他进来教室了。\n✓ 他进教室来了。\n✗ 奶奶上去楼了。\n✓ 奶奶上楼去了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 他 (tā) = anh ấy | 回 (huí) = về | 学校 (xuéxiào) = trường | 去 (qù) = đi (xa người nói) | 了 (le) = rồi",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Ông đã xuống tầng rồi. | 爷爷 | 下 | 楼 | 去 | 了",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "固定格式“都……了”",
+          "title_vi": "都……了: đã … rồi",
+          "patterns": [
+            "都 + thời gian / số lượng + 了"
+          ],
+          "explanation": "**都……了** (dōu … le) cho thấy người nói thấy đã muộn, đã nhiều hoặc đã lâu: \"đã … rồi đấy!\". Chữ 都 ở đây không nghĩa là \"đều\".",
+          "examples": [
+            {
+              "hanzi": "都十点了，你还不起床？",
+              "pinyin": "Dōu shí diǎn le, nǐ hái bù qǐchuáng?",
+              "meaning": "Đã 10 giờ rồi, con còn chưa dậy à?"
+            },
+            {
+              "hanzi": "都等了一个小时了，他还没来。",
+              "pinyin": "Dōu děng le yí ge xiǎoshí le, tā hái méi lái.",
+              "meaning": "Đợi cả tiếng đồng hồ rồi mà anh ấy chưa đến."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Ba thứ đứng giữa 都 và 了",
+              "text": "| Loại | Ví dụ | Hàm ý |\n|---|---|---|\n| giờ giấc | 都十二点了 | muộn lắm rồi |\n| tuổi, số lượng | 都三十岁了 | nhiều rồi, lớn rồi |\n| khoảng thời gian | 都三天了 | lâu lắm rồi |\n| danh từ có thứ tự | 都大学生了 | đã đến bậc đó rồi |",
+              "examples": [
+                {
+                  "hanzi": "都冬天了，你还穿这么少？",
+                  "pinyin": "Dōu dōngtiān le, nǐ hái chuān zhème shǎo?",
+                  "meaning": "Mùa đông rồi mà bạn vẫn mặc ít thế?"
+                },
+                {
+                  "hanzi": "他都七十岁了，还每天跑步。",
+                  "pinyin": "Tā dōu qīshí suì le, hái měi tiān pǎobù.",
+                  "meaning": "Ông ấy bảy mươi tuổi rồi mà ngày nào cũng chạy bộ."
+                }
+              ],
+              "notes": "Vế sau thường có **还** (vẫn) hoặc **怎么还不** (sao vẫn chưa).\n@pick: ___十一点了，你怎么还不睡？ | 才 | 都* | 就要 | Thấy muộn và giục người kia thì dùng 都……了."
+            },
+            {
+              "title": "都……了 và 已经……了",
+              "text": "| | 已经……了 | 都……了 |\n|---|---|---|\n| Nghĩa | đã … rồi | đã … rồi đấy! |\n| Giọng | báo tin | ngạc nhiên, sốt ruột, trách |\nGhép được cả hai: 都已经十点了.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 都十点，你还不起床？|Thiếu 了\n✓ 都十点了，你还不起床？\n✗ 他都来了。|Câu này nghe thành \"họ đều đến\" hoặc \"đến cả anh ấy cũng đến\"\n✓ 他已经来了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Giục bạn: \"Tám giờ rồi, sao bạn vẫn chưa đi?\" || 都八点了，你怎么还不走？ (Dōu bā diǎn le, nǐ zěnme hái bù zǒu?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 6,
+      "title": "小雪，生日快乐！",
+      "title_pinyin": "Xiǎoxuě, shēngrì kuàilè!",
+      "title_vi": "Chúc mừng sinh nhật Tiểu Tuyết!",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "形容词重叠",
+          "title_vi": "Lặp tính từ: 大大的, 漂漂亮亮",
+          "patterns": [
+            "A → AA + 的",
+            "AB → AABB + 的"
+          ],
+          "explanation": "Lặp tính từ làm hình ảnh rõ và đáng yêu hơn, mức độ cũng tăng lên. Đã lặp rồi thì không thêm **很** nữa.",
+          "examples": [
+            {
+              "hanzi": "她的眼睛大大的。",
+              "pinyin": "Tā de yǎnjing dàdà de.",
+              "meaning": "Mắt cô ấy to tròn."
+            },
+            {
+              "hanzi": "孩子们穿得漂漂亮亮的。",
+              "pinyin": "Háizimen chuān de piàopiaoliàngliàng de.",
+              "meaning": "Bọn trẻ mặc đồ thật xinh đẹp."
+            }
+          ],
+          "notes": "✗ 很长长的面条儿\n✓ 长长的面条儿",
+          "sections": [
+            {
+              "title": "Cách lặp",
+              "text": "| Tính từ | Lặp | Đọc |\n|---|---|---|\n| 高 | 高高的 | gāogāo de |\n| 长 | 长长的 | chángcháng de |\n| 高兴 | 高高兴兴 | gāogāoxìngxìng |\n| 干净 | 干干净净 | gāngānjìngjìng |\n| 舒服 | 舒舒服服 | shūshūfúfú |\n@scale: 高 (gāo) = cao | 很高 (hěn gāo) = rất cao | 高高的 (gāogāo de) = cao cao, có hình ảnh",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Đứng ở đâu trong câu",
+              "text": "- Trước danh từ: 长长的头发 (mái tóc dài dài).\n- Làm vị ngữ, thêm 的: 他个子高高的.\n- Trước động từ, thêm 地: 高高兴兴地回家.\n- Sau 得: 洗得干干净净的.",
+              "examples": [
+                {
+                  "hanzi": "他有一双大大的眼睛。",
+                  "pinyin": "Tā yǒu yì shuāng dàdà de yǎnjing.",
+                  "meaning": "Cậu bé có đôi mắt to tròn."
+                },
+                {
+                  "hanzi": "孩子们高高兴兴地去学校了。",
+                  "pinyin": "Háizimen gāogāoxìngxìng de qù xuéxiào le.",
+                  "meaning": "Bọn trẻ vui vẻ đến trường."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Từ nào không lặp",
+              "text": "Không phải tính từ hai chữ nào cũng lặp được. 重要, 有名, 便宜, 好看 không có dạng AABB.\n✗ 这件衣服便便宜宜的。\n✓ 这件衣服很便宜。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 她很漂漂亮亮。\n✓ 她漂漂亮亮的。\n✗ 不高高的|Dạng lặp không phủ định\n✓ 不高\n✗ 高兴高兴地回家|Tính từ lặp kiểu AABB\n✓ 高高兴兴地回家",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Lặp từ 快乐. || 快快乐乐 (kuàikuàilèlè)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "固定短语“什么的”",
+          "title_vi": "什么的: vân vân",
+          "patterns": [
+            "A、B、C + 什么的"
+          ],
+          "explanation": "Kể vài thứ rồi thêm **什么的** (shénme de) để nói \"đại loại thế\", \"vân vân\". Chỉ dùng khi nói chuyện.",
+          "examples": [
+            {
+              "hanzi": "我买了鱼、肉、水果什么的。",
+              "pinyin": "Wǒ mǎi le yú, ròu, shuǐguǒ shénme de.",
+              "meaning": "Tôi mua cá, thịt, trái cây các thứ."
+            },
+            {
+              "hanzi": "晚上我看看书、听听歌什么的。",
+              "pinyin": "Wǎnshang wǒ kànkan shū, tīngting gē shénme de.",
+              "meaning": "Buổi tối tôi đọc sách, nghe nhạc này nọ."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Kể mấy thứ là đủ",
+              "text": "Thường kể **hai đến ba** thứ cùng loại rồi 什么的. Giữa các thứ dùng dấu **、**.",
+              "examples": [
+                {
+                  "hanzi": "我喜欢打球、跑步什么的。",
+                  "pinyin": "Wǒ xǐhuan dǎ qiú, pǎobù shénme de.",
+                  "meaning": "Tôi thích chơi bóng, chạy bộ, đại loại thế."
+                },
+                {
+                  "hanzi": "超市里有牛奶、面包、鸡蛋什么的。",
+                  "pinyin": "Chāoshì li yǒu niúnǎi, miànbāo, jīdàn shénme de.",
+                  "meaning": "Trong siêu thị có sữa, bánh mì, trứng, vân vân."
+                }
+              ],
+              "notes": "@pick: Câu nào hợp khi nói chuyện? | 我买了鱼、肉什么的。* | 我买了什么的鱼。 | 我什么的买了鱼。 | 什么的 đứng sau cùng danh sách."
+            },
+            {
+              "title": "什么的 và 等",
+              "text": "| | 什么的 | 等 (děng) |\n|---|---|---|\n| Dùng khi | nói chuyện | viết, trang trọng |\n| Chỉ người | không lịch sự | được |\n| Vị trí | sau cùng | sau danh sách, có thể thêm danh từ |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Dấu 、 và dấu ，",
+              "text": "Dấu **、** (顿号, dùnhào) nối các thứ trong danh sách. Tiếng Việt dùng dấu phẩy cho cả hai việc, tiếng Trung tách riêng.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我买了鱼、肉和什么的。|Không thêm 和\n✓ 我买了鱼、肉什么的。\n✗ 我认识王老师、李老师什么的。|Không dùng cho người mình kính trọng\n✓ 我认识王老师、李老师他们。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Tôi mua áo, quần, vân vân.\" || 我买了衣服、裤子什么的。 (Wǒ mǎile yīfu, kùzi shénme de.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "结构助词“地”",
+          "title_vi": "地: làm việc gì một cách thế nào",
+          "patterns": [
+            "Tính từ + 地 + động từ"
+          ],
+          "explanation": "**地** ở đây đọc là **de**, nối cách làm với động từ đứng sau: \"vui vẻ nói\", \"từ từ ăn\".",
+          "examples": [
+            {
+              "hanzi": "她高兴地说：“谢谢！”",
+              "pinyin": "Tā gāoxìng de shuō: \"Xièxie!\"",
+              "meaning": "Cô ấy vui vẻ nói: \"Cảm ơn!\""
+            },
+            {
+              "hanzi": "别忙，慢慢地吃。",
+              "pinyin": "Bié máng, mànmàn de chī.",
+              "meaning": "Đừng vội, cứ từ từ ăn."
+            }
+          ],
+          "notes": "> 💡 Ba chữ cùng đọc là de: **的** đứng trước danh từ, **地** đứng trước động từ, **得** đứng sau động từ.",
+          "sections": [
+            {
+              "title": "Phần đứng trước 地",
+              "text": "| Loại | Ví dụ |\n|---|---|\n| tính từ hai chữ | 高兴地说, 认真地学 |\n| có phó từ mức độ | 很快地走了 |\n| tính từ lặp | 慢慢地走, 高高兴兴地玩儿 |",
+              "examples": [
+                {
+                  "hanzi": "他认真地听老师说话。",
+                  "pinyin": "Tā rènzhēn de tīng lǎoshī shuōhuà.",
+                  "meaning": "Cậu ấy chăm chú nghe thầy nói."
+                },
+                {
+                  "hanzi": "她笑着，慢慢地走过来。",
+                  "pinyin": "Tā xiàozhe, mànmàn de zǒu guòlai.",
+                  "meaning": "Cô ấy cười, từ từ bước lại."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Tính từ một chữ không cần 地",
+              "text": "快走 (đi nhanh lên), 多吃 (ăn nhiều vào), 早来 (đến sớm). Dạng lặp như 慢慢 có thể bỏ 地 khi nói.",
+              "examples": [
+                {
+                  "hanzi": "你慢慢吃，不要忙。",
+                  "pinyin": "Nǐ mànmàn chī, bú yào máng.",
+                  "meaning": "Bạn cứ từ từ ăn, đừng vội."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Ba chữ de",
+              "text": "| Chữ | Vị trí | Ví dụ |\n|---|---|---|\n| 的 | trước **danh từ** | 高兴的孩子: đứa trẻ vui vẻ |\n| 地 | trước **động từ** | 高兴地说: vui vẻ nói |\n| 得 | **sau** động từ | 说得很好: nói rất hay |\n@key: 的 trước danh từ, 地 trước động từ, 得 sau động từ.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "地 và 得 khác nhau thế nào",
+              "text": "地 tả **cách làm** hoặc tâm trạng lúc làm. 得 **đánh giá** kết quả.\n| Câu | Ý |\n|---|---|\n| 他很快地写完了 | viết với tốc độ nhanh |\n| 他写得很快 | nhận xét: anh ấy viết nhanh |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 她高兴的说。\n✓ 她高兴地说。\n✗ 她说高兴地。|Phần tả đứng trước động từ\n✓ 她高兴地说。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 他慢慢___走进教室。 | 的 | 地* | 得 | Đứng trước động từ 走 nên dùng 地.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：生日吃面条儿",
+          "title_vi": "Mẹo nhỏ: ăn mì ngày sinh nhật",
+          "patterns": [],
+          "explanation": "Sợi mì dài tượng trưng cho tuổi thọ dài, nên người Trung Quốc ăn mì trong ngày sinh nhật. Bát mì đó gọi là **长寿面** (chángshòumiàn), mì trường thọ.",
+          "examples": [
+            {
+              "hanzi": "今天是爷爷的生日，我们吃面条儿。",
+              "pinyin": "Jīntiān shì yéye de shēngrì, wǒmen chī miàntiáor.",
+              "meaning": "Hôm nay là sinh nhật ông, cả nhà ăn mì."
+            },
+            {
+              "hanzi": "祝您生日快乐！",
+              "pinyin": "Zhù nín shēngrì kuàilè!",
+              "meaning": "Chúc ông sinh nhật vui vẻ!"
+            }
+          ],
+          "notes": "> 🏮 Khi ăn mì trường thọ, người ta cố không cắn đứt sợi mì, để tuổi thọ cũng được dài như thế.",
+          "sections": [
+            {
+              "title": "Các món và câu chúc ngày sinh nhật",
+              "text": "| Món | Ý nghĩa |\n|---|---|\n| 长寿面 (chángshòumiàn) | sống lâu |\n| 蛋糕 (dàngāo) | bánh kem, theo kiểu phương Tây |\n| 鸡蛋 (jīdàn) | trứng, sự tròn đầy |",
+              "examples": [
+                {
+                  "hanzi": "祝你生日快乐！",
+                  "pinyin": "Zhù nǐ shēngrì kuàilè!",
+                  "meaning": "Chúc bạn sinh nhật vui vẻ!"
+                },
+                {
+                  "hanzi": "祝爷爷身体健康！",
+                  "pinyin": "Zhù yéye shēntǐ jiànkāng!",
+                  "meaning": "Chúc ông mạnh khỏe!"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Mẫu câu chúc",
+              "text": "**祝 + người + lời chúc**. Không cần chữ \"được\" như tiếng Việt.\n| Dịp | Lời chúc |\n|---|---|\n| sinh nhật | 生日快乐 |\n| năm mới | 新年快乐 |\n| đi đường | 一路平安 |\n| người lớn tuổi | 身体健康 |\n@cards: 生日快乐 (shēngrì kuàilè) = sinh nhật vui vẻ | 新年快乐 (xīnnián kuàilè) = năm mới vui vẻ | 身体健康 (shēntǐ jiànkāng) = mạnh khỏe | 一路平安 (yílù píng'ān) = thượng lộ bình an",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tặng quà nên tránh gì",
+              "text": "> 🏮 Người Trung Quốc tránh tặng **đồng hồ** (送钟 đồng âm với 送终, tiễn người mất) và tránh bổ đôi quả **lê** để chia nhau (分梨 đồng âm với 分离, chia lìa).",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi ngày sinh nhật",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你的生日是几月几号？",
+                  "pinyin": "Nǐ de shēngrì shì jǐ yuè jǐ hào?",
+                  "meaning": "Sinh nhật bạn là ngày mấy tháng mấy?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Chúc bà sinh nhật vui vẻ, lịch sự. || 奶奶，祝您生日快乐！ (Nǎinai, zhù nín shēngrì kuàilè!)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 7,
+      "title": "他篮球打得很好",
+      "title_pinyin": "tā lánqiú dǎ de hěn hǎo",
+      "title_vi": "Bạn ấy chơi bóng rổ rất hay",
+      "point_count": 3,
+      "points": [
+        {
+          "title": "紧缩复句“一……就……”",
+          "title_vi": "一……就……: vừa … là …",
+          "patterns": [
+            "一 + việc 1, + 就 + việc 2"
+          ],
+          "explanation": "Việc thứ nhất vừa xảy ra thì việc thứ hai theo ngay. Cũng dùng cho thói quen: \"hễ … là …\".",
+          "examples": [
+            {
+              "hanzi": "我一到家就给你打电话。",
+              "pinyin": "Wǒ yí dào jiā jiù gěi nǐ dǎ diànhuà.",
+              "meaning": "Tôi vừa về đến nhà là gọi cho bạn ngay."
+            },
+            {
+              "hanzi": "他一喝咖啡就睡不好。",
+              "pinyin": "Tā yì hē kāfēi jiù shuì bu hǎo.",
+              "meaning": "Anh ấy hễ uống cà phê là ngủ không ngon."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Một chủ ngữ và hai chủ ngữ",
+              "text": "| Kiểu | Mẫu | Ví dụ |\n|---|---|---|\n| cùng một người | A 一 + V1 + 就 + V2 | 他一下班就回家 |\n| hai người khác nhau | A 一 + V1，B 就 + V2 | 老师一说，我就懂了 |",
+              "examples": [
+                {
+                  "hanzi": "我一看就知道是你写的。",
+                  "pinyin": "Wǒ yí kàn jiù zhīdào shì nǐ xiě de.",
+                  "meaning": "Tôi vừa nhìn là biết bạn viết."
+                },
+                {
+                  "hanzi": "老师一进来，大家就不说话了。",
+                  "pinyin": "Lǎoshī yí jìnlai, dàjiā jiù bù shuōhuà le.",
+                  "meaning": "Thầy vừa vào là mọi người im ngay."
+                },
+                {
+                  "hanzi": "天一冷，他就生病。",
+                  "pinyin": "Tiān yì lěng, tā jiù shēngbìng.",
+                  "meaning": "Trời cứ lạnh là nó ốm."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hai nghĩa",
+              "text": "- **Vừa … là …**: một lần cụ thể. Vế sau thường có 了.\n- **Hễ … là …**: thói quen, quy luật. Không có 了.\n@time: Việc 1 = **一到家** (yí dào jiā), vừa về đến nhà | Ngay sau đó = **就睡觉** (jiù shuìjiào), là đi ngủ",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Vị trí của 一 và 就",
+              "text": "Cả hai đều đứng **ngay trước động từ**, sau chủ ngữ của vế mình.\n✗ 一老师说，就我懂了。\n✓ 老师一说，我就懂了。\n✗ 他一了下班就回家。\n✓ 他一下班就回家。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Đọc chữ 一",
+              "text": "Trước thanh 4 đọc **yí**: 一看 yí kàn, 一下班 yí xiàbān. Trước thanh 1, 2, 3 đọc **yì**: 一说 yì shuō, 一来 yì lái.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Tôi vừa về nhà là đi ngủ. | 我 | 一 | 回家 | 就 | 睡觉",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "状态补语（1）",
+          "title_vi": "得: làm việc gì thế nào",
+          "patterns": [
+            "Động từ + 得 + 很 + tính từ",
+            "Động từ + 得 + 不 + tính từ"
+          ],
+          "explanation": "**得** (de) đứng sau động từ để nhận xét việc đó được làm tốt hay kém, nhanh hay chậm. Chữ 不 đứng **sau** 得, trước tính từ.",
+          "examples": [
+            {
+              "hanzi": "她跑得很快。",
+              "pinyin": "Tā pǎo de hěn kuài.",
+              "meaning": "Cô ấy chạy rất nhanh."
+            },
+            {
+              "hanzi": "我昨天睡得不好。",
+              "pinyin": "Wǒ zuótiān shuì de bù hǎo.",
+              "meaning": "Hôm qua tôi ngủ không ngon."
+            }
+          ],
+          "notes": "✗ 他不跑得快。\n✓ 他跑得不快。",
+          "sections": [
+            {
+              "title": "Khẳng định, phủ định, câu hỏi",
+              "text": "| Loại | Mẫu | Ví dụ |\n|---|---|---|\n| Khẳng định | V + 得 + 很 + tính từ | 他说得很好 |\n| Phủ định | V + 得 + 不 + tính từ | 他说得不好 |\n| Hỏi 1 | V + 得 + tính từ + 吗 | 他说得好吗？ |\n| Hỏi 2 | V + 得 + A不A | 他说得好不好？ |\n| Hỏi 3 | V + 得 + 怎么样 | 他说得怎么样？ |",
+              "examples": [
+                {
+                  "hanzi": "你昨天睡得好吗？",
+                  "pinyin": "Nǐ zuótiān shuì de hǎo ma?",
+                  "meaning": "Hôm qua bạn ngủ ngon không?"
+                },
+                {
+                  "hanzi": "他今天来得很早。",
+                  "pinyin": "Tā jīntiān lái de hěn zǎo.",
+                  "meaning": "Hôm nay anh ấy đến rất sớm."
+                },
+                {
+                  "hanzi": "你说得不对。",
+                  "pinyin": "Nǐ shuō de bú duì.",
+                  "meaning": "Bạn nói không đúng."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Khen và đáp lại",
+              "text": "{{A：你的汉语说得真好！|A: Nǐ de Hànyǔ shuō de zhēn hǎo!|A: Bạn nói tiếng Trung giỏi thật!}}\n{{B：哪里哪里，还差得远呢。|B: Nǎli nǎli, hái chà de yuǎn ne.|B: Đâu có, còn kém xa lắm.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Vì sao không có 了",
+              "text": "Câu có 得 nhận xét cách làm, không báo việc đã xong. Dù là chuyện hôm qua cũng **không** thêm 了 sau động từ.\n✗ 他昨天跑了得很快。\n✓ 他昨天跑得很快。\n✗ 她跑很快。|Thiếu 得\n✓ 她跑得很快。\n✗ 你说的很好。|Viết nhầm 的\n✓ 你说得很好。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 她 (tā) = cô ấy | 跑 (pǎo) = chạy | 得 (de) = nối lời nhận xét | 很快 (hěn kuài) = rất nhanh",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Anh ấy ăn rất ít.\" || 他吃得很少。 (Tā chī de hěn shǎo.)\n?? Hỏi bạn thi thế nào. || 你考得怎么样？ (Nǐ kǎo de zěnmeyàng?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "状态补语（2）",
+          "title_vi": "得 khi động từ có tân ngữ",
+          "patterns": [
+            "Động từ + tân ngữ + động từ + 得 + tính từ",
+            "Tân ngữ + động từ + 得 + tính từ"
+          ],
+          "explanation": "得 phải dính liền sau động từ. Có tân ngữ thì **nhắc lại động từ** rồi mới thêm 得, hoặc đưa tân ngữ lên trước. Từ tách được như 游泳, 跑步 cũng làm vậy.",
+          "examples": [
+            {
+              "hanzi": "他打篮球打得很好。",
+              "pinyin": "Tā dǎ lánqiú dǎ de hěn hǎo.",
+              "meaning": "Anh ấy chơi bóng rổ rất giỏi."
+            },
+            {
+              "hanzi": "你汉字写得真漂亮。",
+              "pinyin": "Nǐ Hànzì xiě de zhēn piàoliang.",
+              "meaning": "Bạn viết chữ Hán đẹp thật."
+            },
+            {
+              "hanzi": "我游泳游得很慢。",
+              "pinyin": "Wǒ yóuyǒng yóu de hěn màn.",
+              "meaning": "Tôi bơi rất chậm."
+            }
+          ],
+          "notes": "✗ 他打篮球得很好。\n✓ 他篮球打得很好。",
+          "sections": [
+            {
+              "title": "Hai cách, một nghĩa",
+              "text": "| Cách | Mẫu | Ví dụ |\n|---|---|---|\n| nhắc lại động từ | V + O + V + 得 | 他说汉语说得很好 |\n| đưa tân ngữ lên | (V) O + V + 得 | 他汉语说得很好 |\n| thêm 的 | A 的 O + V + 得 | 他的汉语说得很好 |\nCách thứ hai và thứ ba gọn hơn, người bản ngữ hay dùng.",
+              "examples": [
+                {
+                  "hanzi": "姐姐唱歌唱得很好听。",
+                  "pinyin": "Jiějie chànggē chàng de hěn hǎotīng.",
+                  "meaning": "Chị hát rất hay."
+                },
+                {
+                  "hanzi": "你的字写得真漂亮。",
+                  "pinyin": "Nǐ de zì xiě de zhēn piàoliang.",
+                  "meaning": "Chữ bạn viết đẹp thật."
+                },
+                {
+                  "hanzi": "他足球踢得不太好。",
+                  "pinyin": "Tā zúqiú tī de bú tài hǎo.",
+                  "meaning": "Anh ấy đá bóng không giỏi lắm."
+                }
+              ],
+              "notes": "@key: 得 phải dính sau động từ. Có tân ngữ chen vào thì nói lại động từ."
+            },
+            {
+              "title": "Từ tách được",
+              "text": "游泳, 跑步, 睡觉, 唱歌, 跳舞, 说话 gồm động từ + tân ngữ, nên cũng phải nhắc lại chữ đầu: 游泳**游**得, 跑步**跑**得, 睡觉**睡**得.",
+              "examples": [
+                {
+                  "hanzi": "我跑步跑得很慢。",
+                  "pinyin": "Wǒ pǎobù pǎo de hěn màn.",
+                  "meaning": "Tôi chạy bộ rất chậm."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định",
+              "text": "不 vẫn đứng sau 得, không đứng trước động từ.",
+              "examples": [
+                {
+                  "hanzi": "我做菜做得不好。",
+                  "pinyin": "Wǒ zuò cài zuò de bù hǎo.",
+                  "meaning": "Tôi nấu ăn không giỏi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 她跳舞得很好。\n✓ 她跳舞跳得很好。\n✗ 他说得汉语很好。|得 không đứng trước tân ngữ\n✓ 他汉语说得很好。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Em trai tôi bơi rất nhanh. | 我弟弟 | 游泳 | 游 | 得 | 很快",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 8,
+      "title": "虽然你忘了，但是我记得",
+      "title_pinyin": "suīrán nǐ wàng le, dànshì wǒ jìde",
+      "title_vi": "Mặc dù em quên, nhưng anh vẫn nhớ",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "比较句（1）",
+          "title_vi": "So sánh hơn với 比",
+          "patterns": [
+            "A + 比 + B + tính từ"
+          ],
+          "explanation": "**比** (bǐ) là \"so với, hơn\": A hơn B về điều gì. Tính từ đứng cuối câu.",
+          "examples": [
+            {
+              "hanzi": "我哥哥比我高。",
+              "pinyin": "Wǒ gēge bǐ wǒ gāo.",
+              "meaning": "Anh trai tôi cao hơn tôi."
+            },
+            {
+              "hanzi": "这块手表比那块贵。",
+              "pinyin": "Zhè kuài shǒubiǎo bǐ nà kuài guì.",
+              "meaning": "Chiếc đồng hồ này đắt hơn chiếc kia."
+            }
+          ],
+          "notes": "✗ 我哥哥高比我。\n✓ 我哥哥比我高。|B đứng trước tính từ",
+          "sections": [
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 我哥哥 (wǒ gēge) = anh tôi | 比 (bǐ) = so với | 我 (wǒ) = tôi | 高 (gāo) = cao\nTiếng Việt: A **cao hơn** B. Tiếng Trung: A **so với B** cao.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi và phủ định",
+              "text": "| Loại | Ví dụ |\n|---|---|\n| Hỏi | 你比他高吗？ |\n| Hỏi ai hơn | 你们谁高？ |\n| Kém hơn | 我没有他高 |\nPhủ định của \"hơn\" thường là **没有**, không phải 不比 (bài 9 sẽ học kỹ).",
+              "examples": [
+                {
+                  "hanzi": "你比你姐姐高吗？",
+                  "pinyin": "Nǐ bǐ nǐ jiějie gāo ma?",
+                  "meaning": "Bạn có cao hơn chị bạn không?"
+                },
+                {
+                  "hanzi": "坐地铁比打车便宜。",
+                  "pinyin": "Zuò dìtiě bǐ dǎchē piányi.",
+                  "meaning": "Đi tàu điện rẻ hơn bắt taxi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Bỏ bớt chữ trùng",
+              "text": "Vế B giống vế A thì bỏ phần lặp, giữ lại 的.\n| Đầy đủ | Rút gọn |\n|---|---|\n| 我的手表比你的手表贵 | 我的手表比你的贵 |\n| 今天的天气比昨天的天气好 | 今天的天气比昨天好 |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我比他很高。|Câu có 比 không đi với 很\n✓ 我比他高。\n✗ 我高比他。\n✓ 我比他高。\n@key: A 比 B + tính từ. Không có 很, 非常, 真.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Hôm nay nóng hơn hôm qua. | 今天 | 比 | 昨天 | 热",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "比较句（2）",
+          "title_vi": "Còn … hơn với 还 và 更",
+          "patterns": [
+            "A + 比 + B + 还 / 更 + tính từ"
+          ],
+          "explanation": "B đã cao rồi, A **còn cao hơn**: thêm **还** (hái) hoặc **更** (gèng) trước tính từ. Các từ 很, 非常, 真 không dùng được trong câu có 比.",
+          "examples": [
+            {
+              "hanzi": "今天比昨天更冷。",
+              "pinyin": "Jīntiān bǐ zuótiān gèng lěng.",
+              "meaning": "Hôm nay còn lạnh hơn hôm qua."
+            },
+            {
+              "hanzi": "妹妹比姐姐还漂亮。",
+              "pinyin": "Mèimei bǐ jiějie hái piàoliang.",
+              "meaning": "Em gái còn xinh hơn cả chị."
+            }
+          ],
+          "notes": "✗ 今天比昨天很冷。\n✓ 今天比昨天更冷。",
+          "sections": [
+            {
+              "title": "还 và 更 khác nhau chỗ nào",
+              "text": "| | 更 | 还 |\n|---|---|---|\n| Nghĩa | càng … hơn | còn … hơn |\n| Giọng | so sánh bình thường | ngạc nhiên |\n| Không có 比 | được: 我更喜欢茶 | không dùng nghĩa này |",
+              "examples": [
+                {
+                  "hanzi": "我喜欢咖啡，更喜欢茶。",
+                  "pinyin": "Wǒ xǐhuan kāfēi, gèng xǐhuan chá.",
+                  "meaning": "Tôi thích cà phê, càng thích trà hơn."
+                },
+                {
+                  "hanzi": "他弟弟比他还高！",
+                  "pinyin": "Tā dìdi bǐ tā hái gāo!",
+                  "meaning": "Em trai anh ấy còn cao hơn cả anh ấy!"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Bậc thang mức độ",
+              "text": "@scale: 昨天冷 (zuótiān lěng) = hôm qua lạnh | 今天更冷 (jīntiān gèng lěng) = hôm nay lạnh hơn | 明天最冷 (míngtiān zuì lěng) = ngày mai lạnh nhất",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "B cũng phải có tính chất đó",
+              "text": "Nói 妹妹比姐姐**还**漂亮 nghĩa là chị **đã** đẹp rồi. Nếu chị không đẹp thì chỉ nói 妹妹比姐姐漂亮.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 今天比昨天真冷。\n✓ 今天比昨天更冷。\n✗ 今天比昨天冷更。|更 đứng trước tính từ\n✓ 今天比昨天更冷。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 这个比那个___贵。 | 很 | 非常 | 更* | Câu có 比 chỉ dùng được 更 hoặc 还.\n?? Nói \"Tôi càng thích mùa xuân hơn\", gợi ý 春天. || 我更喜欢春天。 (Wǒ gèng xǐhuan chūntiān.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "转折复句“虽然……，但是……”",
+          "title_vi": "虽然……，但是……: tuy … nhưng …",
+          "patterns": [
+            "虽然 + điều có thật, + 但是 + ý ngược lại"
+          ],
+          "explanation": "**虽然** (suīrán) thừa nhận một điều, **但是** (dànshì) đưa ra ý ngược với điều người ta chờ đợi. Có thể bỏ 虽然, còn 但是 thường phải giữ.",
+          "examples": [
+            {
+              "hanzi": "虽然很累，但是我很高兴。",
+              "pinyin": "Suīrán hěn lèi, dànshì wǒ hěn gāoxìng.",
+              "meaning": "Tuy rất mệt nhưng tôi rất vui."
+            },
+            {
+              "hanzi": "虽然饭馆不大，但是菜很好吃。",
+              "pinyin": "Suīrán fànguǎn bú dà, dànshì cài hěn hǎochī.",
+              "meaning": "Tuy quán không to nhưng món ăn rất ngon."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Chủ ngữ đứng ở đâu",
+              "text": "| Trường hợp | Ví dụ |\n|---|---|\n| Hai vế cùng chủ ngữ | **他**虽然累，但是很高兴 |\n| Hai vế khác chủ ngữ | 虽然**我**想去，但是**他**不想去 |",
+              "examples": [
+                {
+                  "hanzi": "她虽然很忙，但是每天都运动。",
+                  "pinyin": "Tā suīrán hěn máng, dànshì měi tiān dōu yùndòng.",
+                  "meaning": "Cô ấy tuy bận nhưng ngày nào cũng tập thể thao."
+                },
+                {
+                  "hanzi": "虽然下雨了，但是孩子们还在外面玩儿。",
+                  "pinyin": "Suīrán xià yǔ le, dànshì háizimen hái zài wàimiàn wánr.",
+                  "meaning": "Tuy trời mưa nhưng bọn trẻ vẫn chơi bên ngoài."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Từ thay cho 但是",
+              "text": "@same: 可是 (kěshì) = nhưng, hay dùng khi nói | 不过 (búguò) = có điều là, nhẹ hơn\nVế sau có thể thêm **还是** (vẫn) cho rõ ý: 虽然很贵，但是我**还是**买了.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nối thành một đoạn",
+              "text": "{{虽然我家离公司很远，但是坐地铁很快。|Suīrán wǒ jiā lí gōngsī hěn yuǎn, dànshì zuò dìtiě hěn kuài.|Tuy nhà tôi cách công ty rất xa nhưng đi tàu điện rất nhanh.}}\n{{虽然工作很累，但是同事们都很好。|Suīrán gōngzuò hěn lèi, dànshì tóngshìmen dōu hěn hǎo.|Tuy công việc mệt nhưng đồng nghiệp đều rất tốt.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 虽然很累，所以我很高兴。|所以 là \"nên\", ghép với 因为\n✓ 虽然很累，但是我很高兴。\n✗ 我累，虽然但是高兴。\n✓ 我虽然累，但是很高兴。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 虽然这件衣服很贵，___我很喜欢。 | 所以 | 因为 | 但是* | Hai ý ngược nhau thì dùng 但是.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“请”＝请客",
+          "title_vi": "Mẹo nhỏ: 请 là \"đãi, mời\"",
+          "patterns": [
+            "请 + người + 吃饭 / 看电影"
+          ],
+          "explanation": "Ngoài nghĩa \"xin mời\", **请** (qǐng) còn nghĩa là **khao, trả tiền** cho người khác.",
+          "examples": [
+            {
+              "hanzi": "今天我请你们喝咖啡。",
+              "pinyin": "Jīntiān wǒ qǐng nǐmen hē kāfēi.",
+              "meaning": "Hôm nay tôi khao các bạn cà phê."
+            },
+            {
+              "hanzi": "上次你请我，这次我请你。",
+              "pinyin": "Shàng cì nǐ qǐng wǒ, zhè cì wǒ qǐng nǐ.",
+              "meaning": "Lần trước bạn mời tôi, lần này tôi mời bạn."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Mời khách kiểu Trung Quốc",
+              "text": "{{A：今天我请客，你想吃什么？|A: Jīntiān wǒ qǐngkè, nǐ xiǎng chī shénme?|A: Hôm nay tôi mời, bạn muốn ăn gì?}}\n{{B：不好意思，上次也是你请的。|B: Bù hǎoyìsi, shàng cì yě shì nǐ qǐng de.|B: Ngại quá, lần trước cũng là bạn mời.}}\n{{A：没事，下次你请我。|A: Méishì, xià cì nǐ qǐng wǒ.|A: Không sao, lần sau bạn mời tôi.}}\n> 🏮 Người Trung Quốc thường một người trả cả bữa rồi lần sau đổi lượt. Chia đều tiền gọi là **AA制** (AA zhì), hay gặp ở người trẻ.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Các nghĩa của 请",
+              "text": "@family: 请 (qǐng) = mời, xin | 请坐 (qǐng zuò) = mời ngồi | 请问 (qǐngwèn) = xin hỏi | 请客 (qǐngkè) = mời khách, khao | 请假 (qǐngjià) = xin nghỉ",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Khi nào hiểu là \"trả tiền\"",
+              "text": "Sau 请 + người là 吃饭, 喝咖啡, 看电影 thì thường người mời trả tiền. Chỉ rủ đi cùng, mỗi người tự trả, thì nói **一起**: 我们一起去吃饭吧.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我请客你吃饭。|请客 đã có tân ngữ 客\n✓ 我请你吃饭。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Tối nay tôi mời mọi người xem phim.\" || 今天晚上我请大家看电影。 (Jīntiān wǎnshang wǒ qǐng dàjiā kàn diànyǐng.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 9,
+      "title": "我去买杯奶茶",
+      "title_pinyin": "wǒ qù mǎi bēi nǎichá",
+      "title_vi": "Em đi mua một cốc trà sữa",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "比较句（3）",
+          "title_vi": "Không bằng: A 没有 B …",
+          "patterns": [
+            "A + 没有 + B + 那么 / 这么 + tính từ",
+            "A + 有 + B + 那么 + tính từ + 吗？"
+          ],
+          "explanation": "Muốn nói A **không bằng** B thì dùng **没有** (méiyǒu), không nói 不比. Có thể thêm 那么 (nàme) hoặc 这么 (zhème) trước tính từ.",
+          "examples": [
+            {
+              "hanzi": "我没有他那么高。",
+              "pinyin": "Wǒ méiyǒu tā nàme gāo.",
+              "meaning": "Tôi không cao bằng anh ấy."
+            },
+            {
+              "hanzi": "坐公交车没有打车快。",
+              "pinyin": "Zuò gōngjiāochē méiyǒu dǎ chē kuài.",
+              "meaning": "Đi xe buýt không nhanh bằng đi taxi."
+            },
+            {
+              "hanzi": "你弟弟有你高吗？",
+              "pinyin": "Nǐ dìdi yǒu nǐ gāo ma?",
+              "meaning": "Em trai bạn có cao bằng bạn không?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Bốn mức so sánh",
+              "text": "| Ý | Mẫu | Ví dụ |\n|---|---|---|\n| A hơn B | A 比 B … | 我比他高 |\n| A không bằng B | A 没有 B … | 我没有他高 |\n| A bằng B không? | A 有 B … 吗 | 你有他高吗？ |\n| A giống B | A 跟 B 一样 … | 我跟他一样高 |",
+              "examples": [
+                {
+                  "hanzi": "这儿的冬天没有北京那么冷。",
+                  "pinyin": "Zhèr de dōngtiān méiyǒu Běijīng nàme lěng.",
+                  "meaning": "Mùa đông ở đây không lạnh bằng Bắc Kinh."
+                },
+                {
+                  "hanzi": "今天没有昨天热。",
+                  "pinyin": "Jīntiān méiyǒu zuótiān rè.",
+                  "meaning": "Hôm nay không nóng bằng hôm qua."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "这么 hay 那么",
+              "text": "B ở gần người nói hoặc ở hiện tại thì dùng **这么**. B ở xa hoặc ở quá khứ thì dùng **那么**. Bỏ cả hai cũng đúng.",
+              "examples": [
+                {
+                  "hanzi": "他没有你这么高。",
+                  "pinyin": "Tā méiyǒu nǐ zhème gāo.",
+                  "meaning": "Anh ấy không cao như bạn."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Vì sao không nói 不比",
+              "text": "| Câu | Nghĩa |\n|---|---|\n| 我没有他高 | tôi thấp hơn anh ấy |\n| 我不比他高 | tôi không cao hơn, có thể bằng |\nNgười học hay dịch \"không cao bằng\" thành 不比. Hãy dùng **没有**.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我没有他高得多。|没有 không đi với mức chênh lệch\n✓ 他比我高得多。\n✗ 我没有他很高。\n✓ 我没有他高。\n✗ 我不有他高。\n✓ 我没有他高。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Xe buýt không nhanh bằng tàu điện ngầm. | 公交车 | 没有 | 地铁 | 那么 | 快",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动词“离”",
+          "title_vi": "离: cách bao xa, còn bao lâu",
+          "patterns": [
+            "A + 离 + B + 远 / 近"
+          ],
+          "explanation": "**离** (lí) nói khoảng cách giữa hai nơi, hoặc còn bao lâu nữa đến một thời điểm.",
+          "examples": [
+            {
+              "hanzi": "我家离学校很近。",
+              "pinyin": "Wǒ jiā lí xuéxiào hěn jìn.",
+              "meaning": "Nhà tôi rất gần trường."
+            },
+            {
+              "hanzi": "车站离这儿有多远？",
+              "pinyin": "Chēzhàn lí zhèr yǒu duō yuǎn?",
+              "meaning": "Bến xe cách đây bao xa?"
+            },
+            {
+              "hanzi": "离上课还有十分钟。",
+              "pinyin": "Lí shàng kè hái yǒu shí fēnzhōng.",
+              "meaning": "Còn mười phút nữa là vào học."
+            }
+          ],
+          "notes": "✗ 我家很近离学校。\n✓ 我家离学校很近。",
+          "sections": [
+            {
+              "title": "Ba thứ đo được bằng 离",
+              "text": "| Đo | Ví dụ |\n|---|---|\n| hai nơi | 学校离我家很近 |\n| đến một mốc giờ | 离上课还有五分钟 |\n| đến một sự kiện | 离春节还有一个月 |",
+              "examples": [
+                {
+                  "hanzi": "机场离这儿有三十公里。",
+                  "pinyin": "Jīchǎng lí zhèr yǒu sānshí gōnglǐ.",
+                  "meaning": "Sân bay cách đây ba mươi cây số."
+                },
+                {
+                  "hanzi": "离考试还有三天。",
+                  "pinyin": "Lí kǎoshì hái yǒu sān tiān.",
+                  "meaning": "Còn ba ngày nữa là thi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi khoảng cách",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你家离公司远不远？",
+                  "pinyin": "Nǐ jiā lí gōngsī yuǎn bu yuǎn?",
+                  "meaning": "Nhà bạn cách công ty có xa không?"
+                },
+                {
+                  "hanzi": "离这儿最近的超市在哪儿？",
+                  "pinyin": "Lí zhèr zuì jìn de chāoshì zài nǎr?",
+                  "meaning": "Siêu thị gần đây nhất ở đâu?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "离 và 从",
+              "text": "| | 离 | 从 |\n|---|---|---|\n| Ý | cách | từ (điểm bắt đầu) |\n| Ghép với | 远, 近, 有 + số | 到, 来, 开始 |\n| Ví dụ | 我家离学校很近 | 从我家到学校要十分钟 |\n@pick: ___我家到车站要走十分钟。 | 离 | 从* | 在 | Có 到 ở sau, nói điểm đầu và điểm cuối nên dùng 从.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 从我家离学校很近。\n✓ 我家离学校很近。\n✗ 我家离学校是近。\n✓ 我家离学校很近。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Khách sạn cách ga tàu không xa. | 酒店 | 离 | 火车站 | 不远",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "时量补语（1）",
+          "title_vi": "Làm trong bao lâu",
+          "patterns": [
+            "Động từ + 了 + khoảng thời gian + tân ngữ",
+            "Động từ + người + khoảng thời gian"
+          ],
+          "explanation": "Khoảng thời gian đứng **sau** động từ. Tân ngữ là vật thì đứng sau khoảng thời gian; tân ngữ là người thì đứng trước. Cũng có thể nhắc lại động từ.",
+          "examples": [
+            {
+              "hanzi": "我学了两年中文。",
+              "pinyin": "Wǒ xué le liǎng nián Zhōngwén.",
+              "meaning": "Tôi đã học tiếng Trung hai năm."
+            },
+            {
+              "hanzi": "我等了他半个小时。",
+              "pinyin": "Wǒ děng le tā bàn ge xiǎoshí.",
+              "meaning": "Tôi đã đợi anh ấy nửa tiếng."
+            },
+            {
+              "hanzi": "他打篮球打了一个下午。",
+              "pinyin": "Tā dǎ lánqiú dǎ le yí ge xiàwǔ.",
+              "meaning": "Anh ấy chơi bóng rổ cả buổi chiều."
+            }
+          ],
+          "notes": "✗ 我两个小时看了书。\n✓ 我看了两个小时书。",
+          "sections": [
+            {
+              "title": "Đặt tân ngữ ở đâu",
+              "text": "| Tân ngữ | Mẫu | Ví dụ |\n|---|---|---|\n| không có | V + 了 + thời lượng | 我睡了八个小时 |\n| đồ vật, việc | V + 了 + thời lượng (的) + O | 我看了一个小时（的）书 |\n| đồ vật (cách 2) | V + O + V + 了 + thời lượng | 我看书看了一个小时 |\n| người | V + 了 + người + thời lượng | 我等了他十分钟 |",
+              "examples": [
+                {
+                  "hanzi": "我们走了半个小时。",
+                  "pinyin": "Wǒmen zǒule bàn ge xiǎoshí.",
+                  "meaning": "Chúng tôi đi bộ nửa tiếng."
+                },
+                {
+                  "hanzi": "她游泳游了一个小时。",
+                  "pinyin": "Tā yóuyǒng yóule yí ge xiǎoshí.",
+                  "meaning": "Cô ấy bơi một tiếng."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Một 了 và hai 了",
+              "text": "| Câu | Nghĩa |\n|---|---|\n| 我学了两年中文 | đã học hai năm (giờ có thể thôi rồi) |\n| 我学了两年中文**了** | học được hai năm rồi, **vẫn đang học** |\n@time: Hai năm trước = bắt đầu học | Bây giờ = **学了两年了** (xuéle liǎng nián le), được hai năm | Sau này = còn học tiếp",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định",
+              "text": "Nói \"đã … không …\": đặt thời lượng **trước** động từ phủ định.",
+              "examples": [
+                {
+                  "hanzi": "我三天没喝咖啡了。",
+                  "pinyin": "Wǒ sān tiān méi hē kāfēi le.",
+                  "meaning": "Ba ngày nay tôi không uống cà phê."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我等了十分钟他。\n✓ 我等了他十分钟。\n✗ 我学中文了两年。\n✓ 我学了两年中文。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Anh ấy xem tivi hai tiếng rồi. | 他 | 看了 | 两个小时 | 电视 | 了",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“会”“动词+到”",
+          "title_vi": "Mẹo nhỏ: 会 là \"sẽ, có thể\", động từ + 到 là \"được\"",
+          "patterns": [
+            "会 + động từ / tính từ",
+            "Động từ + 到"
+          ],
+          "explanation": "**会** (huì) còn dùng để đoán việc có khả năng xảy ra. **到** (dào) sau động từ cho biết đã đạt được điều muốn: 找到 (zhǎodào) tìm thấy, 买到 (mǎidào) mua được.",
+          "examples": [
+            {
+              "hanzi": "明天会下雨吗？",
+              "pinyin": "Míngtiān huì xià yǔ ma?",
+              "meaning": "Ngày mai có mưa không?"
+            },
+            {
+              "hanzi": "我找到手机了！",
+              "pinyin": "Wǒ zhǎodào shǒujī le!",
+              "meaning": "Tôi tìm thấy điện thoại rồi!"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "会 để dự đoán",
+              "text": "会 nói khả năng xảy ra trong tương lai. Phủ định là **不会** + động từ hoặc tính từ: \"sẽ không\".",
+              "examples": [
+                {
+                  "hanzi": "别担心，他会来的。",
+                  "pinyin": "Bié dānxīn, tā huì lái de.",
+                  "meaning": "Đừng lo, anh ấy sẽ đến."
+                },
+                {
+                  "hanzi": "今天不会下雨。",
+                  "pinyin": "Jīntiān bú huì xià yǔ.",
+                  "meaning": "Hôm nay sẽ không mưa."
+                },
+                {
+                  "hanzi": "多穿点儿，就不会冷了。",
+                  "pinyin": "Duō chuān diǎnr, jiù bú huì lěng le.",
+                  "meaning": "Mặc thêm vào là sẽ không lạnh nữa."
+                }
+              ],
+              "notes": "Mẫu **会……的** chắc chắn hơn, dùng để trấn an."
+            },
+            {
+              "title": "Hai nghĩa của 会",
+              "text": "| | biết làm | sẽ, có thể |\n|---|---|---|\n| Ví dụ | 我会游泳 | 明天会下雪 |\n| Cách nhận ra | sau 会 là kỹ năng | có thời gian, thời tiết, kết quả |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Động từ + 到",
+              "text": "@family: 到 (dào) = đạt được | 找到 (zhǎodào) = tìm thấy | 买到 (mǎidào) = mua được | 看到 (kàndào) = nhìn thấy | 听到 (tīngdào) = nghe thấy\nPhủ định: 没 + động từ + 到.",
+              "examples": [
+                {
+                  "hanzi": "我没买到票。",
+                  "pinyin": "Wǒ méi mǎidào piào.",
+                  "meaning": "Tôi không mua được vé."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我找了手机，没找。|Thiếu kết quả\n✓ 我找手机，没找到。\n✗ 明天没会下雨。\n✓ 明天不会下雨。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 我找了一个小时，还没找___。 | 完 | 到* | 会 | Tìm mà chưa thấy: 没找到.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 10,
+      "title": "就要考试了",
+      "title_pinyin": "jiù yào kǎoshì le",
+      "title_vi": "Sắp thi rồi",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "主谓谓语句",
+          "title_vi": "Câu có chủ ngữ nhỏ: 我头疼",
+          "patterns": [
+            "Chủ ngữ + chủ ngữ nhỏ + tính từ / động từ"
+          ],
+          "explanation": "Nêu người hoặc vật trước, rồi nói về **một phần** của nó. Tiếng Việt nói \"tôi đau đầu\", tiếng Trung nói \"tôi đầu đau\".",
+          "examples": [
+            {
+              "hanzi": "他个子很高。",
+              "pinyin": "Tā gèzi hěn gāo.",
+              "meaning": "Anh ấy dáng cao."
+            },
+            {
+              "hanzi": "这家饭馆菜很好吃。",
+              "pinyin": "Zhè jiā fànguǎn cài hěn hǎochī.",
+              "meaning": "Quán này món ăn rất ngon."
+            },
+            {
+              "hanzi": "我最近工作很忙。",
+              "pinyin": "Wǒ zuìjìn gōngzuò hěn máng.",
+              "meaning": "Dạo này công việc của tôi rất bận."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Chủ ngữ lớn và chủ ngữ nhỏ",
+              "text": "| Chủ ngữ lớn | Chủ ngữ nhỏ | Lời tả |\n|---|---|---|\n| 我 | 头 | 疼 |\n| 他 | 个子 | 很高 |\n| 这个商场 | 东西 | 很贵 |\n| 她 | 眼睛 | 很大 |",
+              "examples": [
+                {
+                  "hanzi": "我今天身体不太舒服。",
+                  "pinyin": "Wǒ jīntiān shēntǐ bú tài shūfu.",
+                  "meaning": "Hôm nay người tôi không được khỏe."
+                },
+                {
+                  "hanzi": "北京冬天很冷，夏天很热。",
+                  "pinyin": "Běijīng dōngtiān hěn lěng, xiàtiān hěn rè.",
+                  "meaning": "Bắc Kinh mùa đông rất lạnh, mùa hè rất nóng."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Đi khám bệnh",
+              "text": "{{A：你哪儿不舒服？|A: Nǐ nǎr bù shūfu?|A: Bạn khó chịu ở đâu?}}\n{{B：医生，我头疼，也不想吃东西。|B: Yīshēng, wǒ tóu téng, yě bù xiǎng chī dōngxi.|B: Thưa bác sĩ, tôi đau đầu, cũng không muốn ăn.}}\n{{A：几天了？|A: Jǐ tiān le?|A: Mấy ngày rồi?}}\n{{B：两天了。|B: Liǎng tiān le.|B: Hai ngày rồi.}}\n@cards: 头疼 (tóu téng) = đau đầu | 眼睛疼 (yǎnjing téng) = đau mắt | 肚子疼 (dùzi téng) = đau bụng | 嗓子疼 (sǎngzi téng) = đau họng",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "So với cách nói có 的",
+              "text": "他**的**个子很高 cũng đúng, nhưng 他个子很高 tự nhiên hơn vì nói về **anh ấy**, không phải về \"chiều cao\".",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我疼头。|Trật tự tiếng Việt \"đau đầu\"\n✓ 我头疼。\n✗ 他是个子很高。\n✓ 他个子很高。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Quán này đồ ăn rất rẻ. | 这家 | 饭馆 | 菜 | 很便宜",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "选择问句",
+          "title_vi": "还是: A hay B?",
+          "patterns": [
+            "A + 还是 + B？"
+          ],
+          "explanation": "**还是** (háishi) nối hai lựa chọn trong **câu hỏi**. Cuối câu không thêm 吗.",
+          "examples": [
+            {
+              "hanzi": "你喝茶还是喝咖啡？",
+              "pinyin": "Nǐ hē chá háishi hē kāfēi?",
+              "meaning": "Bạn uống trà hay cà phê?"
+            },
+            {
+              "hanzi": "我们今天去还是明天去？",
+              "pinyin": "Wǒmen jīntiān qù háishi míngtiān qù?",
+              "meaning": "Mình đi hôm nay hay ngày mai?"
+            }
+          ],
+          "notes": "✗ 你喝茶还是咖啡吗？\n✓ 你喝茶还是喝咖啡？",
+          "sections": [
+            {
+              "title": "Các dạng câu hỏi lựa chọn",
+              "text": "| Chọn giữa | Ví dụ |\n|---|---|\n| hai việc | 喝茶还是喝咖啡？ |\n| hai thời điểm | 今天去还是明天去？ |\n| hai người | 你去还是他去？ |\n| với 是 | 他是老师还是学生？ |\nCó thể thêm **是** ở đầu lựa chọn thứ nhất: 你**是**坐车去**还是**走路去？",
+              "examples": [
+                {
+                  "hanzi": "你是坐地铁来的还是打车来的？",
+                  "pinyin": "Nǐ shì zuò dìtiě lái de háishi dǎchē lái de?",
+                  "meaning": "Bạn đến bằng tàu điện hay taxi?"
+                },
+                {
+                  "hanzi": "你要大的还是小的？",
+                  "pinyin": "Nǐ yào dà de háishi xiǎo de?",
+                  "meaning": "Bạn lấy cái to hay cái nhỏ?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lặp lại động từ",
+              "text": "Hai lựa chọn khác tân ngữ thì nên lặp động từ: 喝茶还是**喝**咖啡. Nếu động từ là 是 thì chỉ cần nói một lần.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Trả lời",
+              "text": "Chọn một trong hai, không trả lời 是 hay 不是. Thích cả hai: **都可以** (dōu kěyǐ), \"cái nào cũng được\".\n{{A：你喝水还是喝茶？|A: Nǐ hē shuǐ háishi hē chá?|A: Bạn uống nước hay uống trà?}}\n{{B：都可以，谢谢。|B: Dōu kěyǐ, xièxie.|B: Gì cũng được, cảm ơn.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我喜欢茶还是咖啡。|Câu kể thì dùng 和 hoặc 或者\n✓ 我喜欢茶和咖啡。\n✗ 你去还是不去吗？\n✓ 你去还是不去？",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Hỏi bạn thích mùa đông hay mùa hè. || 你喜欢冬天还是夏天？ (Nǐ xǐhuan dōngtiān háishi xiàtiān?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "固定格式“要/快/快要/就要……了”",
+          "title_vi": "Sắp … rồi: 要 / 快 / 就要……了",
+          "patterns": [
+            "要 / 快 / 快要 / 就要 + động từ + 了",
+            "Thời gian + 就要 + động từ + 了"
+          ],
+          "explanation": "Việc sắp xảy ra. Khi câu nêu rõ thời điểm như \"ngày mai\", chỉ dùng **就要** (jiùyào), không dùng 快要.",
+          "examples": [
+            {
+              "hanzi": "快要下雨了，我们回家吧。",
+              "pinyin": "Kuàiyào xià yǔ le, wǒmen huí jiā ba.",
+              "meaning": "Sắp mưa rồi, mình về thôi."
+            },
+            {
+              "hanzi": "我们明天就要考试了。",
+              "pinyin": "Wǒmen míngtiān jiù yào kǎoshì le.",
+              "meaning": "Ngày mai chúng tôi thi rồi."
+            }
+          ],
+          "notes": "✗ 明天快要开学了。\n✓ 明天就要开学了。",
+          "sections": [
+            {
+              "title": "Gấp đến mức nào",
+              "text": "@scale: 要……了 (yào … le) = sắp | 快要……了 (kuàiyào … le) = sắp lắm rồi | 就要……了 (jiùyào … le) = ngay đây thôi\n| Mẫu | Có thời gian cụ thể ở trước |\n|---|---|\n| 要……了 | được |\n| 快……了, 快要……了 | **không** |\n| 就要……了 | được |",
+              "examples": [
+                {
+                  "hanzi": "火车就要开了，快上车！",
+                  "pinyin": "Huǒchē jiùyào kāi le, kuài shàng chē!",
+                  "meaning": "Tàu sắp chạy rồi, lên mau!"
+                },
+                {
+                  "hanzi": "他下个月就要结婚了。",
+                  "pinyin": "Tā xià ge yuè jiùyào jiéhūn le.",
+                  "meaning": "Tháng sau anh ấy cưới rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "快 + danh từ, tính từ",
+              "text": "Sau 快 có thể là giờ, tuổi, mùa hoặc một tính từ.",
+              "examples": [
+                {
+                  "hanzi": "快八点了，我们走吧。",
+                  "pinyin": "Kuài bā diǎn le, wǒmen zǒu ba.",
+                  "meaning": "Sắp tám giờ rồi, mình đi thôi."
+                },
+                {
+                  "hanzi": "饭快好了，等一会儿。",
+                  "pinyin": "Fàn kuài hǎo le, děng yíhuìr.",
+                  "meaning": "Cơm sắp xong rồi, đợi một lát."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Câu hỏi và trả lời",
+              "text": "Hỏi thêm 吗 ở cuối. Trả lời \"chưa\": **还没呢**.\n{{A：你快到了吗？|A: Nǐ kuài dào le ma?|A: Bạn sắp đến chưa?}}\n{{B：快了，还有五分钟。|B: Kuài le, hái yǒu wǔ fēnzhōng.|B: Sắp rồi, còn năm phút.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 快要下雨。|Thiếu 了\n✓ 快要下雨了。\n✗ 八点快要上课了。\n✓ 八点就要上课了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 我姐姐明天___回国了。 | 快要 | 快 | 就要* | Có 明天 ở trước nên chỉ dùng 就要.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“呢”",
+          "title_vi": "Mẹo nhỏ: 呢 để hỏi \"đâu rồi?\"",
+          "patterns": [
+            "Danh từ + 呢？"
+          ],
+          "explanation": "Một danh từ thêm **呢** (ne), không có gì trước đó, nghĩa là \"… đâu rồi?\". Trong câu hỏi có từ để hỏi, 呢 làm giọng quan tâm hoặc thắc mắc hơn.",
+          "examples": [
+            {
+              "hanzi": "我的笔呢？",
+              "pinyin": "Wǒ de bǐ ne?",
+              "meaning": "Bút của tôi đâu rồi?"
+            },
+            {
+              "hanzi": "你在哪儿呢？",
+              "pinyin": "Nǐ zài nǎr ne?",
+              "meaning": "Bạn đang ở đâu đấy?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Ba việc chữ 呢 làm được",
+              "text": "| Dùng để | Ví dụ | Nghĩa |\n|---|---|---|\n| hỏi lại | 我很好，你呢？ | còn bạn? |\n| hỏi ở đâu | 我的笔呢？ | đâu rồi? |\n| làm mềm câu hỏi | 他去哪儿了呢？ | thế nhỉ? |",
+              "examples": [
+                {
+                  "hanzi": "妈妈，我的书包呢？",
+                  "pinyin": "Māma, wǒ de shūbāo ne?",
+                  "meaning": "Mẹ ơi, cặp sách của con đâu?"
+                },
+                {
+                  "hanzi": "这个字怎么读呢？",
+                  "pinyin": "Zhège zì zěnme dú ne?",
+                  "meaning": "Chữ này đọc thế nào nhỉ?"
+                },
+                {
+                  "hanzi": "我们怎么去呢？",
+                  "pinyin": "Wǒmen zěnme qù ne?",
+                  "meaning": "Mình đi bằng gì đây nhỉ?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Làm sao biết là nghĩa nào",
+              "text": "@key: Trước đó đã có câu nói về cùng chuyện: \"còn … thì sao\". Mở đầu câu chuyện: \"… đâu rồi\".",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Trả lời khi được hỏi đồ vật",
+              "text": "{{A：我的手机呢？|A: Wǒ de shǒujī ne?|A: Điện thoại của tôi đâu?}}\n{{B：在你手里呢！|B: Zài nǐ shǒu li ne!|B: Đang trong tay bạn kìa!}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我的笔在哪儿吗？|Đã có 哪儿 thì không dùng 吗\n✓ 我的笔在哪儿呢？",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Hỏi nhanh \"Bố đâu rồi ạ?\" || 爸爸呢？ (Bàba ne?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 11,
+      "title": "我最喜欢吃中国菜",
+      "title_pinyin": "wǒ zuì xǐhuan chī Zhōngguó cài",
+      "title_vi": "Em thích ăn món Trung Quốc nhất",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "动态助词“着”（1）",
+          "title_vi": "着: trạng thái đang giữ nguyên",
+          "patterns": [
+            "Động từ + 着",
+            "没 + động từ + 着"
+          ],
+          "explanation": "**着** (zhe) sau động từ cho biết trạng thái vẫn đang kéo dài: cửa đang **mở**, người đang **ngồi**.",
+          "examples": [
+            {
+              "hanzi": "教室的门开着。",
+              "pinyin": "Jiàoshì de mén kāi zhe.",
+              "meaning": "Cửa lớp đang mở."
+            },
+            {
+              "hanzi": "他在椅子上坐着。",
+              "pinyin": "Tā zài yǐzi shang zuò zhe.",
+              "meaning": "Anh ấy đang ngồi trên ghế."
+            },
+            {
+              "hanzi": "电视没开着。",
+              "pinyin": "Diànshì méi kāi zhe.",
+              "meaning": "Ti vi không bật."
+            }
+          ],
+          "notes": "> 💡 **在** (zài) nói một hành động đang diễn ra, **着** nói một trạng thái còn nguyên: 他在穿衣服 là đang mặc vào, 他穿着新衣服 là đang mặc trên người.",
+          "sections": [
+            {
+              "title": "Những động từ hay đi với 着",
+              "text": "| Nhóm | Ví dụ |\n|---|---|\n| tư thế | 坐着, 站着, 躺着 |\n| mặc, đeo, cầm | 穿着, 戴着, 拿着 |\n| để, mở, đóng | 放着, 开着, 关着 |",
+              "examples": [
+                {
+                  "hanzi": "灯还开着呢。",
+                  "pinyin": "Dēng hái kāizhe ne.",
+                  "meaning": "Đèn vẫn đang bật kìa."
+                },
+                {
+                  "hanzi": "别站着，快坐吧。",
+                  "pinyin": "Bié zhànzhe, kuài zuò ba.",
+                  "meaning": "Đừng đứng, ngồi đi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "着, 在 và 了",
+              "text": "| Câu | Nhìn thấy gì |\n|---|---|\n| 他**在**开门 | tay đang mở cửa |\n| 他开**了**门 | vừa mở xong |\n| 门开**着** | cửa để mở |\n@time: 在开门 (zài kāi mén) = đang mở | 开了 (kāi le) = mở xong | 开着 (kāizhe) = để mở suốt",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định và câu hỏi",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "门没开着。",
+                  "pinyin": "Mén méi kāizhe.",
+                  "meaning": "Cửa không mở."
+                },
+                {
+                  "hanzi": "电脑开着没有？",
+                  "pinyin": "Diànnǎo kāizhe méiyǒu?",
+                  "meaning": "Máy tính có đang bật không?"
+                }
+              ],
+              "notes": "Còn một cách hỏi: **động từ + 没 + động từ + 着**, như 门开没开着？"
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他坐着在椅子上。|Đã có 在 + nơi chốn ở sau thì bỏ 着\n✓ 他在椅子上坐着。\n✓ 他坐在椅子上。\n✗ 门是开着。|Thiếu 的, hoặc bỏ 是\n✓ 门开着。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 房间里的灯___。 | 在开 | 开着* | 开过 | Tả trạng thái đèn đang sáng nên dùng 着.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动态助词“着”（2）",
+          "title_vi": "着 khi có tân ngữ và khi hỏi",
+          "patterns": [
+            "Động từ + 着 + tân ngữ",
+            "Động từ + 着 + tân ngữ + 没有？"
+          ],
+          "explanation": "Tân ngữ đứng sau 着. Hỏi thì thêm **吗** hoặc **没有** (méiyǒu) vào cuối câu.",
+          "examples": [
+            {
+              "hanzi": "她穿着一条红色的裤子。",
+              "pinyin": "Tā chuān zhe yì tiáo hóngsè de kùzi.",
+              "meaning": "Cô ấy mặc một chiếc quần màu đỏ."
+            },
+            {
+              "hanzi": "他手里拿着什么？",
+              "pinyin": "Tā shǒu li ná zhe shénme?",
+              "meaning": "Tay anh ấy đang cầm gì?"
+            },
+            {
+              "hanzi": "门开着没有？",
+              "pinyin": "Mén kāi zhe méiyǒu?",
+              "meaning": "Cửa có đang mở không?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Tả người và cảnh",
+              "text": "{{你看，那个人是我姐姐。|Nǐ kàn, nàge rén shì wǒ jiějie.|Nhìn kìa, người kia là chị tôi.}}\n{{她穿着一件白色的衣服，手里拿着一本书。|Tā chuānzhe yí jiàn báisè de yīfu, shǒu li názhe yì běn shū.|Chị ấy mặc áo trắng, tay cầm một quyển sách.}}\nMuốn tả ai đang mặc gì, cầm gì thì dùng 着, không dùng 在.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Bốn cách hỏi",
+              "text": "| Cách | Ví dụ |\n|---|---|\n| 吗 | 他拿着书吗？ |\n| 没有 | 他拿着书没有？ |\n| V 没 V 着 | 他拿没拿着书？ |\n| từ để hỏi | 他拿着什么？ |\nTrả lời: 拿着呢 (đang cầm) hoặc 没拿着 (không cầm).",
+              "examples": [
+                {
+                  "hanzi": "他戴着手表没有？",
+                  "pinyin": "Tā dàizhe shǒubiǎo méiyǒu?",
+                  "meaning": "Anh ấy có đeo đồng hồ không?"
+                },
+                {
+                  "hanzi": "你手里拿着什么东西？",
+                  "pinyin": "Nǐ shǒu li názhe shénme dōngxi?",
+                  "meaning": "Tay bạn đang cầm gì thế?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Từ tách được",
+              "text": "着 chen vào giữa: 开**着**会 (đang họp), 上**着**课 (đang học), 下**着**雨 (đang mưa).",
+              "examples": [
+                {
+                  "hanzi": "外面下着雨呢。",
+                  "pinyin": "Wàimiàn xiàzhe yǔ ne.",
+                  "meaning": "Bên ngoài đang mưa."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 她穿一条裤子着。\n✓ 她穿着一条裤子。\n✗ 外面下雨着。\n✓ 外面下着雨。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Ông đang cầm một tờ báo. | 爷爷 | 手里 | 拿着 | 一张 | 报纸",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "程度副词“最”",
+          "title_vi": "最: nhất",
+          "patterns": [
+            "最 + tính từ / 喜欢, 爱, 想"
+          ],
+          "explanation": "**最** (zuì) đứng **trước** tính từ hoặc động từ chỉ tình cảm. Tiếng Việt nói \"thích nhất\", tiếng Trung nói \"nhất thích\".",
+          "examples": [
+            {
+              "hanzi": "我最喜欢游泳。",
+              "pinyin": "Wǒ zuì xǐhuan yóuyǒng.",
+              "meaning": "Tôi thích bơi nhất."
+            },
+            {
+              "hanzi": "这是我们学校最大的教室。",
+              "pinyin": "Zhè shì wǒmen xuéxiào zuì dà de jiàoshì.",
+              "meaning": "Đây là phòng học lớn nhất trường tôi."
+            }
+          ],
+          "notes": "✗ 我喜欢游泳最。\n✓ 我最喜欢游泳。",
+          "sections": [
+            {
+              "title": "最 đi với những gì",
+              "text": "| Theo sau | Ví dụ |\n|---|---|\n| tính từ | 最高, 最便宜 |\n| động từ cảm xúc | 最喜欢, 最怕, 最想 |\n| tính từ + 的 + danh từ | 最好的朋友 |",
+              "examples": [
+                {
+                  "hanzi": "他是我最好的朋友。",
+                  "pinyin": "Tā shì wǒ zuì hǎo de péngyou.",
+                  "meaning": "Cậu ấy là bạn thân nhất của tôi."
+                },
+                {
+                  "hanzi": "你最想去哪个国家？",
+                  "pinyin": "Nǐ zuì xiǎng qù nǎge guójiā?",
+                  "meaning": "Bạn muốn đi nước nào nhất?"
+                },
+                {
+                  "hanzi": "我们三个人里，他最高。",
+                  "pinyin": "Wǒmen sān ge rén li, tā zuì gāo.",
+                  "meaning": "Trong ba chúng tôi, cậu ấy cao nhất."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Nêu phạm vi so sánh",
+              "text": "Phạm vi đặt ở đầu câu: ……里, ……中, 在……. Ví dụ 在我们班 (trong lớp chúng tôi).",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Từ thường đến nhất",
+              "text": "@scale: 高 (gāo) = cao | 更高 (gèng gāo) = cao hơn | 最高 (zuì gāo) = cao nhất",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Vài cụm hay gặp với 最",
+              "text": "@family: 最 (zuì) = nhất | 最近 (zuìjìn) = gần đây | 最后 (zuìhòu) = cuối cùng | 最少 (zuì shǎo) = ít nhất | 最好 (zuìhǎo) = tốt nhất là",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我最好朋友\n✓ 我最好的朋友\n✗ 他最很高。\n✓ 他最高。\n✗ 他比我最高。|最 không đi với 比\n✓ 他比我高。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Đây là quán cà phê tôi thích nhất. | 这是 | 我 | 最 | 喜欢 | 的 | 咖啡馆",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“没什么事”“开（药）”",
+          "title_vi": "Mẹo nhỏ: 没什么事 và 开药",
+          "patterns": [],
+          "explanation": "**没什么事** (méi shénme shì) là \"không có gì nghiêm trọng\" hoặc \"không bận gì\". **开药** (kāi yào) là bác sĩ **kê đơn thuốc**, không phải \"mở thuốc\".",
+          "examples": [
+            {
+              "hanzi": "我没什么事，休息一下就好了。",
+              "pinyin": "Wǒ méi shénme shì, xiūxi yíxià jiù hǎo le.",
+              "meaning": "Tôi không sao đâu, nghỉ một lát là khỏi."
+            },
+            {
+              "hanzi": "医生给我开了一些药。",
+              "pinyin": "Yīshēng gěi wǒ kāi le yìxiē yào.",
+              "meaning": "Bác sĩ kê cho tôi ít thuốc."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "没什么 + danh từ",
+              "text": "**没什么** (méi shénme) nghĩa là \"không có gì đáng kể\".\n| Cụm | Nghĩa |\n|---|---|\n| 没什么事 | không có việc gì, không sao |\n| 没什么问题 | không có vấn đề gì |\n| 没什么意思 | chẳng có gì hay |",
+              "examples": [
+                {
+                  "hanzi": "周末我没什么事，在家看书。",
+                  "pinyin": "Zhōumò wǒ méi shénme shì, zài jiā kàn shū.",
+                  "meaning": "Cuối tuần tôi không có việc gì, ở nhà đọc sách."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "开 còn đi với nhiều thứ",
+              "text": "@family: 开 (kāi) = mở, viết ra, vận hành | 开药 (kāi yào) = kê đơn | 开车 (kāichē) = lái xe | 开会 (kāihuì) = họp | 开门 (kāi mén) = mở cửa | 开学 (kāixué) = khai giảng",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Ở phòng khám",
+              "text": "{{A：医生，他怎么了？|A: Yīshēng, tā zěnme le?|A: Bác sĩ ơi, nó làm sao vậy?}}\n{{B：没什么事，我给他开点儿药。|B: Méi shénme shì, wǒ gěi tā kāi diǎnr yào.|B: Không sao đâu, tôi kê cho cháu ít thuốc.}}\n{{A：一天吃几次？|A: Yì tiān chī jǐ cì?|A: Một ngày uống mấy lần ạ?}}\n{{B：一天三次，饭后吃。|B: Yì tiān sān cì, fàn hòu chī.|B: Ngày ba lần, uống sau bữa ăn.}}\n> ⚠️ \"Uống thuốc\" là **吃药** (chī yào), dùng 吃, kể cả thuốc viên. Thuốc nước mới nói 喝药.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我每天喝药三次。\n✓ 我每天吃三次药。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? 医生给我开药 nghĩa là gì? || Bác sĩ kê đơn thuốc cho tôi.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 12,
+      "title": "这里比北京冷多了",
+      "title_pinyin": "zhèlǐ bǐ Běijīng lěngduō le",
+      "title_vi": "Ở đây lạnh hơn Bắc Kinh nhiều",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "比较句（4）",
+          "title_vi": "Hơn nhiều: 多了, 得多",
+          "patterns": [
+            "A + 比 + B + tính từ + 多了 / 得多"
+          ],
+          "explanation": "Muốn nói hơn **rất nhiều**, thêm **多了** (duō le) hoặc **得多** (de duō) sau tính từ.",
+          "examples": [
+            {
+              "hanzi": "外面比里面冷多了。",
+              "pinyin": "Wàimiàn bǐ lǐmiàn lěng duō le.",
+              "meaning": "Bên ngoài lạnh hơn bên trong nhiều."
+            },
+            {
+              "hanzi": "坐地铁比坐公交车快得多。",
+              "pinyin": "Zuò dìtiě bǐ zuò gōngjiāochē kuài de duō.",
+              "meaning": "Đi tàu điện ngầm nhanh hơn xe buýt nhiều."
+            }
+          ],
+          "notes": "✗ 外面比里面很冷。\n✓ 外面比里面冷多了。",
+          "sections": [
+            {
+              "title": "Từ hơn chút đến hơn hẳn",
+              "text": "@scale: 冷一点儿 (lěng yìdiǎnr) = lạnh hơn chút | 冷 (lěng) = lạnh hơn | 冷多了 (lěng duō le) = lạnh hơn nhiều | 冷得多 (lěng de duō) = lạnh hơn hẳn\n多了 và 得多 nghĩa như nhau, 多了 hay gặp khi nói.",
+              "examples": [
+                {
+                  "hanzi": "你的房间比我的大多了。",
+                  "pinyin": "Nǐ de fángjiān bǐ wǒ de dà duō le.",
+                  "meaning": "Phòng bạn to hơn phòng tôi nhiều."
+                },
+                {
+                  "hanzi": "网上买比在商场买便宜得多。",
+                  "pinyin": "Wǎngshang mǎi bǐ zài shāngchǎng mǎi piányi de duō.",
+                  "meaning": "Mua trên mạng rẻ hơn mua ở trung tâm thương mại nhiều."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Không có 比 vẫn dùng 多了",
+              "text": "So với **trước đây** thì có thể bỏ phần 比: \"đỡ hơn nhiều rồi\".",
+              "examples": [
+                {
+                  "hanzi": "谢谢，我今天好多了。",
+                  "pinyin": "Xièxie, wǒ jīntiān hǎo duō le.",
+                  "meaning": "Cảm ơn, hôm nay tôi đỡ nhiều rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi thăm người ốm",
+              "text": "{{A：你的感冒好点儿了吗？|A: Nǐ de gǎnmào hǎo diǎnr le ma?|A: Bạn đỡ cảm chưa?}}\n{{B：好多了，谢谢你。|B: Hǎo duō le, xièxie nǐ.|B: Đỡ nhiều rồi, cảm ơn bạn.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 外面比里面多冷。|\"lạnh hơn nhiều\" không để 多 trước tính từ\n✓ 外面比里面冷多了。\n✗ 外面比里面非常冷。\n✓ 外面比里面冷得多。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Hôm nay nóng hơn hôm qua nhiều. | 今天 | 比 | 昨天 | 热 | 多了",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "比较句（5）",
+          "title_vi": "So sánh cách làm: chạy nhanh hơn",
+          "patterns": [
+            "A + 比 + B + động từ + 得 + tính từ",
+            "A + động từ + 得 + 比 + B + tính từ"
+          ],
+          "explanation": "So sánh hai người **làm** việc gì tốt hơn thì ghép 比 với 得. Cụm \"比 + B\" đứng trước động từ hoặc trước tính từ đều được, nghĩa như nhau.",
+          "examples": [
+            {
+              "hanzi": "他比我跑得快。",
+              "pinyin": "Tā bǐ wǒ pǎo de kuài.",
+              "meaning": "Anh ấy chạy nhanh hơn tôi."
+            },
+            {
+              "hanzi": "他跑得比我快。",
+              "pinyin": "Tā pǎo de bǐ wǒ kuài.",
+              "meaning": "Anh ấy chạy nhanh hơn tôi."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Hai chỗ đặt 比",
+              "text": "| Cách | Mẫu | Ví dụ |\n|---|---|---|\n| 比 trước động từ | A 比 B + V 得 + tính từ | 他比我跑得快 |\n| 比 trước tính từ | A + V 得 + 比 B + tính từ | 他跑得比我快 |\nHai câu cùng nghĩa, cách nào cũng tự nhiên.\n@gloss: 他 (tā) = anh ấy | 跑得 (pǎo de) = chạy thì | 比我 (bǐ wǒ) = so với tôi | 快 (kuài) = nhanh",
+              "examples": [
+                {
+                  "hanzi": "她比我来得早。",
+                  "pinyin": "Tā bǐ wǒ lái de zǎo.",
+                  "meaning": "Cô ấy đến sớm hơn tôi."
+                },
+                {
+                  "hanzi": "弟弟吃得比哥哥多。",
+                  "pinyin": "Dìdi chī de bǐ gēge duō.",
+                  "meaning": "Em ăn nhiều hơn anh."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Thêm mức chênh lệch",
+              "text": "Mức chênh vẫn đứng cuối câu: 他跑得比我快**多了**, 她来得比我早**一点儿**.",
+              "examples": [
+                {
+                  "hanzi": "你说得比我好多了。",
+                  "pinyin": "Nǐ shuō de bǐ wǒ hǎo duō le.",
+                  "meaning": "Bạn nói tốt hơn tôi nhiều."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định",
+              "text": "Dùng 没有: 我**没有**他跑得快, hoặc 我跑得**没有**他快.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他跑比我快。|Thiếu 得\n✓ 他跑得比我快。\n✗ 他跑得快比我。\n✓ 他跑得比我快。\n✗ 他比我跑得很快。\n✓ 他比我跑得快。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Mẹ dậy sớm hơn tôi.\" || 妈妈比我起得早。 / 妈妈起得比我早。 (Māma bǐ wǒ qǐ de zǎo.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "比较句（6）",
+          "title_vi": "So sánh cách làm khi có tân ngữ",
+          "patterns": [
+            "Động từ + tân ngữ + động từ + 得 + 比 + B + tính từ",
+            "Tân ngữ + 比 + B + động từ + 得 + tính từ"
+          ],
+          "explanation": "Có tân ngữ thì nhắc lại động từ trước 得, hoặc đưa tân ngữ lên trước 比.",
+          "examples": [
+            {
+              "hanzi": "她做饭做得比我好。",
+              "pinyin": "Tā zuò fàn zuò de bǐ wǒ hǎo.",
+              "meaning": "Cô ấy nấu ăn ngon hơn tôi."
+            },
+            {
+              "hanzi": "她汉字比我写得漂亮。",
+              "pinyin": "Tā Hànzì bǐ wǒ xiě de piàoliang.",
+              "meaning": "Cô ấy viết chữ Hán đẹp hơn tôi."
+            }
+          ],
+          "notes": "✗ 她做饭比我得好。\n✓ 她做饭做得比我好。",
+          "sections": [
+            {
+              "title": "Ba cách nói một ý",
+              "text": "| Cách | Ví dụ |\n|---|---|\n| lặp động từ | 他打篮球打得比我好 |\n| tân ngữ lên trước | 他篮球打得比我好 |\n| 比 đứng sớm | 他打篮球比我打得好 |\nBa câu đều là \"anh ấy chơi bóng rổ giỏi hơn tôi\". Nên thuộc cách thứ hai vì gọn nhất.",
+              "examples": [
+                {
+                  "hanzi": "姐姐汉语说得比我好。",
+                  "pinyin": "Jiějie Hànyǔ shuō de bǐ wǒ hǎo.",
+                  "meaning": "Chị nói tiếng Trung giỏi hơn tôi."
+                },
+                {
+                  "hanzi": "他游泳游得比我快多了。",
+                  "pinyin": "Tā yóuyǒng yóu de bǐ wǒ kuài duō le.",
+                  "meaning": "Anh ấy bơi nhanh hơn tôi nhiều."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lắp câu theo bước",
+              "text": "1. Viết câu nhận xét: 他汉字写得好.\n2. Thêm người so: 比我.\n3. Đặt 比我 ngay trước tính từ: 他汉字写得**比我**好.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Khoe về người nhà",
+              "text": "{{我们家妈妈做菜做得最好。|Wǒmen jiā māma zuò cài zuò de zuì hǎo.|Nhà tôi mẹ nấu ăn ngon nhất.}}\n{{爸爸做得没有妈妈好，但是比我好得多。|Bàba zuò de méiyǒu māma hǎo, dànshì bǐ wǒ hǎo de duō.|Bố nấu không ngon bằng mẹ nhưng hơn tôi nhiều.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他写汉字得比我好。\n✓ 他写汉字写得比我好。\n✗ 他汉字比我好写。|Nghe thành \"dễ viết hơn\"\n✓ 他汉字写得比我好。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Anh ấy hát hay hơn tôi. | 他 | 唱歌 | 唱 | 得 | 比我 | 好听",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“大晴天”",
+          "title_vi": "Mẹo nhỏ: 大晴天",
+          "patterns": [],
+          "explanation": "**大** (dà) đứng trước một số từ chỉ thời tiết và thời gian để nhấn mạnh. **大晴天** (dà qíngtiān) là trời nắng đẹp, không gợn mây.",
+          "examples": [
+            {
+              "hanzi": "明天是个大晴天，我们出去玩儿吧。",
+              "pinyin": "Míngtiān shì ge dà qíngtiān, wǒmen chūqù wánr ba.",
+              "meaning": "Mai trời nắng đẹp, mình ra ngoài chơi đi."
+            },
+            {
+              "hanzi": "大冷天的，你去哪儿？",
+              "pinyin": "Dà lěng tiān de, nǐ qù nǎr?",
+              "meaning": "Trời lạnh thế này, bạn đi đâu?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "大 + thời tiết, thời gian",
+              "text": "| Cụm | Ý |\n|---|---|\n| 大晴天 (dà qíngtiān) | trời nắng đẹp |\n| 大热天 (dà rètiān) | trời nóng thế này |\n| 大冬天 (dà dōngtiān) | giữa mùa đông |\n| 大早上 (dà zǎoshang) | mới sáng sớm |\n| 大晚上 (dà wǎnshang) | đêm hôm |\nTrừ 大晴天, các cụm còn lại thường kèm ý **trách** hoặc ngạc nhiên: đã nóng, đã muộn thế này mà còn.",
+              "examples": [
+                {
+                  "hanzi": "大晚上的，你要去哪儿？",
+                  "pinyin": "Dà wǎnshang de, nǐ yào qù nǎr?",
+                  "meaning": "Đêm hôm rồi, bạn định đi đâu?"
+                },
+                {
+                  "hanzi": "大冬天的，别喝冷水。",
+                  "pinyin": "Dà dōngtiān de, bié hē lěng shuǐ.",
+                  "meaning": "Giữa mùa đông, đừng uống nước lạnh."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Vì sao có 的 ở cuối",
+              "text": "Mẫu **大……的** đứng đầu câu, nêu hoàn cảnh rồi mới nói lời trách. Bỏ 的 cũng hiểu được nhưng kém tự nhiên.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Nói về thời tiết",
+              "text": "@cards: 晴天 (qíngtiān) = trời nắng | 阴天 (yīntiān) = trời âm u | 下雨 (xià yǔ) = mưa | 下雪 (xià xuě) = tuyết rơi | 刮风 (guā fēng) = gió thổi",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 很大晴天\n✓ 大晴天\n✗ 今天是大冷。|Phải có 天\n✓ 今天很冷。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Mới sáng sớm mà sao bạn không ngủ?\" || 大早上的，你怎么不睡觉？ (Dà zǎoshang de, nǐ zěnme bú shuìjiào?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 13,
+      "title": "我们爱上中文课",
+      "title_pinyin": "wǒmen ài shàng Zhōngwén kè",
+      "title_vi": "Chúng tôi yêu thích môn tiếng Trung Quốc",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "双宾语句（2）",
+          "title_vi": "Tặng, đưa, bán cho ai: 送给, 拿给, 卖给",
+          "patterns": [
+            "Chủ ngữ + 送 / 拿 / 卖 + 给 + người + vật"
+          ],
+          "explanation": "Các động từ chỉ việc trao đồ đi thêm **给** (gěi) ngay sau, rồi đến người nhận, rồi đến vật.",
+          "examples": [
+            {
+              "hanzi": "他送给我一支笔。",
+              "pinyin": "Tā sòng gěi wǒ yì zhī bǐ.",
+              "meaning": "Anh ấy tặng tôi một cây bút."
+            },
+            {
+              "hanzi": "姐姐拿给我一杯奶茶。",
+              "pinyin": "Jiějie ná gěi wǒ yì bēi nǎichá.",
+              "meaning": "Chị đưa cho tôi một cốc trà sữa."
+            },
+            {
+              "hanzi": "他卖给我一辆车。",
+              "pinyin": "Tā mài gěi wǒ yí liàng chē.",
+              "meaning": "Anh ấy bán cho tôi một chiếc xe."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Động từ nào ghép với 给",
+              "text": "| Cụm | Nghĩa |\n|---|---|\n| 送给 | tặng cho |\n| 卖给 | bán cho |\n| 拿给 | đưa cho |\n| 借给 | cho … mượn |\n| 发给 | gửi (tin, email) cho |\n| 还给 | trả lại cho |",
+              "examples": [
+                {
+                  "hanzi": "这个礼物是送给你的。",
+                  "pinyin": "Zhège lǐwù shì sòng gěi nǐ de.",
+                  "meaning": "Món quà này là tặng bạn."
+                },
+                {
+                  "hanzi": "请把照片发给我。",
+                  "pinyin": "Qǐng bǎ zhàopiàn fā gěi wǒ.",
+                  "meaning": "Gửi ảnh cho tôi nhé."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hai vị trí của 给",
+              "text": "| Mẫu | Ví dụ | Ý |\n|---|---|---|\n| 给 + người + động từ | 我给他买书 | làm **giúp, vì** ai |\n| động từ + 给 + người | 我送给他一本书 | vật **đến tay** ai |\n@pick: 妈妈___我做饭。 | 做给 | 给* | 送给 | Nấu cơm cho ai: 给 đứng trước động từ.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Bỏ 给 được không",
+              "text": "Với 送, 还 thì bỏ được: 他送我一支笔. Với 卖, 借 thì nên giữ 给 cho rõ, vì 借 có hai chiều: 借**给**我 là cho tôi mượn, 跟我借 là mượn của tôi.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他送给一支笔我。|Người trước, vật sau\n✓ 他送给我一支笔。\n✗ 我买给一件衣服妈妈。\n✓ 我给妈妈买一件衣服。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Thầy tặng chúng tôi hai quyển sách. | 老师 | 送给 | 我们 | 两本 | 书",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "比较句（7）",
+          "title_vi": "Hơn đúng bao nhiêu",
+          "patterns": [
+            "A + 比 + B + tính từ + số lượng"
+          ],
+          "explanation": "Con số chênh lệch cụ thể đứng ngay **sau** tính từ.",
+          "examples": [
+            {
+              "hanzi": "我比妹妹大三岁。",
+              "pinyin": "Wǒ bǐ mèimei dà sān suì.",
+              "meaning": "Tôi hơn em gái ba tuổi."
+            },
+            {
+              "hanzi": "这件衣服比那件贵二十块钱。",
+              "pinyin": "Zhè jiàn yīfu bǐ nà jiàn guì èrshí kuài qián.",
+              "meaning": "Cái áo này đắt hơn cái kia hai mươi đồng."
+            }
+          ],
+          "notes": "✗ 我比妹妹三岁大。\n✓ 我比妹妹大三岁。",
+          "sections": [
+            {
+              "title": "Chênh lệch những gì",
+              "text": "| So | Ví dụ | Nghĩa |\n|---|---|---|\n| tuổi | 大三岁 | hơn ba tuổi |\n| chiều cao | 高五厘米 | cao hơn 5 cm |\n| giá | 贵十块钱 | đắt hơn mười đồng |\n| thời gian | 早半个小时 | sớm hơn nửa tiếng |\n| số lượng | 多两个 | nhiều hơn hai cái |",
+              "examples": [
+                {
+                  "hanzi": "哥哥比我高十厘米。",
+                  "pinyin": "Gēge bǐ wǒ gāo shí límǐ.",
+                  "meaning": "Anh cao hơn tôi mười xăng-ti-mét."
+                },
+                {
+                  "hanzi": "今天的课比昨天多一节。",
+                  "pinyin": "Jīntiān de kè bǐ zuótiān duō yì jié.",
+                  "meaning": "Hôm nay nhiều hơn hôm qua một tiết."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi hơn bao nhiêu",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你比你弟弟大几岁？",
+                  "pinyin": "Nǐ bǐ nǐ dìdi dà jǐ suì?",
+                  "meaning": "Bạn hơn em trai mấy tuổi?"
+                },
+                {
+                  "hanzi": "这个比那个贵多少钱？",
+                  "pinyin": "Zhège bǐ nàge guì duōshao qián?",
+                  "meaning": "Cái này đắt hơn cái kia bao nhiêu?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Nói tuổi với 大 và 小",
+              "text": "大 là lớn tuổi hơn, 小 là nhỏ tuổi hơn. Không dùng 老 và 年轻 với con số.",
+              "examples": [
+                {
+                  "hanzi": "我比姐姐小两岁。",
+                  "pinyin": "Wǒ bǐ jiějie xiǎo liǎng suì.",
+                  "meaning": "Tôi kém chị hai tuổi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我比他老三岁。\n✓ 我比他大三岁。\n✗ 我没有他大三岁。|Có số chênh lệch thì không dùng 没有\n✓ 我比他小三岁。\n@key: Con số chênh lệch luôn đứng cuối, sau tính từ.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Vé máy bay đắt hơn vé tàu năm trăm đồng. | 机票 | 比 | 火车票 | 贵 | 五百块",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "比较句（8）",
+          "title_vi": "Hơn một chút: 一点儿, 一些",
+          "patterns": [
+            "A + 比 + B + tính từ + 一点儿 / 一些"
+          ],
+          "explanation": "Chênh lệch nhỏ thì thêm **一点儿** (yìdiǎnr) hoặc **一些** (yìxiē) sau tính từ.",
+          "examples": [
+            {
+              "hanzi": "今天比昨天冷一点儿。",
+              "pinyin": "Jīntiān bǐ zuótiān lěng yìdiǎnr.",
+              "meaning": "Hôm nay lạnh hơn hôm qua một chút."
+            },
+            {
+              "hanzi": "这个房间比那个大一些。",
+              "pinyin": "Zhège fángjiān bǐ nàge dà yìxiē.",
+              "meaning": "Phòng này rộng hơn phòng kia một chút."
+            }
+          ],
+          "notes": "> ⚠️ **有点儿** (yǒudiǎnr) đứng trước tính từ và là lời chê nhẹ: 有点儿冷, hơi lạnh. Trong câu có 比 chỉ dùng 一点儿 ở phía sau.",
+          "sections": [
+            {
+              "title": "Hơn chút hay hơn nhiều",
+              "text": "@scale: 大一点儿 (dà yìdiǎnr) = to hơn chút | 大一些 (dà yìxiē) = to hơn ít nhiều | 大多了 (dà duō le) = to hơn nhiều\n一点儿 và 一些 thay nhau được, 一点儿 thường nói mức nhỏ hơn. 一 hay bị bỏ khi nói: 冷点儿, 大些.",
+              "examples": [
+                {
+                  "hanzi": "你的字比以前好看一些了。",
+                  "pinyin": "Nǐ de zì bǐ yǐqián hǎokàn yìxiē le.",
+                  "meaning": "Chữ bạn đẹp hơn trước một chút rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Không có 比 vẫn dùng được",
+              "text": "Dùng để yêu cầu \"… hơn một chút\": **tính từ + 一点儿**.",
+              "examples": [
+                {
+                  "hanzi": "请说慢一点儿。",
+                  "pinyin": "Qǐng shuō màn yìdiǎnr.",
+                  "meaning": "Xin nói chậm hơn một chút."
+                },
+                {
+                  "hanzi": "有便宜一点儿的吗？",
+                  "pinyin": "Yǒu piányi yìdiǎnr de ma?",
+                  "meaning": "Có cái nào rẻ hơn chút không?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "有点儿 và 一点儿",
+              "text": "| | 有点儿 | 一点儿 |\n|---|---|---|\n| Vị trí | trước tính từ | sau tính từ |\n| Ý | chê: hơi … | so sánh: … hơn chút |\n| Ví dụ | 有点儿贵 | 贵一点儿 |\n{{A：这件有点儿大。|A: Zhè jiàn yǒudiǎnr dà.|A: Cái này hơi to.}}\n{{B：那试试这件，比那件小一点儿。|B: Nà shìshi zhè jiàn, bǐ nà jiàn xiǎo yìdiǎnr.|B: Vậy thử cái này, nhỏ hơn cái kia một chút.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 今天比昨天有点儿冷。\n✓ 今天比昨天冷一点儿。\n✗ 今天比昨天一点儿冷。\n✓ 今天比昨天冷一点儿。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 这条裤子___长，有短___的吗？ | 一点儿 … 有点儿 | 有点儿 … 一点儿* | 很 … 有点儿 | Trước tính từ dùng 有点儿, sau tính từ dùng 一点儿.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“咖啡杯”",
+          "title_vi": "Mẹo nhỏ: đoán nghĩa từ ghép như 咖啡杯",
+          "patterns": [],
+          "explanation": "Trong từ ghép tiếng Trung, chữ **cuối** cho biết đó là loại gì, chữ đứng trước nói rõ thêm. Biết từng chữ là đoán được cả từ.\n@family: 杯 (bēi) = cốc | 咖啡杯 (kāfēi bēi) = cốc cà phê | 茶杯 (chábēi) = chén trà | 水杯 (shuǐbēi) = cốc nước",
+          "examples": [
+            {
+              "hanzi": "这个咖啡杯是谁的？",
+              "pinyin": "Zhège kāfēi bēi shì shéi de?",
+              "meaning": "Cốc cà phê này của ai?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Chữ cuối là loại, chữ đầu là tả",
+              "text": "| Từ | Chữ đầu | Chữ cuối |\n|---|---|---|\n| 牛奶 | 牛 bò | 奶 sữa |\n| 书包 | 书 sách | 包 túi |\n| 手表 | 手 tay | 表 đồng hồ |\n| 洗手间 | 洗手 rửa tay | 间 phòng |\nTiếng Việt thuần đặt ngược lại: \"sữa **bò**\", \"túi **sách**\".",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Vài gia đình từ",
+              "text": "@family: 车 (chē) = xe | 火车 (huǒchē) = tàu hỏa | 出租车 (chūzūchē) = taxi | 公交车 (gōngjiāochē) = xe buýt | 自行车 (zìxíngchē) = xe đạp\n@family: 店 (diàn) = cửa hàng | 书店 (shūdiàn) = hiệu sách | 饭店 (fàndiàn) = nhà hàng, khách sạn | 药店 (yàodiàn) = hiệu thuốc | 酒店 (jiǔdiàn) = khách sạn",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Dùng Hán Việt để đoán",
+              "text": "Nhiều từ ghép có âm Hán Việt quen thuộc: 学生 \"học sinh\", 医院 \"y viện\", 运动 \"vận động\". Từ thuần Hán thường giữ trật tự như trong từ Hán Việt: \"**bạch** mã\" là ngựa trắng.\n> ⚠️ Đừng đoán theo từng chữ với mọi từ: 东西 không phải \"đông tây\" mà là \"đồ vật\", 小心 không phải \"tim nhỏ\" mà là \"cẩn thận\".",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? 药 là thuốc, 店 là cửa hàng. 药店 là gì? || Hiệu thuốc.\n?? 茶 là trà, 杯 là cốc. \"Chén trà\" nói thế nào? || 茶杯 (chábēi)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 14,
+      "title": "一个人过年多没意思啊",
+      "title_pinyin": "yí gè rén guònián duō méi yìsi a",
+      "title_vi": "Một mình đón năm mới thì thật vô vị",
+      "point_count": 4,
+      "points": [
+        {
+          "title": "存现句（2）",
+          "title_vi": "Ở đâu đang có gì: 墙上挂着……",
+          "patterns": [
+            "Nơi chốn + động từ + 着 + người / vật"
+          ],
+          "explanation": "Tả một cảnh: ở nơi nào đó có người hoặc vật **đang ở trạng thái** ngồi, đứng, đặt, treo. Người hay vật trong câu thường kèm số lượng.",
+          "examples": [
+            {
+              "hanzi": "门口站着一个小孩儿。",
+              "pinyin": "Ménkǒu zhàn zhe yí ge xiǎoháir.",
+              "meaning": "Một đứa bé đang đứng ở cửa."
+            },
+            {
+              "hanzi": "桌子上放着两本书。",
+              "pinyin": "Zhuōzi shang fàng zhe liǎng běn shū.",
+              "meaning": "Trên bàn đặt hai quyển sách."
+            }
+          ],
+          "notes": "✗ 在门口站着一个人。\n✓ 门口站着一个人。|Nơi chốn ở đầu câu không cần 在",
+          "sections": [
+            {
+              "title": "Vẽ một căn phòng bằng lời",
+              "text": "{{这是我的房间。|Zhè shì wǒ de fángjiān.|Đây là phòng của tôi.}}\n{{桌子上放着一台电脑，椅子上坐着我的小猫。|Zhuōzi shang fàngzhe yì tái diànnǎo, yǐzi shang zuòzhe wǒ de xiǎo māo.|Trên bàn đặt một chiếc máy tính, trên ghế mèo con của tôi đang ngồi.}}\n{{墙上挂着一张画儿。|Qiáng shang guàzhe yì zhāng huàr.|Trên tường treo một bức tranh.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Động từ hay gặp",
+              "text": "| Động từ | Nghĩa | Ví dụ |\n|---|---|---|\n| 放 fàng | đặt | 桌子上放着书 |\n| 站 zhàn | đứng | 门口站着人 |\n| 坐 zuò | ngồi | 前面坐着老师 |\n| 写 xiě | viết | 本子上写着名字 |\n| 住 zhù | ở | 楼上住着一家人 |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "So với 有",
+              "text": "桌子上**有**书 chỉ nói có sách. 桌子上**放着**书 cho biết thêm sách đang **được đặt** ở đó. Câu có 着 cho hình ảnh rõ hơn.",
+              "examples": [
+                {
+                  "hanzi": "书上写着他的名字。",
+                  "pinyin": "Shū shang xiězhe tā de míngzi.",
+                  "meaning": "Trên sách có viết tên anh ấy."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định",
+              "text": "Dùng **没**, bỏ số lượng: 桌子上**没**放着书, 门口**没**站着人.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 桌子放着两本书。|桌子 phải có 上\n✓ 桌子上放着两本书。\n✗ 门口在站着一个人。\n✓ 门口站着一个人。\n✗ 门口站着他。|Người trong câu phải là người chưa xác định\n✓ 他在门口站着。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Trước cửa đỗ một chiếc xe. | 门口 | 停着 | 一辆 | 车",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "程度副词“多”",
+          "title_vi": "多……啊: biết bao",
+          "patterns": [
+            "多 + tính từ + 啊！"
+          ],
+          "explanation": "**多** (duō) trong câu cảm thán nghĩa là \"biết bao, thật là\", cuối câu có **啊** (a).",
+          "examples": [
+            {
+              "hanzi": "这只小狗多可爱啊！",
+              "pinyin": "Zhè zhī xiǎo gǒu duō kě'ài a!",
+              "meaning": "Con chó con này đáng yêu biết bao!"
+            },
+            {
+              "hanzi": "一家人一起吃饭多好啊！",
+              "pinyin": "Yì jiā rén yìqǐ chī fàn duō hǎo a!",
+              "meaning": "Cả nhà cùng ăn cơm thật là vui!"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Bốn mẫu cảm thán",
+              "text": "| Mẫu | Ví dụ |\n|---|---|\n| 多 + tính từ + 啊 | 多漂亮啊！ |\n| 多么 + tính từ + 啊 | 多么漂亮啊！ (văn viết) |\n| 真 + tính từ (+啊) | 真漂亮！ |\n| 太 + tính từ + 了 | 太漂亮了！ |",
+              "examples": [
+                {
+                  "hanzi": "你看，这个孩子多聪明啊！",
+                  "pinyin": "Nǐ kàn, zhège háizi duō cōngming a!",
+                  "meaning": "Nhìn xem, đứa bé này thông minh biết bao!"
+                },
+                {
+                  "hanzi": "一个人在外国多不容易啊！",
+                  "pinyin": "Yí ge rén zài wàiguó duō bù róngyì a!",
+                  "meaning": "Một mình ở nước ngoài thật không dễ chút nào!"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Đi với động từ",
+              "text": "Sau 多 còn có thể là động từ cảm xúc hoặc 会, 想, 有 + danh từ.",
+              "examples": [
+                {
+                  "hanzi": "她多想回家啊！",
+                  "pinyin": "Tā duō xiǎng huí jiā a!",
+                  "meaning": "Cô ấy muốn về nhà biết bao!"
+                },
+                {
+                  "hanzi": "这个人多有意思啊！",
+                  "pinyin": "Zhège rén duō yǒu yìsi a!",
+                  "meaning": "Người này thú vị thật!"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hai chữ 多 đừng nhầm",
+              "text": "| Câu | Nghĩa |\n|---|---|\n| 他多高？ | anh ấy cao bao nhiêu? |\n| 他多高啊！ | anh ấy cao thật đấy! |\nKhác nhau ở dấu câu, giọng nói và chữ 啊.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Âm 啊 đổi theo chữ trước",
+              "text": "Sau âm a, i, o: đọc gần như **ya** (呀). Sau âm u, ao: gần như **wa** (哇). Sau âm n: gần như **na** (哪).",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 多很漂亮啊！\n✓ 多漂亮啊！\n✗ 漂亮多啊！\n✓ 多漂亮啊！",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Khen: \"Hôm nay thời tiết đẹp biết bao!\" || 今天天气多好啊！ (Jīntiān tiānqì duō hǎo a!)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "复合趋向补语",
+          "title_vi": "Bổ ngữ xu hướng kép: 走进来, 站起来",
+          "patterns": [
+            "Động từ + 上 / 下 / 进 / 出 / 回 / 过 / 起 + 来 / 去"
+          ],
+          "explanation": "Ghép hướng di chuyển với 来 / 去 để tả rõ hơn: 走 + 进 + 来 là \"đi vào đây\". Nơi chốn chen vào **giữa**, trước 来 / 去.",
+          "examples": [
+            {
+              "hanzi": "老师走进来了。",
+              "pinyin": "Lǎoshī zǒu jìnlái le.",
+              "meaning": "Thầy giáo đi vào rồi."
+            },
+            {
+              "hanzi": "请大家站起来。",
+              "pinyin": "Qǐng dàjiā zhàn qǐlái.",
+              "meaning": "Mời mọi người đứng dậy."
+            },
+            {
+              "hanzi": "他跑回家去了。",
+              "pinyin": "Tā pǎo huí jiā qù le.",
+              "meaning": "Cậu ấy chạy về nhà rồi."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "Ghép ba mảnh",
+              "text": "**cách di chuyển** + **hướng** + **lại gần hay ra xa người nói**.\n@gloss: 走 (zǒu) = đi bộ | 进 (jìn) = vào | 来 (lái) = về phía tôi\n| Cách đi | Hướng | 来 / 去 | Nghĩa |\n|---|---|---|---|\n| 跑 | 上 | 来 | chạy lên đây |\n| 走 | 出 | 去 | đi ra ngoài đó |\n| 拿 | 出 | 来 | lấy ra |\n| 站 | 起 | 来 | đứng dậy |",
+              "examples": [
+                {
+                  "hanzi": "他从包里拿出来一本书。",
+                  "pinyin": "Tā cóng bāo li ná chulai yì běn shū.",
+                  "meaning": "Anh ấy lấy từ trong túi ra một quyển sách."
+                },
+                {
+                  "hanzi": "小狗跑过来了。",
+                  "pinyin": "Xiǎo gǒu pǎo guolai le.",
+                  "meaning": "Con chó nhỏ chạy lại đây rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Tân ngữ ở đâu",
+              "text": "| Tân ngữ | Vị trí | Ví dụ |\n|---|---|---|\n| nơi chốn | giữa hướng và 来 / 去 | 走进**教室**来 |\n| đồ vật | giữa, hoặc cuối câu | 拿出**一本书**来 / 拿出来一本书 |",
+              "examples": [
+                {
+                  "hanzi": "她跑上楼去了。",
+                  "pinyin": "Tā pǎoshang lóu qu le.",
+                  "meaning": "Cô ấy chạy lên tầng rồi."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Phủ định",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "他没走进来。",
+                  "pinyin": "Tā méi zǒu jinlai.",
+                  "meaning": "Anh ấy không đi vào."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他走进来教室了。\n✓ 他走进教室来了。\n✗ 请站起去。|起 chỉ đi với 来\n✓ 请站起来。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Thầy đi vào phòng học. | 老师 | 走 | 进 | 教室 | 来 | 了",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "小语助力：“喜欢上”",
+          "title_vi": "Mẹo nhỏ: 喜欢上 là \"bắt đầu thích\"",
+          "patterns": [
+            "喜欢 / 爱 + 上 + người / việc"
+          ],
+          "explanation": "**上** (shàng) sau động từ chỉ tình cảm cho thấy tình cảm đó **vừa bắt đầu** và còn tiếp tục.",
+          "examples": [
+            {
+              "hanzi": "我喜欢上了中国菜。",
+              "pinyin": "Wǒ xǐhuan shàng le Zhōngguó cài.",
+              "meaning": "Tôi bắt đầu thích món Trung Quốc rồi."
+            },
+            {
+              "hanzi": "他爱上了一个中国女孩儿。",
+              "pinyin": "Tā ài shàng le yí ge Zhōngguó nǚháir.",
+              "meaning": "Anh ấy đã yêu một cô gái Trung Quốc."
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "上 cho thấy một điều vừa bắt đầu",
+              "text": "@time: Trước = chưa thích | Lúc đó = **喜欢上了** (xǐhuan shang le), bắt đầu thích | Bây giờ = vẫn đang thích\nVì là thay đổi nên câu gần như luôn có **了**.",
+              "examples": [
+                {
+                  "hanzi": "我来北京以后，爱上了京剧。",
+                  "pinyin": "Wǒ lái Běijīng yǐhòu, àishangle jīngjù.",
+                  "meaning": "Sau khi đến Bắc Kinh, tôi mê kinh kịch."
+                },
+                {
+                  "hanzi": "他们是什么时候喜欢上对方的？",
+                  "pinyin": "Tāmen shì shénme shíhou xǐhuan shang duìfāng de?",
+                  "meaning": "Họ bắt đầu thích nhau từ khi nào?"
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Các nghĩa của 上 sau động từ",
+              "text": "| Nghĩa | Ví dụ |\n|---|---|\n| bắt đầu và tiếp tục | 喜欢上, 爱上 |\n| khép lại, dính vào | 关上门, 穿上衣服 |\n| lên cao | 走上楼 |",
+              "examples": [
+                {
+                  "hanzi": "外面冷，穿上衣服再出去。",
+                  "pinyin": "Wàimiàn lěng, chuānshang yīfu zài chūqu.",
+                  "meaning": "Bên ngoài lạnh, mặc áo vào rồi hãy ra."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "喜欢 và 喜欢上",
+              "text": "| 我喜欢他 | tôi thích anh ấy |\n|---|---|\n| 我喜欢上他了 | tôi **đã phải lòng** anh ấy |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我很喜欢上中国菜。\n✓ 我喜欢上了中国菜。\n✗ 我喜欢上中国菜十年。|Chỉ nói lúc bắt đầu, không nói kéo dài\n✓ 我喜欢中国菜十年了。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? \"Tôi bắt đầu mê bơi lội rồi.\" || 我喜欢上游泳了。 (Wǒ xǐhuan shang yóuyǒng le.)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": 15,
+      "title": "我想再去一次中国",
+      "title_pinyin": "wǒ xiǎng zài qù yí cì Zhōngguó",
+      "title_vi": "Em muốn đi Trung Quốc một lần nữa",
+      "point_count": 3,
+      "points": [
+        {
+          "title": "动量补语（1）",
+          "title_vi": "Làm mấy lần: động từ + số + 次",
+          "patterns": [
+            "Động từ + 过 / 了 + số từ + 次"
+          ],
+          "explanation": "**次** (cì) là \"lần\", đứng sau động từ. Nếu tân ngữ là tên người hoặc tên nơi chốn thì đặt trước hay sau cụm \"mấy lần\" đều được.",
+          "examples": [
+            {
+              "hanzi": "我去过两次北京。",
+              "pinyin": "Wǒ qùguo liǎng cì Běijīng.",
+              "meaning": "Tôi đã đến Bắc Kinh hai lần."
+            },
+            {
+              "hanzi": "我去过北京两次。",
+              "pinyin": "Wǒ qùguo Běijīng liǎng cì.",
+              "meaning": "Tôi đã đến Bắc Kinh hai lần."
+            }
+          ],
+          "notes": "✗ 我两次去过北京。\n✓ 我去过两次北京。",
+          "sections": [
+            {
+              "title": "Nhìn câu theo từng từ",
+              "text": "@gloss: 我 (wǒ) = tôi | 去过 (qùguo) = từng đi | 两次 (liǎng cì) = hai lần | 北京 (Běijīng) = Bắc Kinh",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Các từ đếm lần",
+              "text": "| Từ | Dùng cho | Ví dụ |\n|---|---|---|\n| 次 cì | mọi việc | 去过两次 |\n| 遍 biàn | làm từ đầu đến cuối | 看了三遍 |\n| 下 xià | động tác ngắn | 等一下 |",
+              "examples": [
+                {
+                  "hanzi": "这本书我看了两遍。",
+                  "pinyin": "Zhè běn shū wǒ kànle liǎng biàn.",
+                  "meaning": "Quyển sách này tôi đọc hai lượt."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi mấy lần",
+              "text": "",
+              "examples": [
+                {
+                  "hanzi": "你坐过几次飞机？",
+                  "pinyin": "Nǐ zuòguo jǐ cì fēijī?",
+                  "meaning": "Bạn đi máy bay mấy lần rồi?"
+                },
+                {
+                  "hanzi": "你一个星期运动几次？",
+                  "pinyin": "Nǐ yí ge xīngqī yùndòng jǐ cì?",
+                  "meaning": "Một tuần bạn tập thể thao mấy lần?"
+                }
+              ],
+              "notes": "\"Mỗi … mấy lần\": khoảng thời gian đứng **trước**, số lần đứng **sau** động từ."
+            },
+            {
+              "title": "Lần thứ mấy đứng trước",
+              "text": "**第一次** (lần đầu) là thời điểm nên đứng **trước** động từ. **一次** (một lần) là số lần nên đứng **sau**.\n| Câu | Nghĩa |\n|---|---|\n| 我第一次来中国 | tôi đến Trung Quốc lần đầu |\n| 我来过一次中国 | tôi đã đến Trung Quốc một lần |",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我一次去过上海。\n✓ 我去过一次上海。\n✗ 我每天三次吃药。\n✓ 我每天吃三次药。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@pick: 这是我___坐飞机。 | 一次 | 第一次* | 次一 | \"Lần đầu\" đứng trước động từ.",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "动量补语（2）",
+          "title_vi": "Vị trí tân ngữ khi có 次",
+          "patterns": [
+            "Động từ + số từ + 次 + đồ vật",
+            "Động từ + đại từ + số từ + 次"
+          ],
+          "explanation": "Tân ngữ là **đồ vật, sự việc** thì đứng **sau** 次. Tân ngữ là **đại từ** như 他, 你, 这儿 thì đứng **trước**.",
+          "examples": [
+            {
+              "hanzi": "我吃过一次北京烤鸭。",
+              "pinyin": "Wǒ chīguo yí cì Běijīng kǎoyā.",
+              "meaning": "Tôi đã ăn vịt quay Bắc Kinh một lần."
+            },
+            {
+              "hanzi": "我见过他三次。",
+              "pinyin": "Wǒ jiànguo tā sān cì.",
+              "meaning": "Tôi đã gặp anh ấy ba lần."
+            }
+          ],
+          "notes": "✗ 我见过三次他。\n✓ 我见过他三次。",
+          "sections": [
+            {
+              "title": "Bảng vị trí",
+              "text": "| Tân ngữ | Mẫu | Ví dụ |\n|---|---|---|\n| đồ vật, việc | V + 次 + O | 看过两次电影 |\n| đại từ | V + O + 次 | 见过他两次 |\n| tên người, tên nơi | cả hai | 去过两次上海 / 去过上海两次 |",
+              "examples": [
+                {
+                  "hanzi": "我给他打过三次电话。",
+                  "pinyin": "Wǒ gěi tā dǎguo sān cì diànhuà.",
+                  "meaning": "Tôi đã gọi cho anh ấy ba lần."
+                },
+                {
+                  "hanzi": "老师找过你两次。",
+                  "pinyin": "Lǎoshī zhǎoguo nǐ liǎng cì.",
+                  "meaning": "Thầy tìm bạn hai lần rồi."
+                },
+                {
+                  "hanzi": "我来过这儿一次。",
+                  "pinyin": "Wǒ láiguo zhèr yí cì.",
+                  "meaning": "Tôi từng đến đây một lần."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Từ tách được",
+              "text": "Số lần chen vào giữa: 见**两次**面, 游**一次**泳, 帮**一次**忙.",
+              "examples": [
+                {
+                  "hanzi": "我们只见过一次面。",
+                  "pinyin": "Wǒmen zhǐ jiànguo yí cì miàn.",
+                  "meaning": "Chúng tôi mới gặp nhau một lần."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Vì sao đại từ đứng trước",
+              "text": "@key: Đại từ ngắn và đã biết là ai, nên dính ngay sau động từ. Thông tin mới (mấy lần) để sau cùng.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 我见面他两次。|见面 không mang tân ngữ\n✓ 我跟他见过两次面。\n✗ 我看过电影两次这个。\n✓ 这个电影我看过两次。",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "@order: Tôi đã hỏi thầy hai lần. | 我 | 问过 | 他 | 两次",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "title": "“有”字句（2）",
+          "title_vi": "有: đạt đến mức",
+          "patterns": [
+            "Chủ ngữ + 有 + số lượng + tính từ"
+          ],
+          "explanation": "**有** (yǒu) trước con số còn dùng để **ước lượng**: đạt đến chừng ấy tuổi, chiều cao, khoảng cách.",
+          "examples": [
+            {
+              "hanzi": "这条鱼有五斤。",
+              "pinyin": "Zhè tiáo yú yǒu wǔ jīn.",
+              "meaning": "Con cá này phải đến năm cân."
+            },
+            {
+              "hanzi": "他有一米八高。",
+              "pinyin": "Tā yǒu yì mǐ bā gāo.",
+              "meaning": "Anh ấy cao đến một mét tám."
+            },
+            {
+              "hanzi": "从这儿到机场有多远？",
+              "pinyin": "Cóng zhèr dào jīchǎng yǒu duō yuǎn?",
+              "meaning": "Từ đây đến sân bay bao xa?"
+            }
+          ],
+          "notes": "",
+          "sections": [
+            {
+              "title": "有 dùng để ước lượng",
+              "text": "| Đo | Ví dụ |\n|---|---|\n| chiều cao | 有一米七（高） |\n| cân nặng | 有五斤（重） |\n| tuổi | 有三十岁 |\n| khoảng cách | 有两公里（远） |\n| thời gian | 有三年了 |\nTính từ ở cuối có thể bỏ khi đã rõ. Hay thêm **大概** (khoảng) hoặc 多.",
+              "examples": [
+                {
+                  "hanzi": "这个孩子大概有五六岁。",
+                  "pinyin": "Zhège háizi dàgài yǒu wǔ-liù suì.",
+                  "meaning": "Đứa bé này chừng năm sáu tuổi."
+                },
+                {
+                  "hanzi": "从我家到公司有三公里。",
+                  "pinyin": "Cóng wǒ jiā dào gōngsī yǒu sān gōnglǐ.",
+                  "meaning": "Từ nhà tôi đến công ty chừng ba cây số."
+                }
+              ],
+              "notes": ""
+            },
+            {
+              "title": "Hỏi kích thước với 多",
+              "text": "| Hỏi | Câu |\n|---|---|\n| cao bao nhiêu | 有多高？ |\n| xa bao nhiêu | 有多远？ |\n| nặng bao nhiêu | 有多重？ |\n| dài bao nhiêu | 有多长？ |\n| to bao nhiêu | 有多大？ |\n{{A：你弟弟有多高？|A: Nǐ dìdi yǒu duō gāo?|A: Em trai bạn cao bao nhiêu?}}\n{{B：有一米八，比我高。|B: Yǒu yì mǐ bā, bǐ wǒ gāo.|B: Một mét tám, cao hơn tôi.}}",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Có 有 và không có 有",
+              "text": "他一米八 là nêu con số. 他**有**一米八 thêm ý \"phải đến một mét tám\", người nói đang ước lượng hoặc thấy cao.",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Lỗi hay gặp",
+              "text": "✗ 他高一米八。|Nói chiều cao, tính từ không đứng trước con số\n✓ 他有一米八高。\n✗ 从这儿到机场多远有？\n✓ 从这儿到机场有多远？",
+              "examples": [],
+              "notes": ""
+            },
+            {
+              "title": "Tự kiểm tra",
+              "text": "?? Hỏi: \"Con cá này nặng bao nhiêu?\" || 这条鱼有多重？ (Zhè tiáo yú yǒu duō zhòng?)",
+              "examples": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

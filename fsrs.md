@@ -1,6 +1,6 @@
 # Lịch ôn FSRS trong app iOS
 
-Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Shared/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/ReviewView.swift`, `Views/Shell.swift` và `Support/Reminders.swift`.
+Tài liệu này giải thích cách app Baobao (iOS) quyết định **khi nào một từ quay lại để ôn**. Toàn bộ thuật toán nằm trong `Shared/Model/FSRS.swift`; phần dùng nó nằm ở `Model/Progress.swift`, `Views/Review/ReviewView.swift`, `Views/Shell/RootView.swift` và `Services/Reminders.swift`.
 
 App dùng **FSRS-6**, cùng thuật toán với web (thư viện `ts-fsrs` 5.4.2) và Anki. Công thức và tham số giống hệt web, kể cả cách tính ngày (mục 6).
 

@@ -177,10 +177,15 @@ enum Backup {
     /// Replaces all progress with the backup's.
     @MainActor static func restore(_ b: Contents, in context: ModelContext) throws {
         try erase(context, save: false)
+        // The file has no field for it: a word's first answer is the one given while it was new. Without it, the words
+        // started today no longer counted toward the day's limit.
+        let firsts = Dictionary(b.reviews.filter { ($0["state"] as? NSNumber)?.intValue == CardState.new.rawValue }
+            .compactMap { r in (try? date(r["review"])).map { (String((r["cardId"] as! String).dropFirst(6)), $0) } }, uniquingKeysWith: min)
         for c in b.cards {
             let card = Card(wordId: c["ref"] as! String, lessonId: c["lessonId"] as! String, now: try date(c["createdAt"]))
             guard let m = memory(c) else { throw Failure.format }
             card.memory = m
+            card.firstReview = firsts[card.wordId]
             // Restored progress wins over what other synced devices have.
             card.updatedAt = .now
             context.insert(card)
@@ -220,7 +225,8 @@ enum Backup {
         for a in try context.fetch(FetchDescriptor<ReviewArchive>()) { context.delete(a) }
         for a in try context.fetch(FetchDescriptor<OldAnswers>()) { context.delete(a) }
         for d in try context.fetch(FetchDescriptor<StudyDay>()) { context.delete(d) }
-        for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) }
+        // Kept through a restore with sync on: they aren't pulled again, and tell which of the restored time is this device's.
+        if save || !Sync.on { for d in try context.fetch(FetchDescriptor<RemoteDay>()) { context.delete(d) } }
         for f in try context.fetch(FetchDescriptor<Forgotten>()) { context.delete(f) }
         for s in try context.fetch(FetchDescriptor<SavedWord>()) { context.delete(s) }
         for l in try context.fetch(FetchDescriptor<WordList>()) { context.delete(l) }
@@ -231,6 +237,7 @@ enum Backup {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.
             Sync.setKey(nil)
+            Sync.daysRestored = nil
         }
     }
 }

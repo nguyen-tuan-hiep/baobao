@@ -1,7 +1,8 @@
 import Foundation
 import UIKit
 
-// The course: one file per textbook in Resources/Data (hsk1.json, hsk2.json, hsk4a.json, …), read by Catalog.books.
+// The course: one file per textbook (hsk1.json, hsk2.json, hsk4a.json, …), its words in Resources/Data/vocabulary, read by
+// Catalog.books, and its grammar in Resources/Data/grammar, read by Catalog.grammar. Both are the web app's own files.
 // The radical and pronunciation content, exported from the web app.
 
 struct Word: Codable, Identifiable, Hashable {
@@ -19,6 +20,9 @@ struct Lesson: Codable, Identifiable, Hashable {
     let words: [Word]
     /// Names of people, places and brands: shown apart from the new words, not studied or counted.
     let properNouns: [Word]
+
+    /// Every word learned, given the ids of all the learned words.
+    func isDone(_ learned: Set<String>) -> Bool { words.allSatisfy { learned.contains($0.id) } }
 }
 
 /// One textbook: a level, or one volume of a level split in two (HSK 4A, 4B).
@@ -32,6 +36,44 @@ struct Book: Codable, Identifiable, Hashable {
     /// "HSK 1", "HSK 4A".
     var name: String { "HSK \(level)\(volume)" }
     var scene: Landscape { .level("\(level)\(volume)") }
+}
+
+/// `explanation`, `text` and `notes` are written in the chat's blocks (Gemini.chatParts).
+struct GrammarPoint: Decodable, Hashable {
+    struct Example: Decodable, Hashable { let hanzi, pinyin, meaning: String }
+    /// One side of the point in depth: its uses, a comparison, common mistakes, questions to check oneself.
+    struct Section: Decodable, Hashable {
+        let title, text: String
+        let examples: [Example]
+        let notes: String
+        var body: String { GrammarPoint.joined([text] + GrammarPoint.cards(examples) + [notes]) }
+    }
+    let title, titleVi: String
+    let patterns: [String]
+    let explanation: String
+    let examples: [Example]
+    let notes: String
+    let sections: [Section]
+
+    /// The point in short, as one text in the chat's blocks.
+    var body: String { Self.joined(patterns.map { "== \($0) ==" } + [explanation] + Self.cards(examples) + [notes]) }
+    /// All the page says about it: what the AI is told the learner has read.
+    var whole: String { ([body] + sections.map { "## \($0.title)\n\($0.body)" }).joined(separator: "\n") }
+
+    private static func cards(_ examples: [Example]) -> [String] { examples.map { "[[\($0.hanzi)|\($0.pinyin)|\($0.meaning)]]" } }
+    private static func joined(_ texts: [String]) -> String { texts.filter { !$0.isEmpty }.joined(separator: "\n") }
+
+    #if DEBUG
+    static func selfCheck() {
+        assert(!Catalog.grammar.isEmpty && Set(Catalog.grammar.keys).isSubset(of: Catalog.books.flatMap(\.lessons).map(\.id)), "Grammar lessons differ from the books")
+        for p in Catalog.grammar.values.joined() {
+            let parts = Gemini.chatParts(p.whole)
+            // A mark left in the prose was not read as its block.
+            let loose = parts.contains { if case .text(let t) = $0 { t.contains(/\[\[|\]\]|\{\{|\}\}|\(\(|==|\||(?m:^@)/) } else { false } }
+            assert(!loose && parts.count { if case .card = $0 { true } else { false } } >= p.examples.count, "Grammar point: \(p.titleVi)")
+        }
+    }
+    #endif
 }
 
 struct RadicalGroup: Codable, Identifiable, Hashable { let id, label: String }
@@ -98,6 +140,19 @@ enum Catalog {
     /// The textbooks of the course as they come out; those without their hsk*.json yet show as "Coming soon".
     static let planned = ["1", "2", "3", "4A", "4B", "5A", "5B", "6A", "6B"]
     static var comingSoon: [String] { planned.filter { p in !books.contains { "\($0.level)\($0.volume)" == p } } }
+    /// The grammar points of each lesson, by its id; a book whose grammar isn't written yet has none.
+    static let grammar: [String: [GrammarPoint]] = {
+        struct File: Decodable {
+            struct Lesson: Decodable { let lesson: Int; let points: [GrammarPoint] }
+            let lessons: [Lesson]
+        }
+        var points: [String: [GrammarPoint]] = [:]
+        for file in bookFiles(in: "grammar") {
+            let book: File = load(file.name, snakeCase, in: "grammar")
+            for l in book.lessons { points[lessonId(file.level, l.lesson)] = l.points }
+        }
+        return points
+    }()
     static let radicalGroups: [RadicalGroup] = radicalFile.groups
     static let radicals: [Radical] = radicalFile.radicals
     static let radicalChars: [String: [RadicalChar]] = {
@@ -128,25 +183,35 @@ enum Catalog {
         let lessons: [Lesson]
     }
 
-    /// Every hsk<level>[volume].json in the bundle, one book each, as the textbooks are; a split level's volumes (4a, 4b)
-    /// number their lessons on. Ids are hsk3-<level>-<lesson>-<index>, as the progress already saved (and the web app) has them,
-    /// so a word keeps its progress only while it keeps its place in its lesson.
-    private static func loadBooks() -> [Book] {
-        let names = (Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+    private static let snakeCase: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
+    private static func lessonId(_ level: Int, _ number: Int) -> String { String(format: "hsk3-%d-%02d", level, number) }
+
+    /// The hsk<level>[volume].json files of a folder, in the course's order.
+    private static func bookFiles(in folder: String) -> [(name: String, level: Int, volume: String)] {
+        (Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: folder) ?? [])
             .map { $0.deletingPathExtension().lastPathComponent }
             .compactMap { name in name.wholeMatch(of: /hsk(\d+)([a-z]?)/).map { (name: name, level: Int($0.1)!, volume: String($0.2)) } }
             .sorted { ($0.level, $0.volume) < ($1.level, $1.volume) }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
+    }
+
+    /// Every hsk<level>[volume].json in vocabulary, one book each, as the textbooks are; a split level's volumes (4a, 4b)
+    /// number their lessons on. Ids are hsk3-<level>-<lesson>-<index>, as the progress already saved (and the web app) has them,
+    /// so a word keeps its progress only while it keeps its place in its lesson.
+    private static func loadBooks() -> [Book] {
         var numbered: [Int: Int] = [:]  // lessons so far in each level
-        return names.map { file in
+        return bookFiles(in: "vocabulary").map { file in
             let level = file.level
-            let book: BookFile = load(file.name, decoder)
+            let book: BookFile = load(file.name, snakeCase, in: "vocabulary")
             var lessons: [Lesson] = []
             for l in book.lessons {
                 let number = numbered[level, default: 0] + 1
                 numbered[level] = number
-                let id = String(format: "hsk3-%d-%02d", level, number)
+                let id = lessonId(level, number)
                 func word(_ w: BookFile.Word, _ wid: String) -> Word {
                     precondition(!w.hanzi.isEmpty && !w.meaning.isEmpty, "\(file.name).json: a word in \(l.title) has no hanzi or meaning")
                     return Word(id: wid, hanzi: w.hanzi, pinyin: w.pinyin, pos: w.pos ?? "", meaning: w.meaning, emoji: w.emoji)
@@ -167,8 +232,8 @@ enum Catalog {
     private static let pronunciation: PronunciationFile = load("pronunciation")
 
     // The files ship inside the app, so a decode failure is a build mistake, not a runtime condition.
-    private static func load<T: Decodable>(_ name: String, _ decoder: JSONDecoder = JSONDecoder()) -> T {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { fatalError("Missing \(name).json in the app bundle") }
+    private static func load<T: Decodable>(_ name: String, _ decoder: JSONDecoder = JSONDecoder(), in folder: String? = nil) -> T {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: folder) else { fatalError("Missing \(name).json in the app bundle") }
         do { return try decoder.decode(T.self, from: Data(contentsOf: url)) } catch { fatalError("Bad \(name).json: \(error)") }
     }
 }
