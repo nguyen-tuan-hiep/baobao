@@ -5,6 +5,7 @@ struct LessonGrammar: View {
     let lesson: Lesson
     let book: Book
     let showPinyin: Bool
+    let showMeaning: Bool
     let page: ScrollViewProxy
     @Binding var open: Word?
     @State private var asking: Asked?
@@ -35,6 +36,7 @@ struct LessonGrammar: View {
             }
         }
         .environment(\.showsPinyin, showPinyin)
+        .environment(\.showsMeaning, showMeaning)
         // Course words in the examples are links: they open the word's sheet.
         .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == "baobao-word", let word = Catalog.wordIndex[String(url.absoluteString.dropFirst("baobao-word:".count))]?.word else { return .systemAction }

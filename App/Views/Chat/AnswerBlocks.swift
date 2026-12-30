@@ -14,6 +14,41 @@ func rich(_ s: String) -> AttributedString {
 extension EnvironmentValues {
     /// Off on a lesson's grammar while the learner hides pinyin.
     @Entry var showsPinyin = true
+    /// The same for what the examples mean.
+    @Entry var showsMeaning = true
+}
+
+/// The course words in an AI answer are links: a tap shows what the word means, in a small popup by it. Not the word's
+/// sheet: that has an AI answer of its own, so sheets piled up, and in one over another a swipe drew the strokes again.
+private struct WordPopup: ViewModifier {
+    @State private var word: Word?
+    @State private var tapped = CGPoint.zero
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(SpatialTapGesture().onEnded { tapped = $0.location })
+            .environment(\.openURL, OpenURLAction { url in
+                guard url.scheme == "baobao-word", let w = Catalog.wordIndex[String(url.absoluteString.dropFirst("baobao-word:".count))]?.word else { return .systemAction }
+                // A turn later, once the tap's place is known.
+                Task { word = w }
+                return .handled
+            })
+            // Above the word: on iOS the edge is the popup's own, where its arrow is.
+            .popover(item: $word, attachmentAnchor: .rect(.rect(CGRect(x: tapped.x - 1, y: tapped.y - 16, width: 2, height: 32))), arrowEdge: .bottom) { w in
+                HStack(spacing: 10) {
+                    Text(w.hanzi).font(.han(26)).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(w.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk)
+                        Text(w.meaning).font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    SpeakButton(text: w.hanzi, size: 34, plain: true)
+                }
+                .foregroundStyle(Ink.label)
+                .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 7)
+                .frame(maxWidth: 270)
+                .presentationCompactAdaptation(.popover)
+            }
+    }
 }
 
 private struct HidablePinyin: ViewModifier {
@@ -21,7 +56,15 @@ private struct HidablePinyin: ViewModifier {
     // Hidden, it keeps its line, so nothing moves.
     func body(content: Content) -> some View { content.opacity(shown ? 1 : 0).accessibilityHidden(!shown) }
 }
-extension View { func hidablePinyin() -> some View { modifier(HidablePinyin()) } }
+private struct HidableMeaning: ViewModifier {
+    @Environment(\.showsMeaning) private var shown
+    func body(content: Content) -> some View { content.opacity(shown ? 1 : 0).accessibilityHidden(!shown) }
+}
+extension View {
+    func hidablePinyin() -> some View { modifier(HidablePinyin()) }
+    func hidableMeaning() -> some View { modifier(HidableMeaning()) }
+    func wordPopup() -> some View { modifier(WordPopup()) }
+}
 
 private func hasHan(_ s: String) -> Bool { s.unicodeScalars.contains { $0.properties.isIdeographic } }
 
@@ -45,7 +88,7 @@ private extension View {
     func panel(_ tint: UInt32) -> some View { frame(maxWidth: .infinity, alignment: .leading).tinted(tint, radius: 16) }
 }
 
-/// Words as a dictionary lists them: one alone is large. A course word opens its sheet.
+/// Words as a dictionary lists them: one alone is large. A course word is a link.
 struct WordCards: View {
     let words: [Gemini.ChatWord]
     var body: some View {

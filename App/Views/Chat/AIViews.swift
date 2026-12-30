@@ -188,17 +188,16 @@ struct WordAI: View {
     @State private var answer: Gemini.Answer?
     @State private var asking = false
     @State private var error: String?
-    /// Another course word, tapped in the answer.
-    @State private var other: Word?
     private var ai: Gemini { .shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 6) { IconView(icon: .ai, size: 24); Text("Ask AI").font(.ui(.headline, .heavy)) }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if answer != nil && !asking && ai.ready {
-                    AITools { AILink("Ask Again", icon: .sync) { ask() } }
+                    // No taller than the heading, which keeps its gaps when the key shows.
+                    AITools(inset: 0) { AILink("Ask Again", icon: .sync) { ask() } }.padding(.vertical, -8).offset(y: -2)
                 }
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -218,13 +217,7 @@ struct WordAI: View {
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard()
         }
-        .sheet(item: $other) { WordSheet(word: $0) }
-        .environment(\.openURL, OpenURLAction { url in
-            guard url.scheme == "baobao-word" else { return .systemAction }
-            // This sheet's own word is open already.
-            if let w = Catalog.wordIndex[String(url.absoluteString.dropFirst("baobao-word:".count))]?.word, w.id != word.id { other = w }
-            return .handled
-        })
+        .wordPopup()
         .task(id: word.id) {
             answer = Gemini.kept(word.id); error = nil
             if auto && answer == nil && ai.ready { ask() }
@@ -515,10 +508,11 @@ struct Dialogue: View {
 /// An icon button with its title read aloud, for the AI cards' headers.
 /// Icon keys on one glass capsule, like the toolbar's.
 private struct AITools<Content: View>: View {
+    var inset: CGFloat = 4
     @ViewBuilder let content: Content
     var body: some View {
         HStack(spacing: 2) { content }
-            .padding(4)
+            .padding(inset)
             .glassEffect(.regular.interactive(), in: .capsule)
     }
 }

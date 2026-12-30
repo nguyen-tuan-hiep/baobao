@@ -55,7 +55,7 @@ struct WordMemory: View {
 
     var body: some View {
         if let card = cards.first {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) { IconView(icon: .brain, size: 24); Text("Memory").font(.ui(.headline, .heavy)) }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 16) {

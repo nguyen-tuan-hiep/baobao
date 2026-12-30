@@ -448,6 +448,7 @@ struct LessonDetailView: View {
     }
     @Environment(\.modelContext) private var context
     @AppStorage(Settings.showPinyin) private var showPinyin = true
+    @AppStorage(Settings.showMeaning) private var showMeaning = true
     @State private var open: Word?
     @State private var part = Part.words
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -485,7 +486,7 @@ struct LessonDetailView: View {
 
                     // Each part comes in from its own tab's side.
                     if part == .grammar {
-                        LessonGrammar(lesson: lesson, book: book, showPinyin: showPinyin, page: page, open: $open)
+                        LessonGrammar(lesson: lesson, book: book, showPinyin: showPinyin, showMeaning: showMeaning, page: page, open: $open)
                             .transition(.opacity.combined(with: .offset(x: reduce ? 0 : 90)))
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
@@ -511,7 +512,7 @@ struct LessonDetailView: View {
                                 LazyVGrid(columns: Self.columns, spacing: 10) {
                                     ForEach(shown) { word in
                                         let on = learned.contains(word.id)
-                                        WordCard(word: word, learned: on, showPinyin: showPinyin, toggle: { toggle(word, learned) })
+                                        WordCard(word: word, learned: on, showPinyin: showPinyin, showMeaning: showMeaning, toggle: { toggle(word, learned) })
                                             .softScroll()
                                             .onTapGesture { open = word }
                                     }
@@ -527,7 +528,7 @@ struct LessonDetailView: View {
                                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                                 LazyVGrid(columns: Self.columns, spacing: 10) {
                                     ForEach(lesson.properNouns) { word in
-                                        WordCard(word: word, learned: false, showPinyin: showPinyin)
+                                        WordCard(word: word, learned: false, showPinyin: showPinyin, showMeaning: showMeaning)
                                             .softScroll()
                                             .onTapGesture { open = word }
                                     }
@@ -556,6 +557,10 @@ struct LessonDetailView: View {
                 Button { printing = true } label: { IconView(icon: .printer, size: 27) }.accessibilityLabel("Writing practice sheet")
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button { withAnimation(.smooth) { showMeaning.toggle() } } label: { IconView(icon: showMeaning ? .translate : .translateOff, size: 27) }
+                    .accessibilityLabel(showMeaning ? "Hide meaning" : "Show meaning")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { withAnimation(.smooth) { showPinyin.toggle() } } label: { IconView(icon: showPinyin ? .eye : .eyeOff, size: 27) }
                     .accessibilityLabel(showPinyin ? "Hide pinyin" : "Show pinyin")
             }
@@ -564,6 +569,7 @@ struct LessonDetailView: View {
         .modifier(CelebrateWhenDone(lesson: lesson, done: done, sheetOpen: open != nil))
         .sensoryFeedback(trigger: open) { _, new in new == nil ? nil : .impact(weight: .light) }
         .sensoryFeedback(.selection, trigger: showPinyin)
+        .sensoryFeedback(.selection, trigger: showMeaning)
         .sheet(item: $open) { WordSheet(word: $0) }
         .sheet(isPresented: $printing) { WorksheetPreview(lesson: lesson, book: book) }
     }
@@ -676,6 +682,7 @@ private struct WordCard: View {
     let word: Word
     let learned: Bool
     let showPinyin: Bool
+    let showMeaning: Bool
     /// Marks the word learned; without it the card has no circle (a proper noun, shown but not studied).
     var toggle: (() -> Void)? = nil
     var body: some View {
@@ -690,12 +697,14 @@ private struct WordCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         if let e = word.emoji { Text(e).font(.ui(.body, .semibold)).accessibilityHidden(true) }
-                        // Hidden pinyin keeps its line, so hiding it doesn't move the card.
+                        // Hidden pinyin or meaning keeps its line, so hiding it doesn't move the card.
                         Text(word.pinyin).font(.pinyin(.subheadline, .bold)).foregroundStyle(Palette.accentInk).lineLimit(1).minimumScaleFactor(0.7)
                             .opacity(showPinyin ? 1 : 0)
                             .accessibilityHidden(!showPinyin)
                     }
                     Text(word.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        .opacity(showMeaning ? 1 : 0)
+                        .accessibilityHidden(!showMeaning)
                 }
                 Spacer(minLength: 0)
                 if let toggle { LearnedCheck(learned: learned, toggle: toggle).padding(.trailing, -3).padding(.bottom, -3) }
@@ -830,11 +839,13 @@ struct WordSheet: View {
     var radical: Radical? = nil
     @State private var pick = 0
     @State private var saving = false
-    /// Watch the strokes drawn, or write the character in the same square. Remembered, for practising word after word.
-    @AppStorage("strokeWriting") private var writing = false
+    /// Watch the strokes drawn, or write the character in the same square. Every word opens on Watch.
+    @State private var writing = false
     @AppStorage("traceHanzi") private var trace = true
     /// While writing, the frames below can be hidden so they don't give the strokes away. For this sheet only.
     @State private var orderHidden = false
+    /// Over a home indicator the characters sit a little lower, into its room; not over a keyboard, or on a device without one.
+    @State private var overHomeIndicator = false
 
     var body: some View {
         let headword = word.hanzi.prefix { $0 != "（" && $0 != "(" }
@@ -909,10 +920,11 @@ struct WordSheet: View {
                 if chars.count > 1 {
                     Segmented(options: chars.enumerated().map { ($0.offset, $0.element) }, selection: $pick, font: .han(24))
                         .frame(maxWidth: CGFloat(chars.count) * 76)
-                        .padding(.horizontal, 20).padding(.bottom, 4)
+                        .padding(.horizontal, 20).padding(.bottom, overHomeIndicator ? -12 : 4)
                 }
             }
         }
+        .onGeometryChange(for: Bool.self) { (20...50).contains($0.safeAreaInsets.bottom) } action: { overHomeIndicator = $0 }
         // Nearly full height at once: the strokes sit below the fold, so half a sheet always needed a drag up.
         // Not .large: iOS 26 makes a full-height sheet opaque, and a hair under it keeps the Liquid Glass.
         .presentationDetents([.fraction(0.97)])

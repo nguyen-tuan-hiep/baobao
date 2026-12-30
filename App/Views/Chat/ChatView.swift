@@ -430,7 +430,6 @@ struct ChatThread: View {
     @State private var ai = Gemini.shared
     @State private var draft = ""
     @State private var error: String?
-    @State private var word: Word?
     /// The answer being written, so Stop can end it.
     @State private var work: Task<Void, Never>?
     @FocusState private var typing: Bool
@@ -460,14 +459,7 @@ struct ChatThread: View {
                     }
                 }
             }
-            .sheet(item: $word) { WordSheet(word: $0) }
-            // Course words in the examples are links: they open the word's sheet.
-            .environment(\.openURL, OpenURLAction { url in
-                let wordId = String(url.absoluteString.dropFirst("baobao-word:".count))
-                guard url.scheme == "baobao-word", let w = Catalog.wordIndex[wordId]?.word else { return .systemAction }
-                word = w
-                return .handled
-            })
+            .wordPopup()
     }
 
     private var talk: some View {
@@ -795,7 +787,7 @@ struct AnswerParts: View {
                 Text(Bubble.linked(e.tokens)).font(.han(22)).foregroundStyle(Ink.label)
                 Text(e.pinyin).font(.pinyin(.subheadline, .bold)).hidablePinyin().foregroundStyle(Palette.accentInk)
                 // A sentence the model didn't mark has no translation.
-                if !e.vi.isEmpty { Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary) }
+                if !e.vi.isEmpty { Text(e.vi).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).hidableMeaning() }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

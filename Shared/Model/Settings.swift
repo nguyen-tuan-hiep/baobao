@@ -5,6 +5,7 @@ enum Settings {
     static let speechRate = "speechRate"
     static let theme = "theme"
     static let showPinyin = "showPinyin"
+    static let showMeaning = "showMeaning"
     static let reminders = "reviewReminders"
     /// Time of the daily reminder in minutes after midnight, or -1 to remind as words come due.
     static let reminderTime = "reminderTime"

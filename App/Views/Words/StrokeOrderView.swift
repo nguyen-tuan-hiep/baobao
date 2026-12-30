@@ -100,6 +100,8 @@ struct StrokeOrderView: View {
     @State private var current = 0
     @State private var reveal: CGFloat = 0
     @State private var run = 0
+    /// The run drawn to its end: the view coming back on screen starts the task again, but not the strokes.
+    @State private var drawn = -1
 
     var body: some View {
         ZStack {
@@ -150,6 +152,7 @@ struct StrokeOrderView: View {
     }
 
     private func animate() async {
+        if drawn == run { return }
         if data == nil {
             do { data = try await StrokeStore.load(char) } catch { failed = true; return }
         }
@@ -161,6 +164,7 @@ struct StrokeOrderView: View {
             try? await Task.sleep(for: .milliseconds(550))
             if Task.isCancelled { return }
         }
+        drawn = run
     }
 }
 
@@ -174,20 +178,19 @@ struct StrokeSequence: View {
     private static let columns = [GridItem(.adaptive(minimum: 56, maximum: 64), spacing: 8)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 IconView(icon: .brush, size: 24)
                 Text("\(Text("Stroke order").font(.ui(.headline, .heavy)))\(Text(shapes.isEmpty ? "" : " · \(counted(shapes.count, "stroke"))").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary))")
                 Spacer(minLength: 0)
                 if let hidden {
                     Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { hidden.wrappedValue.toggle() } } label: {
-                        IconView(icon: hidden.wrappedValue ? .eyeOff : .eye, size: 26).frame(minWidth: 44, minHeight: 32)
+                        IconView(icon: hidden.wrappedValue ? .eyeOff : .eye, size: 26).frame(minWidth: 44, minHeight: 32).contentShape(.rect)
                     }
                     .buttonStyle(.press)
                     .accessibilityLabel(hidden.wrappedValue ? "Show stroke order" : "Hide stroke order")
-                } else {
-                    // The eye's room kept, so switching Watch and Write doesn't move the frames below.
-                    Color.clear.frame(width: 44, height: 32)
+                    // No taller than the heading, so switching Watch and Write doesn't move the frames below.
+                    .padding(.vertical, -4)
                 }
             }
             let folded = hidden?.wrappedValue == true
