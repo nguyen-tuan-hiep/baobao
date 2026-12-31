@@ -28,7 +28,7 @@ struct SyncSection: View {
                     .contentShape(.rect)
                 }
                 .disabled(status.syncing)
-                Button { UIPasteboard.general.string = key; copied = true } label: {
+                Button { UIPasteboard.general.string = key; withAnimation { copied = true } } label: {
                     LabeledContent {
                         // The first two groups are enough to recognise the key; the whole key is in the QR sheet.
                         Text(copied ? "Copied" : key.split(separator: "-").prefix(2).joined(separator: "-") + "…")

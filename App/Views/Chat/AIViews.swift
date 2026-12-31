@@ -215,7 +215,10 @@ struct WordAI: View {
                     Text("\(used) / \(limit.perDay) free requests today").font(.ui(.caption, .semibold)).foregroundStyle(used >= limit.perDay ? .red : Ink.secondary)
                 }
             }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard()
+            // Words written so far stay put as more come: cross-fading, they flickered.
+            .contentTransition(.identity)
+            // What fades out as the card changes height stays inside it.
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading).clipShape(.rect(cornerRadius: 28, style: .continuous)).glassCard()
         }
         .wordPopup()
         .task(id: word.id) {
@@ -226,12 +229,15 @@ struct WordAI: View {
 
     private func ask() {
         Task {
-            asking = true; error = nil
             let old = answer
-            answer = nil
-            do { answer = try await ai.explain(word, level: Catalog.wordIndex[word.id]?.book.name) { answer = $0 } }
-            catch { answer = old; self.error = error.localizedDescription }
-            asking = false
+            withAnimation(.smooth) { asking = true; error = nil; answer = nil }
+            do {
+                // The card grows as the words come.
+                let done = try await ai.explain(word, level: Catalog.wordIndex[word.id]?.book.name) { part in
+                    withAnimation(.smooth(duration: 0.3)) { answer = part }
+                }
+                withAnimation(.smooth) { answer = done; asking = false }
+            } catch { withAnimation(.smooth) { answer = old; self.error = error.localizedDescription; asking = false } }
         }
     }
 
@@ -386,7 +392,10 @@ struct LessonPassage: View {
                     }
                     if let error { Text(error).font(.ui(.footnote, .semibold)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
                 }
-                .padding(18).frame(maxWidth: .infinity, alignment: .leading).glassCard()
+                // Words written so far stay put as more come: cross-fading, they flickered.
+                .contentTransition(.identity)
+                // What fades out as the card changes height stays inside it.
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading).clipShape(.rect(cornerRadius: 28, style: .continuous)).glassCard()
             }
             .padding(.top, 8)
             .task(id: lesson.id) { passage = Gemini.kept("lesson " + lesson.id); error = nil }
@@ -396,12 +405,15 @@ struct LessonPassage: View {
 
     private func ask() {
         Task {
-            asking = true; error = nil
             let old = passage
-            passage = nil
-            do { passage = try await ai.passage(lesson, book: book.name) { passage = $0 } }
-            catch { passage = old; self.error = error.localizedDescription }
-            asking = false
+            withAnimation(.smooth) { asking = true; error = nil; passage = nil }
+            do {
+                // The card grows with each line; within one its bubble keeps up with the words, which ran out of it otherwise.
+                let done = try await ai.passage(lesson, book: book.name) { part in
+                    withAnimation(part.lines.count == passage?.lines.count ? nil : .smooth(duration: 0.3)) { passage = part }
+                }
+                withAnimation(.smooth) { passage = done; asking = false }
+            } catch { withAnimation(.smooth) { passage = old; self.error = error.localizedDescription; asking = false } }
         }
     }
 }

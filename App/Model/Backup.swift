@@ -237,6 +237,7 @@ enum Backup {
             try context.save()
             // Erasing writes no records, so sync would leave this device empty and out of step: turn it off instead.
             Sync.setKey(nil)
+            Sync.renewDevice()
             Sync.daysRestored = nil
         }
     }

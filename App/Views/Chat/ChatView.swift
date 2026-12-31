@@ -531,14 +531,18 @@ struct ChatThread: View {
                 if !draft.isEmpty {
                     Button { draft = ""; typing = true } label: { Glyph("clear", size: 20) }
                         .buttonStyle(.press).accessibilityLabel("Clear")
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
             .padding(.leading, 6).padding(.vertical, 6)
             // While Baobao answers, the send button stops the answer instead.
-            if asking { StopButton { work?.cancel() } }
-            else { SendButton(ready: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { send(draft) } }
+            SendButton(ready: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, stops: asking) {
+                if asking { work?.cancel() } else { send(draft) }
+            }
         }
         .askGlass()
+        // The glass too, which a long question sent shrinks.
+        .animation(.snappy(duration: 0.22), value: draft.isEmpty)
         .padding(.top, 4).padding(.bottom, 8)
         .readable()
     }
@@ -825,8 +829,10 @@ private struct ReadingCard: View {
                 } label: {
                     HStack(spacing: 6) {
                         // The play glyph; stopping, the square the speakers turn into.
-                        if playingAll { RoundedRectangle(cornerRadius: 3, style: .continuous).frame(width: 12, height: 12) }
-                        else { Glyph("play", size: 14) }
+                        ZStack {
+                            Glyph("play", size: 14).swaps(!playingAll)
+                            RoundedRectangle(cornerRadius: 3, style: .continuous).frame(width: 12, height: 12).swaps(playingAll)
+                        }
                         Text(playingAll ? "Stop" : "Listen").font(.ui(.subheadline, .heavy))
                     }
                     .foregroundStyle(.white)
@@ -868,6 +874,7 @@ private struct ReadingCard: View {
         .animation(.smooth(duration: 0.2), value: pinyin)
         .animation(.smooth(duration: 0.2), value: vi)
         .animation(.smooth(duration: 0.15), value: heard)
+        .animation(.smooth(duration: 0.3), value: speech.playing)
         .onChange(of: speech.playing) { if speech.playing == nil { heard = nil } }
     }
 
@@ -955,36 +962,26 @@ struct Flow: Layout {
 }
 
 /// Send, a round button inside the ask box's glass: grey until there is a question to send.
+/// While Baobao answers it stops the answer: a square, as media players stop.
 private struct SendButton: View {
     let ready: Bool
+    var stops = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Glyph("arrow", size: 18).foregroundStyle(ready ? .white : Ink.tertiary).rotationEffect(.degrees(-90))
+            ZStack {
+                Glyph("arrow", size: 18).foregroundStyle(ready ? .white : Ink.tertiary).rotationEffect(.degrees(-90)).swaps(!stops)
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white).frame(width: 13, height: 13).swaps(stops)
+            }
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(ready ? Color(hex: Palette.sky) : Ink.fill))
+                .background(Circle().fill(ready || stops ? Color(hex: Palette.sky) : Ink.fill))
                 .contentShape(.circle)
         }
         .buttonStyle(.pressSmall)
         .animation(.smooth(duration: 0.2), value: ready)
-        .disabled(!ready)
-        .accessibilityLabel("Send")
-    }
-}
-
-/// In the send button's place while Baobao answers: a square, as media players stop.
-private struct StopButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white).frame(width: 13, height: 13)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Color(hex: Palette.sky)))
-                .contentShape(.circle)
-        }
-        .buttonStyle(.pressSmall)
-        .transition(.scale(scale: 0.6).combined(with: .opacity))
-        .accessibilityLabel("Stop")
+        .animation(.smooth(duration: 0.3), value: stops)
+        .disabled(!ready && !stops)
+        .accessibilityLabel(stops ? "Stop" : "Send")
     }
 }
 

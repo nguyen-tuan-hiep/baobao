@@ -234,10 +234,12 @@ struct SpeakButton: View {
         // While this text is read, the speaker is a stop button: a long passage can't otherwise be cut short.
         let on = Speech.shared.playing == text
         Button { if on { Speech.shared.stop() } else { Speech.shared.say(text) }; tapped += 1 } label: {
-            Group {
-                if on { RoundedRectangle(cornerRadius: size * 0.08, style: .continuous).fill(.foreground).frame(width: size * 0.4, height: size * 0.4) }
-                else { SpeakerMark(plays: tapped, size: size * (plain ? 0.66 : 0.56)) }
+            // A word over before the change is done turns it back from where it is.
+            ZStack {
+                SpeakerMark(plays: 0, size: size * (plain ? 0.66 : 0.56)).swaps(!on)
+                RoundedRectangle(cornerRadius: size * 0.08, style: .continuous).fill(.foreground).frame(width: size * 0.4, height: size * 0.4).swaps(on)
             }
+                .animation(.smooth(duration: 0.3), value: on)
                 .frame(width: size, height: size).foregroundStyle(plain ? ink : .white)
                 .contentShape(.rect)
         }

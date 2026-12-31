@@ -332,7 +332,13 @@ struct SaveButton: View {
 
     var body: some View {
         let mine = saved.first?.inLists ?? []
-        Button { picking.toggle() } label: { IconView(icon: mine.isEmpty ? .save : .bookmark, size: 26) }
+        Button { picking.toggle() } label: {
+            ZStack {
+                IconView(icon: .save, size: 26).swaps(mine.isEmpty)
+                IconView(icon: .bookmark, size: 26).swaps(!mine.isEmpty)
+            }
+            .animation(.smooth(duration: 0.3), value: mine.isEmpty)
+        }
             .accessibilityLabel(mine.isEmpty ? "Save" : "Saved")
             .sensoryFeedback(.selection, trigger: mine.count)
     }
@@ -451,6 +457,7 @@ struct CollectionEditor: View {
                 Section {
                     VStack(spacing: 16) {
                         CollectionIcon(symbol: icon, tint: CollectionTint.color(color), size: 76)
+                            .animation(.smooth(duration: 0.25), value: [icon, color])
                         TextField("Name", text: $name)
                             .font(.ui(.title3, .bold)).multilineTextAlignment(.center)
                             .focused($typing).submitLabel(.done)
@@ -479,6 +486,7 @@ struct CollectionEditor: View {
                                     .frame(width: 44, height: 44)
                                     .background(s == icon ? CollectionTint.color(color) ?? Ink.label : Ink.fill, in: .circle)
                                     .foregroundStyle(s == icon ? (color == nil ? Ink.card : .white) : Ink.label)
+                                    .animation(.smooth(duration: 0.2), value: s == icon ? [color] : nil)
                             }
                             .buttonStyle(.press)
                             .accessibilityAddTraits(s == icon ? .isSelected : [])
@@ -518,7 +526,8 @@ struct CollectionEditor: View {
                 .overlay { if key == nil { Glyph("slash", size: 20).foregroundStyle(Ink.secondary) } }
                 .frame(width: 34, height: 34)
                 .padding(4)
-                .overlay { Circle().strokeBorder(on ? Ink.label : .clear, lineWidth: 2.5) }
+                .overlay { Circle().strokeBorder(Ink.label, lineWidth: 2.5).opacity(on ? 1 : 0) }
+                .animation(.smooth(duration: 0.2), value: on)
         }
         .buttonStyle(.press)
         .accessibilityLabel(key?.capitalized ?? "No color")
@@ -542,7 +551,8 @@ struct CollectionIcon: View {
     let size: CGFloat
 
     var body: some View {
-        Glyph.image(symbol, size: (size * 0.6).rounded())
+        // In a stack that stays: another symbol grows in over the last.
+        ZStack { Glyph.image(symbol, size: (size * 0.6).rounded()).id(symbol).transition(.scale(scale: 0.4).combined(with: .opacity)) }
             .foregroundStyle(tint == nil ? Ink.label : .white)
             .frame(width: size, height: size)
             // A solid tile on a darker lower edge, like the buttons.

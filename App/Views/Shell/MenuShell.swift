@@ -2,7 +2,27 @@ import SwiftUI
 
 /// Opens the menu from anywhere below the shell. A class, so the environment value stays the same object while
 /// the menu is dragged and pages reading it are not redrawn every frame.
-final class MenuControl { var open: () -> Void = {} }
+final class MenuControl {
+    var open: () -> Void = {}
+    /// Views whose own swipes come first: one that starts on them never opens the menu.
+    let keepers = NSHashTable<UIView>.weakObjects()
+}
+
+extension View {
+    /// Swipes on this view stay its own, and don't open the menu.
+    func keepsSwipes() -> some View { background { SwipeKeeper() } }
+}
+
+/// Marks a view's place on screen. A real view, held weakly, so the place follows the page and goes when the view does.
+private struct SwipeKeeper: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        context.environment.menu.keepers.add(view)
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {}
+}
 
 /// The shadow along the page's left edge, drawn as concentric rounded outlines so it hugs the corners.
 private struct PageShadow: View {
@@ -35,8 +55,8 @@ private struct PageShadow: View {
 struct MenuShell<Content: View>: View {
     /// Whether the left edge opens the menu (a tab's front page; deeper pages keep the system swipe-back).
     let edge: Bool
-    /// Whether a rightward swipe anywhere on the page opens it, as in X and Threads, not just from the edge.
-    let anywhere: Bool
+    /// Whether the left edge needs a strip of its own to catch a swipe: on Review the page's pan gets no touches there.
+    let strip: Bool
     let openPage: (MenuPage) -> Void
     @ViewBuilder let content: Content
     @State private var shift: CGFloat = 0
@@ -79,7 +99,8 @@ struct MenuShell<Content: View>: View {
                         .ignoresSafeArea()
                         .contentShape(.rect)
                         .onTapGesture { settle(false) }
-                        .gesture(drag)
+                        // UIKit's pan here too: a SwiftUI drag held back a slow swipe's first moves, then jumped to the finger.
+                        .gesture(MenuPan(enabled: shift > 0.5, opens: false, changed: follow, ended: { release(fling: $0 * Animation.flick, velocity: $0) }))
                         .allowsHitTesting(shift > 0.5)
                         .accessibilityElement()
                         .accessibilityLabel("Close menu")
@@ -95,11 +116,11 @@ struct MenuShell<Content: View>: View {
                 .overlay(alignment: .leading) {
                     // A thin strip on the left edge opens the menu with a swipe. It starts below the header,
                     // clear of the menu button, and stays while dragging: removing it mid-drag would cancel the gesture.
-                    if (shift < 0.5 || dragStart != nil) && edge && !anywhere {
+                    if (shift < 0.5 || dragStart != nil) && edge && strip {
                         Color.clear.frame(width: 20).padding(.top, 110).contentShape(.rect).gesture(drag)
                     }
                 }
-                .gesture(MenuPan(enabled: edge && anywhere && shift < 0.5, opens: true, changed: follow, ended: { release(fling: $0 * Animation.flick, velocity: $0) }))
+                .gesture(MenuPan(enabled: edge && shift < 0.5, opens: true, keepers: control.keepers, changed: follow, ended: { release(fling: $0 * Animation.flick, velocity: $0) }))
                 // The page's soft edge shadow follows its rounded corners, like Threads: a few concentric outlines that fade
                 // outward. (A blurred shadow of the whole page costs a frame now and then; this is a handful of strokes.)
                 .background { PageShadow(corner: corner, strength: progress) }
@@ -124,7 +145,8 @@ struct MenuShell<Content: View>: View {
     }
 
     private func follow(_ dx: CGFloat) {
-        if dragStart == nil { dragStart = shift; hideKeyboard() }
+        // From where the drag was recognized: the few points the finger moved before that would show as a jump in a slow one.
+        if dragStart == nil { dragStart = shift - dx; hideKeyboard() }
         // Follows the finger 1:1, with a little resistance past fully open.
         let raw = (dragStart ?? 0) + dx
         shift = raw > width ? width + (raw - width) * 0.15 : max(0, raw)
@@ -183,6 +205,7 @@ private struct ScreenCorner: UIViewRepresentable {
 private struct MenuPan: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let opens: Bool
+    var keepers: NSHashTable<UIView>?
     let changed: (CGFloat) -> Void
     let ended: (_ velocity: CGFloat) -> Void
 
@@ -195,6 +218,7 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
     func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
         context.coordinator.enabled = enabled
         context.coordinator.opens = opens
+        context.coordinator.keepers = keepers
     }
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
@@ -206,12 +230,20 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var enabled = true, opens = true
+        var keepers: NSHashTable<UIView>?
+        /// Where the finger came down: by the time the pan begins it has moved on, by more than the translation says.
+        private var start = CGPoint.zero
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            start = touch.location(in: nil)
+            return true
+        }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard enabled, let pan = g as? UIPanGestureRecognizer, let view = pan.view else { return false }
             let v = pan.velocity(in: view)
             // On the menu either way counts: a rightward drag only stretches it, but left unclaimed it tapped the row under it.
             guard (opens ? v.x : abs(v.x)) > abs(v.y) else { return false }
             guard opens else { return true }
+            if keepers?.allObjects.contains(where: { $0.window != nil && $0.convert($0.bounds, to: nil).contains(start) }) == true { return false }
             // A horizontal list scrolled away from its start scrolls back first, as in X.
             var hit = view.hitTest(pan.location(in: view), with: nil)
             while let h = hit, h !== view {

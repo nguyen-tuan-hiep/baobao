@@ -219,7 +219,7 @@ struct ReviewView: View {
     /// left Again, down Hard, right Good, up Easy, flying off that way.
     private func card(_ word: Word, id: String, rated: Bool = true, answer: @escaping (Rating) -> Void) -> some View {
         SwipeCard(word: word, flipped: $flipped, typed: typed, rated: rated, swipe: swipe) { end in
-            if let r = Self.rating(end), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
+            if let r = Self.rating(end, from: swipe.rating), hypot(end.width, end.height) > Self.threshold { fly(r, id: id) { answer(r) } }
             else { withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { swipe.drag = .zero; swipe.rating = nil } }
         }
         .opacity(gone == id ? 0 : 1)
@@ -232,9 +232,11 @@ struct ReviewView: View {
     fileprivate static let threshold: CGFloat = 100
     /// Shorter drags head for no answer yet.
     fileprivate static let slack: CGFloat = 24
-    fileprivate static func rating(_ d: CGSize) -> Rating? {
+    /// `from` is the answer it's on: near the diagonal it keeps it, or a trembling finger flips the card between two.
+    fileprivate static func rating(_ d: CGSize, from: Rating?) -> Rating? {
         guard hypot(d.width, d.height) > slack else { return nil }
-        return abs(d.width) > abs(d.height) ? (d.width < 0 ? .again : .good) : (d.height < 0 ? .easy : .hard)
+        let bias: CGFloat = switch from { case .again, .good: 1.25; case .hard, .easy: 0.8; case nil: 1 }
+        return abs(d.width) * bias > abs(d.height) ? (d.width < 0 ? .again : .good) : (d.height < 0 ? .easy : .hard)
     }
 
     /// Throws the card off screen toward its rating's side, then runs `then` (the answer), and the next card comes in.
@@ -485,7 +487,7 @@ private struct SessionProgress: View {
 
 @Observable private final class Swipe {
     var drag = CGSize.zero
-    /// Separate from drag so Baobao redraws only when the answer direction changes, not for every pixel.
+    /// The answer the drag is heading for.
     var rating: Rating?
     /// A card is on its way off; extra answers wait until it's gone.
     var flying = false
@@ -593,21 +595,28 @@ private struct SwipeCard: View {
 
     var body: some View {
         let drag = swipe.drag
-        let r = ReviewView.rating(drag)
+        let r = ReviewView.rating(drag, from: swipe.rating)
         // From 0 where an answer is first picked, so its colour starts from nothing.
         let reach = min(1, max(0, hypot(drag.width, drag.height) - ReviewView.slack) / (ReviewView.threshold - ReviewView.slack))
         Flashcard(word: word, flipped: $flipped, typed: typed)
             // Always the full width; on a short screen it gives up height instead. 280 clears the tone keys above the keyboard.
             .frame(maxWidth: .infinity, maxHeight: size == .regular ? 520 : 280)
+            // A swipe right grades it.
+            .keepsSwipes()
             // While dragging, the card turns into the button of the answer it's heading for, firming up as it nears the threshold.
             .overlay {
+                // A blank card under the colours: while one fades into another, the word showed through both.
+                Color.clear.glassCard(radius: 36).compositingGroup().animation(.easeOut(duration: 0.2)) { $0.opacity(reach) }
                 // All four stay in place, so turning to another answer fades one colour into the other.
                 ForEach(Rating.allCases) { one in
                     let shown = one == r ? reach : 0
                     Text(one.label).font(.display(40, .black)).foregroundStyle(Palette.tone(one.rawValue))
-                        .scaleEffect(0.7 + 0.3 * shown)
+                        // The same for all four: by its own, a label shrank at once when the card turned to another answer.
+                        .scaleEffect(0.7 + 0.3 * reach)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .glassCard(radius: 36, tint: ReviewView.tint(one))
+                        // Fades as one picture: apart, its dark edge showed through its face and the colour dipped.
+                        .compositingGroup()
                         // Trails the finger a little, so a quick flick fades in too. The opacity only: the place must stay on the card.
                         .animation(.easeOut(duration: 0.2)) { $0.opacity(shown) }
                 }
@@ -619,7 +628,7 @@ private struct SwipeCard: View {
             .gesture(DragGesture(minimumDistance: 12)
                 .onChanged {
                     swipe.drag = $0.translation
-                    let rating = ReviewView.rating($0.translation)
+                    let rating = ReviewView.rating($0.translation, from: swipe.rating)
                     if swipe.rating != rating { swipe.rating = rating }
                 }
                 .onEnded { v in

@@ -175,7 +175,8 @@ struct StrokeSequence: View {
     var hidden: Binding<Bool>? = nil
     @State private var shapes: [GlyphShape] = []
     @State private var failed = false
-    private static let columns = [GridItem(.adaptive(minimum: 56, maximum: 64), spacing: 8)]
+    /// Six to a row on an iPhone, about the web's size.
+    private static let columns = [GridItem(.adaptive(minimum: 48, maximum: 56), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

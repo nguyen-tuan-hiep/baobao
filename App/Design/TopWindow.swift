@@ -37,7 +37,12 @@ struct TopWindow<Content: View>: UIViewRepresentable {
         a.pending = content
         a.host?.rootView = content
         a.hide?.cancel()
-        if shown { a.window_?.isHidden = false; return }
+        if shown {
+            // The writing pad's tools and the keyboard float over every window, and covered the card's button: put them away.
+            if a.window_?.isHidden == true { DispatchQueue.main.async { [weak a] in a?.window?.endEditing(true) } }
+            a.window_?.isHidden = false
+            return
+        }
         // Kept up a moment, so the content's own exit transition plays.
         let hide = DispatchWorkItem { [weak a] in a?.window_?.isHidden = true }
         a.hide = hide

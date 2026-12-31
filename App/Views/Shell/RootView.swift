@@ -124,8 +124,7 @@ struct RootView: View {
                 }
             }
         } else {
-            // Review swipes its card right to grade it, so there only the left edge opens the menu.
-            MenuShell(edge: (paths[tab]?.isEmpty ?? true), anywhere: tab != .review) { page in
+            MenuShell(edge: (paths[tab]?.isEmpty ?? true), strip: tab == .review) { page in
                 paths[tab, default: NavigationPath()].append(page)
                 menuTab = tab
             } content: {

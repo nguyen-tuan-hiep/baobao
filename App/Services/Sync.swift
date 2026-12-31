@@ -44,6 +44,8 @@ import UIKit
         if let id = d.string(forKey: "syncDevice") { return id }
         let id = base32(random(5)); d.set(id, forKey: "syncDevice"); return id
     }
+    /// After an erase: the server never sends a device its own records back, so under the old id they would stay missing here.
+    static func renewDevice() { d.removeObject(forKey: "syncDevice") }
     private static var cursor: Int { get { d.integer(forKey: "syncCursor") } set { d.set(newValue, forKey: "syncCursor") } }
     /// When the last push started (seconds since 1970); 0 pushes everything.
     private static var lastPush: Double { get { d.double(forKey: "syncLastPush") } set { d.set(newValue, forKey: "syncLastPush") } }

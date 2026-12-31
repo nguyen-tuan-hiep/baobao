@@ -29,6 +29,7 @@ struct PicturePicker<Picture: View>: View {
                             Text(option.name).font(.ui(.subheadline, on ? .heavy : .bold)).foregroundStyle(on ? Ink.label : Ink.secondary)
                             Text(option.note).font(.ui(.caption, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                         }
+                        .animation(.smooth(duration: 0.2), value: on)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.press)
@@ -75,6 +76,7 @@ struct ThemePicker: View {
                                 .lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity)
+                        .animation(.smooth(duration: 0.2), value: on)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.press)

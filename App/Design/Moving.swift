@@ -368,6 +368,15 @@ extension AnyTransition {
     }
 }
 
+/// One of two marks in the same place, both always there: this one grows in while it is `on`, as the other shrinks away.
+/// Swapped with an if, they jumped.
+private struct Swaps: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View { content.scaleEffect(on || reduce ? 1 : 0.4).opacity(on ? 1 : 0) }
+}
+extension View { func swaps(_ on: Bool) -> some View { modifier(Swaps(on: on)) } }
+
 /// A thick tick that draws itself.
 struct CheckTick: View {
     var size: CGFloat = 16

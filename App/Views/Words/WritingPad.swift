@@ -18,32 +18,38 @@ struct WritingPad: View {
             Guide()
                 .stroke(Ink.cardEdge, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
                 .padding(8)
-            if trace != nil {
-                ZStack { ForEach(outline.indices, id: \.self) { outline[$0].fill(Ink.separator) } }.padding(8)
-            }
+            ZStack { ForEach(outline.indices, id: \.self) { outline[$0].fill(Ink.separator) } }.padding(8)
             InkCanvas(drawing: $drawing, active: active)
             if let tracing {
                 Button { tracing.wrappedValue.toggle() } label: {
                     // In colour while the faint character shows, grey while it's hidden.
                     IconView(icon: .trace, size: 22).saturation(tracing.wrappedValue ? 1 : 0).opacity(tracing.wrappedValue ? 1 : 0.55).corner()
+                        .animation(.smooth(duration: 0.25), value: tracing.wrappedValue)
                 }
                 .buttonStyle(.press)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Trace")
                 .accessibilityAddTraits(tracing.wrappedValue ? .isSelected : [])
             }
-            if !drawing.strokes.isEmpty {
-                Button { drawing = PKDrawing() } label: { IconView(icon: .trash, size: 20).corner() }
-                    .buttonStyle(.press)
-                    .accessibilityLabel("Clear writing")
+            ZStack {
+                if !drawing.strokes.isEmpty {
+                    Button { drawing = PKDrawing() } label: { IconView(icon: .trash, size: 20).corner() }
+                        .buttonStyle(.press)
+                        .accessibilityLabel("Clear writing")
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
             }
+            .animation(.snappy(duration: 0.22), value: drawing.strokes.isEmpty)
         }
         .aspectRatio(1, contentMode: .fit)
         .background(Ink.fill, in: .rect(cornerRadius: 22, style: .continuous))
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Writing area")
-        .task(id: trace) { outline = []; if let trace { outline = (try? await StrokeStore.load(trace).outlines) ?? [] } }
+        .task(id: trace) {
+            let shapes = if let trace { (try? await StrokeStore.load(trace).outlines) ?? [] } else { [GlyphShape]() }
+            withAnimation(.smooth(duration: 0.25)) { outline = shapes }
+        }
     }
 
     /// The characters to write: the headword's hanzi, without a bracketed part (笔记本（电脑） is 笔记本) or punctuation.
