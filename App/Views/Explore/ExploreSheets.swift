@@ -1,0 +1,209 @@
+import SwiftUI
+
+extension Place.Kind {
+    var name: String {
+        switch self {
+        case .history: "History"
+        case .nature: "Nature"
+        case .cities: "Cities"
+        case .food: "Food"
+        case .culture: "Culture"
+        case .wildlife: "Wildlife"
+        }
+    }
+    var icon: Icon {
+        switch self {
+        case .history: .placeHistory
+        case .nature: .placeNature
+        case .cities: .placeCity
+        case .food: .placeFood
+        case .culture: .placeCulture
+        case .wildlife: .placeAnimal
+        }
+    }
+}
+
+extension Place {
+    fileprivate var icon: Icon {
+        switch sort {
+        case .landmark: kind?.icon ?? .explore
+        case .city: .placeCity
+        case .region: .explore
+        case .nature: .placeNature
+        }
+    }
+    fileprivate var type: String {
+        switch sort {
+        case .landmark: kind?.name ?? ""
+        case .city: "City"
+        case .region: "Region"
+        case .nature: "Nature"
+        }
+    }
+}
+
+/// A landmark: its picture, names, and what it is.
+struct PlaceSheet: View {
+    let place: Place
+    let region: Place?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let art = place.art {
+                    art.image(136)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .glassCard(radius: 26, tint: Palette.grass)
+                        .accessibilityHidden(true)
+                }
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(place.zh).font(.han(36)).fixedSize(horizontal: false, vertical: true)
+                        Text(place.pinyin).font(.pinyin(.title3)).foregroundStyle(Palette.accentInk)
+                    }
+                    Spacer(minLength: 0)
+                    SpeakButton(text: place.zh, size: 52)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place.vi).font(.display(22))
+                    if place.en != place.vi { Text(place.en).font(.ui(.callout)).foregroundStyle(Ink.secondary) }
+                }
+                .accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 0) {
+                    row(place.icon, "Category", Text(place.type))
+                    if let region {
+                        Divider().overlay(Ink.separator)
+                        row(.explore, place.wide ? "Shown in" : "Location", Text(region.zh).font(.han(18)) + Text("  \(region.vi)"))
+                    }
+                }
+                .padding(.horizontal, 14)
+                .glassCard(radius: 20)
+                ForEach(Array(place.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, part in
+                    Text(part).font(.ui(.body)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Sources").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                    ForEach(place.sources, id: \.self) { title in
+                        if let url = Self.link(title) {
+                            Link(destination: url) { Text("Wikipedia: \(title)").multilineTextAlignment(.leading).frame(minHeight: 30) }
+                                .font(.ui(.footnote)).foregroundStyle(Palette.accentInk)
+                        }
+                    }
+                }
+            }
+            .foregroundStyle(Ink.label)
+            .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 24)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Ink.paper)
+        .presentationDragIndicator(.visible)
+    }
+
+    static func link(_ title: String) -> URL? {
+        var c = URLComponents()
+        (c.scheme, c.host, c.path) = ("https", "en.wikipedia.org", "/wiki/" + title.replacingOccurrences(of: " ", with: "_"))
+        return c.url
+    }
+
+    private func row(_ icon: Icon, _ title: String, _ value: Text) -> some View {
+        HStack(spacing: 12) {
+            IconView(icon: icon, size: 28)
+            Text(title).font(.ui(.callout)).foregroundStyle(Ink.secondary)
+            Spacer(minLength: 8)
+            value.font(.ui(.callout, .bold)).multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Everything on the map as a list: to search, to show one kind only, and the way in for VoiceOver.
+struct PlaceFinder: View {
+    let model: MapModel
+    @State private var text = ""
+    @FocusState private var typing: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let found = model.places?.search(text, kind: model.kind) ?? []
+        VStack(spacing: 0) {
+            VStack(spacing: 12) {
+                SearchField(text: $text, prompt: "故宫, gu gong, Tử Cấm Thành", focused: $typing).padding(.horizontal, 16)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        chip(nil)
+                        ForEach(Place.Kind.allCases, id: \.self) { chip($0) }
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 6)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .padding(.top, 26)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(found) { p in
+                        Button { model.next = p; dismiss() } label: { row(p) }.buttonStyle(.press)
+                        if p != found.last { Divider().overlay(Ink.separator).padding(.leading, 76) }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
+                if found.isEmpty {
+                    VStack(spacing: 6) {
+                        LiveMascot(mood: .thinking, size: 96)
+                        Text("Nothing found").font(.display(22))
+                        Text(model.kind == nil ? "Try a name in Chinese, pinyin, Vietnamese or English" : "Only \(model.kind!.name) is shown. Tap All to look everywhere")
+                            .font(.ui(.callout)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 24).padding(.top, 40)
+                }
+            }
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .foregroundStyle(Ink.label)
+        .presentationDetents([.large])
+        .presentationBackground(Ink.paper)
+        .presentationDragIndicator(.visible)
+    }
+
+    private func chip(_ kind: Place.Kind?) -> some View {
+        let on = model.kind == kind
+        return Button { model.kind = kind } label: {
+            HStack(spacing: 6) {
+                if let kind { IconView(icon: kind.icon, size: 22) }
+                Text(kind?.name ?? "All").font(.ui(.subheadline, .heavy))
+            }
+            .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
+            .padding(.horizontal, 13).frame(minHeight: 44)
+        }
+        .buttonStyle(SoftStyle(radius: 15, tint: on ? Palette.accent : nil))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func row(_ p: Place) -> some View {
+        HStack(spacing: 14) {
+            Group {
+                if let art = p.art { art.image(46) } else { IconView(icon: p.icon, size: 32) }
+            }
+            .frame(width: 46, height: 46)
+            VStack(alignment: .leading, spacing: 1) {
+                let zh = Text(p.zh).font(.han(20, relativeTo: .headline)), pinyin = Text(p.pinyin).font(.pinyin(.subheadline)).foregroundStyle(Palette.accentInk)
+                // Side by side where both fit whole.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) { zh; pinyin }.lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) { zh; pinyin }
+                }
+                Text(p.vi).font(.ui(.subheadline)).foregroundStyle(Ink.secondary)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(p.type).font(.ui(.caption, .bold))
+                if p.sort != .region, let r = model.places?.region(of: p) { Text(r.vi).font(.ui(.caption)) }
+            }
+            .foregroundStyle(Ink.tertiary).multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 9)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(p.sort == .landmark ? "Shows it on the map and tells about it" : "Shows it on the map")
+    }
+}

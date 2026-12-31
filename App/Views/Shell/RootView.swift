@@ -11,8 +11,9 @@ struct RootView: View {
     @State private var menuPage: MenuPage?
     @Environment(\.horizontalSizeClass) private var size
     @State private var paths: [AppTab: NavigationPath] = [:]
-    /// The tab a menu page was pushed onto; leaving that tab pops it, as leaving a web route would.
+    /// The page the iPhone's menu put on a tab, and that tab; leaving the tab takes it off, as leaving a web route would.
     @State private var menuTab: AppTab?
+    @State private var mainPage: MenuPage?
     @State private var splash = true
     @State private var celebrating: Lesson?
     /// Counts the times today's study time reaches the daily goal, for the haptic.
@@ -42,6 +43,8 @@ struct RootView: View {
     /// The app's views are built only once the splash is moving (it plays on its own, so the build doesn't stall it):
     /// the launch screen goes as soon as the splash's first frame is drawn.
     @State private var built = false
+    /// The study pages on screen; with none, the study clock stands still.
+    @State private var studying: Set<UUID> = []
     var body: some View {
         ZStack { Color.clear; if built { shell } }
         // On iPhone it falls inside each page instead, behind the glass of the bars (see eventSky).
@@ -49,6 +52,7 @@ struct RootView: View {
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
         .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
         .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
+        .environment(\.studying, Action { if $0.shown { studying.insert($0.page) } else { studying.remove($0.page) } })
         .environment(\.queueMemo, memo)
         .environment(\.celebrate, Action { lesson in withAnimation(.easeOut(duration: 0.2)) { celebrating = lesson } })
         .onChange(of: tab) { old, _ in
@@ -64,7 +68,7 @@ struct RootView: View {
             keyboardUp = false
             if streakWaiting { streakWaiting = false; withAnimation(.easeOut(duration: 0.2)) { streakCard = true } }
         }
-        .task(id: phase == .active) { await clock() }
+        .task(id: phase == .active && !studying.isEmpty) { await clock() }
         .task(id: phase == .active) { await dueWatch() }
         // Initial too: a cold launch starts out active, and the Live Activities should catch up then, not a minute later.
         .onChange(of: phase, initial: true) { _, now in
@@ -124,9 +128,11 @@ struct RootView: View {
                 }
             }
         } else {
-            MenuShell(edge: (paths[tab]?.isEmpty ?? true), strip: tab == .review) { page in
-                paths[tab, default: NavigationPath()].append(page)
-                menuTab = tab
+            let depth = paths[tab]?.count ?? 0, main = depth == 1 && menuTab == tab ? mainPage : nil
+            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
+                // At once: the menu slides away from a page already in place, not from one still being pushed.
+                withTransaction(\.disablesAnimations, true) { paths[tab] = NavigationPath([MainPage(page: page)]) }
+                (menuTab, mainPage) = (tab, page)
             } content: {
                 pages
             }
@@ -239,8 +245,8 @@ struct RootView: View {
         }
     }
 
-    /// Counts time with the app open toward today's minutes and the streak, written once a minute: every save makes
-    /// SwiftData refresh every query in the app, so writing more often only redraws pages for nothing. Leaving the app
+    /// Counts time on the study pages (see studyTime) toward today's minutes and the streak, written once a minute: every save makes
+    /// SwiftData refresh every query in the app, so writing more often only redraws pages for nothing. Leaving them or the app
     /// cancels the sleep, and the seconds since the last write are still counted.
     /// Recounts the badge the moment a card comes due, rather than at the next minute. Woken at least every 10 s too,
     /// in case an answer since brought that moment closer (an Again due in a minute); a recount then is a lookup.
@@ -255,7 +261,7 @@ struct RootView: View {
     }
 
     private func clock() async {
-        guard phase == .active else { return }
+        guard phase == .active, !studying.isEmpty else { return }
         var last = Date.now, unchecked = 0
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(60))

@@ -63,7 +63,7 @@ import SwiftData
     }
 }
 
-/// Seconds spent in the app on one study day ("2026-11-21", 4 a.m. to 4 a.m.: see Date.dayKey).
+/// Seconds spent on the study pages (see studyTime) on one study day ("2026-11-21", 4 a.m. to 4 a.m.: see Date.dayKey).
 @Model final class StudyDay {
     @Attribute(.unique) var key: String
     /// All devices' time, so every screen reads one number; this device's own is `seconds - remote`.

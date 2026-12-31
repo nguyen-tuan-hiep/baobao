@@ -16,8 +16,9 @@ App tự học từ vựng tiếng Trung cho iPhone và iPad: học từ theo gi
 | **Search** | Tìm theo chữ Hán, pinyin hoặc nghĩa. |
 | **Saved** | Từ đã lưu, theo bộ sưu tập. |
 | **Practice** | Trò chơi ngắn: ghép cặp, nghe, thanh điệu và các từ hay quên. Không đổi lịch ôn. |
+| **Explore** | Bản đồ Trung Quốc với 241 địa danh, món ăn, nét văn hóa và loài vật vẽ minh họa: kéo, zoom, tìm, lọc, nghe phát âm, không cần mạng. Tách khỏi phần học: thời gian xem không tính vào phút học. |
 | **Radicals, Pronunciation** | Bộ thủ; thanh mẫu, vận mẫu, thanh điệu và bảng pinyin. |
-| **Stats, Achievements** | Thời gian học, số từ, đường cong trí nhớ; huy hiệu. |
+| **Stats, Achievements** | Thời gian học (chỉ tính ở Lessons, Review, Practice, Radicals, Pronunciation), số từ, đường cong trí nhớ; huy hiệu. |
 | **Settings** | Mục tiêu ngày, nhắc ôn, cài đặt FSRS, giọng đọc, giao diện, đồng bộ và sao lưu. |
 
 Ngoài ra có widget (Review, Streak, Word of the day) cho màn hình chính và màn hình khóa, và Live Activity. Widget Review cỡ vừa cho chấm thẻ ngay trên màn hình chính.
@@ -75,6 +76,7 @@ App/                    điểm vào, SwiftData container
     Home/  Lessons/  Review/  Practice/  Chat/  Stats/  Settings/
     Words/              từ đã lưu, tìm kiếm, thứ tự nét, tập viết
     Reference/          phát âm, bảng pinyin, bộ thủ
+    Explore/            bản đồ
     Events/             cảnh theo mùa và lễ hội
   Resources/            dữ liệu giáo trình và âm thanh
 Shared/                 dùng chung cho app và widget
@@ -88,6 +90,7 @@ Tài liệu khác:
 
 - [fsrs.md](fsrs.md): thuật toán và lịch ôn
 - [widgets-plan.md](widgets-plan.md): thiết kế widget
+- [explore-plan.md](explore-plan.md): bản đồ Explore, và cách thêm địa danh
 
 ## Công nghệ
 

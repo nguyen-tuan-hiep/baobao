@@ -53,10 +53,12 @@ private struct PageShadow: View {
 /// The menu behind the page: the page slides right to show it (menu button, or a swipe from the left edge),
 /// leaving a strip of the page in view. The drag lives here, apart from the tabs, so dragging redraws only this layer.
 struct MenuShell<Content: View>: View {
-    /// Whether the left edge opens the menu (a tab's front page; deeper pages keep the system swipe-back).
+    /// Whether the left edge opens the menu (a tab's front page or the menu's; deeper pages keep the system swipe-back).
     let edge: Bool
-    /// Whether the left edge needs a strip of its own to catch a swipe: on Review the page's pan gets no touches there.
+    /// Whether the left edge needs a strip of its own to catch a swipe: on Review and the map the page's pan gets no touches there.
     let strip: Bool
+    /// How many pages lie under the one shown that a swipe doesn't go back to.
+    let below: Int
     let openPage: (MenuPage) -> Void
     @ViewBuilder let content: Content
     @State private var shift: CGFloat = 0
@@ -120,7 +122,7 @@ struct MenuShell<Content: View>: View {
                         Color.clear.frame(width: 20).padding(.top, 110).contentShape(.rect).gesture(drag)
                     }
                 }
-                .gesture(MenuPan(enabled: edge && shift < 0.5, opens: true, keepers: control.keepers, changed: follow, ended: { release(fling: $0 * Animation.flick, velocity: $0) }))
+                .gesture(MenuPan(enabled: edge && shift < 0.5, opens: true, below: below, keepers: control.keepers, changed: follow, ended: { release(fling: $0 * Animation.flick, velocity: $0) }))
                 // The page's soft edge shadow follows its rounded corners, like Threads: a few concentric outlines that fade
                 // outward. (A blurred shadow of the whole page costs a frame now and then; this is a handful of strokes.)
                 .background { PageShadow(corner: corner, strength: progress) }
@@ -205,6 +207,7 @@ private struct ScreenCorner: UIViewRepresentable {
 private struct MenuPan: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let opens: Bool
+    var below = 0
     var keepers: NSHashTable<UIView>?
     let changed: (CGFloat) -> Void
     let ended: (_ velocity: CGFloat) -> Void
@@ -218,37 +221,60 @@ private struct MenuPan: UIGestureRecognizerRepresentable {
     func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
         context.coordinator.enabled = enabled
         context.coordinator.opens = opens
+        context.coordinator.below = below
         context.coordinator.keepers = keepers
     }
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
-        case .changed: changed(pan.translation(in: pan.view).x)
-        case .ended, .cancelled, .failed: ended(pan.velocity(in: pan.view).x)
+        case .changed: if context.coordinator.claims(pan) { changed(pan.translation(in: pan.view).x) }
+        case .ended, .cancelled, .failed: if context.coordinator.claimed == true { ended(pan.velocity(in: pan.view).x) }
         default: break
         }
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var enabled = true, opens = true
+        var enabled = true, opens = true, below = 0
         var keepers: NSHashTable<UIView>?
         /// Where the finger came down: by the time the pan begins it has moved on, by more than the translation says.
         private var start = CGPoint.zero
+        /// Whether this swipe is the menu's; nil while a closing one hasn't shown which way it goes.
+        private(set) var claimed: Bool?
+        private weak var scroll: UIGestureRecognizer?
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             start = touch.location(in: nil)
             return true
         }
+        /// A closing swipe runs beside the menu's own scrolling until its direction is clear: a thumb's swipe curves, and
+        /// its first few points up or down gave the whole of it to the scroll view.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            guard !opens, other is UIPanGestureRecognizer, other.view is UIScrollView else { return false }
+            scroll = other
+            return true
+        }
+        func claims(_ pan: UIPanGestureRecognizer) -> Bool {
+            if let claimed { return claimed }
+            let t = pan.translation(in: pan.view)
+            if abs(t.x) > abs(t.y), abs(t.x) > 8 {
+                claimed = true
+                pan.setTranslation(.zero, in: pan.view)
+                // Lets go of the scroll this swipe had begun.
+                scroll?.isEnabled = false; scroll?.isEnabled = true
+            } else if abs(t.y) > 30 { claimed = false }
+            return claimed == true
+        }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard enabled, let pan = g as? UIPanGestureRecognizer, let view = pan.view else { return false }
-            let v = pan.velocity(in: view)
             // On the menu either way counts: a rightward drag only stretches it, but left unclaimed it tapped the row under it.
-            guard (opens ? v.x : abs(v.x)) > abs(v.y) else { return false }
-            guard opens else { return true }
+            guard opens else { claimed = nil; scroll = nil; return true }
+            let v = pan.velocity(in: view)
+            guard v.x > abs(v.y) else { return false }
+            claimed = true
             if keepers?.allObjects.contains(where: { $0.window != nil && $0.convert($0.bounds, to: nil).contains(start) }) == true { return false }
             // A horizontal list scrolled away from its start scrolls back first, as in X.
             var hit = view.hitTest(pan.location(in: view), with: nil)
             while let h = hit, h !== view {
                 // On a pushed page the swipe goes back instead. Asked of UIKit: not every push is in the tab's path.
-                if let nav = h.next as? UINavigationController, nav.viewControllers.count > 1 { return false }
+                if let nav = h.next as? UINavigationController, nav.viewControllers.count > below + 1 { return false }
                 if let s = h as? UIScrollView, s.contentSize.width > s.bounds.width + 1,
                    s.contentOffset.x > -s.adjustedContentInset.left + 1 { return false }
                 hit = h.superview
@@ -282,6 +308,7 @@ struct Sidebar: View {
                     }
                 }
                 Section {
+                    row("Explore") { IconView(icon: .explore, size: 28) }.tag(Item.page(.explore))
                     row("Practice") { IconView(icon: .practice, size: 28) }.tag(Item.page(.practice))
                     row("Radicals") { IconView(icon: .radicals, size: 28) }.tag(Item.page(.radicals))
                     row("Pronunciation") { IconView(icon: .speaker, size: 28) }.tag(Item.page(.pronunciation))
@@ -354,6 +381,8 @@ private struct MenuPanel: View {
                 TodayCard().padding(.top, 16)
                 LearnedCard().padding(.top, 16)
                 VStack(spacing: 0) {
+                    row("Explore", "A map of China", .explore, .explore)
+                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Practice", "Games with your words", .practice, .practice)
                     Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
                     row("Radicals", "Parts of characters", .radicals, .radicals)

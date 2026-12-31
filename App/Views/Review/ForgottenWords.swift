@@ -41,7 +41,7 @@ struct ForgottenView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $open) { WordSheet(word: $0) }
-        .fullScreenCover(isPresented: $playing) { GameView(game: .tricky, words: all.compactMap { Catalog.wordIndex[$0.wordId]?.word }) }
+        .fullScreenCover(isPresented: $playing) { GameView(game: .tricky, words: all.compactMap { Catalog.wordIndex[$0.wordId]?.word }).studyTime() }
     }
 }
 

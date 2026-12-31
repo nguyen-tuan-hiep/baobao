@@ -25,7 +25,7 @@ struct PronunciationView: View {
                     }
                 }
 
-                NavigationLink { PinyinChartView().eventSky() } label: {
+                NavigationLink { PinyinChartView().studyTime().eventSky() } label: {
                     HStack(spacing: 14) {
                         Text("pīn").font(.pinyin(.headline, .heavy)).foregroundStyle(.white)
                             .frame(width: 48, height: 48).background(Color(hex: Palette.accent), in: .rect(cornerRadius: 14, style: .continuous))

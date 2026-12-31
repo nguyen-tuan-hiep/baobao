@@ -58,7 +58,7 @@ struct PracticeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: load)
         // The game grows out of its tile. Only Close leaves it: the zoom's own swipe down would drop a game half played.
-        .fullScreenCover(item: $game) { g in GameView(game: g, words: words).navigationTransition(.zoom(sourceID: g, in: tiles)).interactiveDismissDisabled() }
+        .fullScreenCover(item: $game) { g in GameView(game: g, words: words).studyTime().navigationTransition(.zoom(sourceID: g, in: tiles)).interactiveDismissDisabled() }
     }
 
     private func tile(_ g: Game) -> some View {
@@ -75,7 +75,7 @@ struct PracticeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         return Group {
             // Its words first, with the game on their page.
-            if g == .tricky { NavigationLink { ForgottenView().eventSky() } label: { label } } else { Button { game = g } label: { label } }
+            if g == .tricky { NavigationLink { ForgottenView().studyTime().eventSky() } label: { label } } else { Button { game = g } label: { label } }
         }
         .buttonStyle(SoftStyle(radius: 26))
         .matchedTransitionSource(id: g, in: tiles)

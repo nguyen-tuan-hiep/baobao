@@ -164,6 +164,7 @@ private struct StudyChart: View {
             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
         .chartXSelection(value: $picked)
+        .keepsSwipes()
         .drawsIn()
         .dayAxes(series.map(\.day))
         .accessibilityLabel("Minutes studied each day")
@@ -193,6 +194,7 @@ private struct WordsChart: View {
             if week || p.day == (hit ?? last).day { PointMark(x: .value("Day", p.day), y: .value("Words", p.count)).foregroundStyle(Palette.chart).symbolSize(70) }
         }
         .chartXSelection(value: $picked)
+        .keepsSwipes()
         .drawsIn()
         .chartYScale(domain: max(0, first.count - room)...(last.count + room))
         .dayAxes(series.map(\.day))

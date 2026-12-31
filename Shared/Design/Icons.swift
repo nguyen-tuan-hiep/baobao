@@ -60,6 +60,7 @@ enum Icon: String, CaseIterable {
     case ai, aiErase, strokeErase, aiGlyph, translate, translateOff, brush, me
     case mascot, event, sound, backup
     case noteKey, noteQuiz, noteAlert, noteTip, noteBrain, noteLantern, noteMask, noteSparkle, noteRight, noteWrong
+    case explore, overview, placeHistory, placeNature, placeCity, placeFood, placeCulture, placeAnimal
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -123,6 +124,55 @@ enum Icon: String, CaseIterable {
             let f = c.about(24, 42, turn: -7)
             f.box(8, 8, 27, 36, 6, 0x1899d6); f.box(8, 8, 27, 33, 6, 0x1cb0f6)
             f.shape("M16 18Q16 14.5 19 16.2L29 22.3Q31.5 24 29 25.7L19 31.8Q16 33.500 16 30Z", 0xffffff)
+        case .explore:
+            // A folded map with a pin standing on it.
+            c.shape("M4 16L17 11V40L4 45Z", 0x3f8f0a); c.shape("M17 11L31 16V45L17 40Z", 0x1899d6); c.shape("M31 16L44 11V40L31 45Z", 0x3f8f0a)
+            c.shape("M4 13L17 8V37L4 42Z", 0x89e219); c.shape("M17 8L31 13V42L17 37Z", 0x84d8ff); c.shape("M31 13L44 8V37L31 42Z", 0x58cc02)
+            c.line("M9 32Q14 25 21 30Q26 34 29 31", 0xffffff, 2.6)
+            let p = c.about(32, 32, turn: 5 * w)
+            p.shape("M32 34Q21 22 21 14.500Q21 4 32 4Q43 4 43 14.500Q43 22 32 34Z", 0xd33131)
+            p.shape("M32 31Q21 20 21 13Q21 3 32 3Q43 3 43 13Q43 20 32 31Z", 0xff4b4b); p.dot(32, 13.5, 4.5, 0xffffff)
+        case .overview:
+            // Four corners drawing back to the whole land.
+            for (d, y) in [(0x1899d6, 2.5), (0x1cb0f6, 0)] as [(UInt32, CGFloat)] {
+                var f = c; f.translateBy(x: 0, y: y)
+                f.line("M6 15V6H15M33 6H42V15M42 31V40H33M15 40H6V31", d, 5.5)
+            }
+            c.shape("M13 21Q15 15 21 17Q25 12 31 15Q37 17 35 24Q36 31 29 32Q25 37 20 33Q12 32 13 21Z", 0x58a700)
+            c.shape("M13 19.500Q15 13.5 21 15.500Q25 10.5 31 13.500Q37 15.5 35 22.500Q36 29 29 30Q25 35 20 31Q12 30 13 19.500Z", 0x89e219)
+        case .placeHistory:
+            // A palace gate.
+            c.box(4, 38, 40, 6, 2.5, 0x9aa8b2); c.box(4, 37, 40, 4.5, 2.2, 0xd5dee4)
+            c.box(10, 22, 28, 16, 1.5, 0xd33131); c.box(10, 22, 28, 13.5, 1.5, 0xff4b4b)
+            c.shape("M19.5 38V32Q19.5 27.5 24 27.500Q28.5 27.5 28.5 32V38Z", 0x8c1d1d)
+            c.shape("M14 9H34Q36 17 45 20.500Q44 25 38 25H10Q4 25 3 20.500Q12 17 14 9Z", 0xe09b00); c.shape("M14 7H34Q36 15 45 18.500Q44 22.5 38 22.500H10Q4 22.5 3 18.500Q12 15 14 7Z", 0xffc800)
+            c.line("M14 7H34", 0xe09b00, 4)
+        case .placeNature:
+            c.dot(36, 13, 7, 0xe09b00); c.dot(36, 12, 7, 0xffc800)
+            c.shape("M3 42L18 14Q21 9.5 24 14L32 27L35 23Q37 20.5 39 23L46 42Q46 44 43 44H6Q3 44 3 42Z", 0x3f8f0a)
+            c.shape("M3 39L18 11Q21 6.5 24 11L32 24L35 20Q37 17.5 39 20L46 39Q46 41 43 41H6Q3 41 3 39Z", 0x58cc02)
+            c.shape("M18 11Q21 6.5 24 11L28.5 18.500L24.5 17.500L21 21L17 17.500L13.5 19.500Z", 0xffffff)
+        case .placeCity:
+            c.box(5, 20, 15, 24, 3, 0x1899d6); c.box(5, 20, 15, 21, 3, 0x1cb0f6)
+            c.box(30, 25, 13, 19, 3, 0xe07b00); c.box(30, 25, 13, 16, 3, 0xff9600)
+            c.line("M25 4V12", 0x7c89e8, 3); c.box(17, 10, 16, 34, 3.5, 0x5562e0); c.box(17, 10, 16, 31, 3.5, 0x7b88ff)
+            c.line("M22 17V19M28 17V19M22 24V26M28 24V26M22 31V33M28 31V33", 0xffffff, 3)
+            c.line("M11 27V29M11 34V35M37 32V34", 0xffffff, 3)
+        case .placeFood:
+            c.line("M30 20L40 4M35 21L45 7", 0xb45309, 3.5)
+            c.shape("M4 22H44Q43 37 32 40V43Q32 44 30 44H18Q16 44 16 43V40Q5 37 4 22Z", 0xd33131); c.shape("M4 22H44Q43 34.5 32 37.500V40Q32 41 30 41H18Q16 41 16 40V37.500Q5 34.5 4 22Z", 0xff4b4b)
+            c.line("M9 21Q13 15 17 20Q21 14 25 20Q29 15 33 20", 0xffc800, 4.5); c.line("M5 23H43", 0xffffff, 3.5)
+        case .placeCulture:
+            // A vase.
+            c.shape("M17 6H31V14Q41 19 40 29Q39 38 32 44H16Q9 38 8 29Q7 19 17 14Z", 0xc3d3dd); c.shape("M17 6H31V14Q41 19 40 28Q39 36 32 41.500H16Q9 36 8 28Q7 19 17 14Z", 0xf4f9fd)
+            c.box(14.5, 3.5, 19, 6, 3, 0x1899d6); c.line("M10 21.500Q24 26 38 21.500M12 35.500Q24 39 36 35.5", 0x1cb0f6, 3)
+            c.dot(24, 30, 3.6, 0x1899d6); c.dot(16.5, 29, 1.9, 0x1cb0f6); c.dot(31.5, 29, 1.9, 0x1cb0f6)
+        case .placeAnimal:
+            for (hex, y) in [(0xe07b00, 2.5), (0xff9600, 0)] as [(UInt32, CGFloat)] {
+                c.oval(8.5, 21 + y, 5, 6.2, hex); c.oval(18, 11 + y, 5.2, 6.8, hex); c.oval(30, 11 + y, 5.2, 6.8, hex); c.oval(39.5, 21 + y, 5, 6.2, hex)
+                var f = c; f.translateBy(x: 0, y: y)
+                f.shape("M24 21Q31 21 35 30Q39 39 32 41Q28 42 24 39.500Q20 42 16 41Q9 39 13 30Q17 21 24 21Z", hex)
+            }
         case .search:
             // A charcoal rim, not blue: Home is the blue one.
             c.line("M31 31L41 41", 0xb45309, 8); c.line("M31 30L41 40", 0xff9600, 7)
