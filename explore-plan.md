@@ -1,7 +1,7 @@
 # Explore: bản đồ văn hóa Trung Quốc
 
 Bản đồ văn hóa Trung Quốc vẽ minh họa, tương tác, chạy offline, tách khỏi phần học.
-Trạng thái: xong cả 7 phase. 241 địa danh, món ăn, nét văn hóa và loài vật, cùng 19 thành phố, 14 sông, núi, hồ, sa mạc và 33 tỉnh, vùng.
+Trạng thái: xong cả 7 phase. 459 địa danh, món ăn, nét văn hóa và loài vật, cùng 28 thành phố, 14 sông, núi, hồ, sa mạc và 33 tỉnh, vùng.
 
 ## 1. Kiến trúc hiện tại
 
@@ -102,14 +102,16 @@ Biên giới tranh chấp trên đất liền: Natural Earth vẽ theo bên đan
 - Camera gồm tâm, tỉ lệ và khung nhìn. Điểm dưới ngón tay đứng yên khi chụm hoặc chạm đúp. Có giới hạn biên, trôi quán tính (tắt khi Reduce Motion), chạm vào là dừng chuyển động.
 - Trên iPhone, Explore là trang chính như mọi trang trong menu. Vuốt giữa trang là kéo bản đồ; chỉ dải khoảng 20 pt ở mép trái mở menu, giống trang Review.
 - Trên iPad, bản đồ nằm cạnh sidebar. Bản đồ giữ nguyên kích thước và chạy tiếp bên dưới một nền trơn trượt theo sidebar: đổi kích thước theo từng khung hình thì bản đồ giật.
-- Khi mở, bản đồ hiện dần và lùi nhẹ về đúng cỡ (Reduce Motion: chỉ hiện dần). Trên iPhone nó đợi menu đóng xong, vì lần vẽ đầu sẽ làm menu khựng.
+- Khi mở, đất liền hiện ngay, không đợi menu iPhone đóng. Địa danh đến sau khoảng 0,3 giây, bật ra vài hình mỗi khung, nơi đang thấy và quan trọng trước (Reduce Motion: hiện luôn).
+- Chạm vào một nơi thì nó lớn lên ngay; sheet mở, hoặc camera bay tới, sau 0,3 giây nếu không có chạm thứ hai. Chạm đúp thì trả lại mục đang chọn cũ và phóng to. Đóng sheet hoặc chạm chỗ khác thì hình thu về.
 - iPhone đóng trang menu khi đổi tab, nên camera được lưu để mở lại đúng chỗ.
 
 ## 10. Semantic zoom
 
-Mỗi hình và mỗi nhãn có một khung trên màn hình và **một** ngưỡng zoom để hiện, tính một lần bằng `MapLabels.arrange`: xét theo thứ tự ưu tiên, ngưỡng là mức zoom mà từ đó khung không chạm vào thứ gì đã xếp trước. Nhờ vậy khi kéo không phải tính lại, không nhấp nháy, và không có hai hình đè nhau ở bất kỳ mức zoom nào.
+Mỗi hình và mỗi nhãn có một khung trên màn hình và **một** ngưỡng zoom để hiện, tính một lần bằng `MapLabels.arrange`: xét theo thứ tự ưu tiên, ngưỡng là mức zoom mà từ đó khung không chạm vào thứ gì đã xếp trước. Nhờ vậy khi kéo không phải tính lại, không nhấp nháy, và hai hình ở cỡ đầy đủ không đè nhau ở bất kỳ mức zoom nào.
 
-- Hiện dần trong 12% zoom đầu sau ngưỡng. Chấm thành phố và cảnh nền mờ đi khi đã vào rất gần (`Place.until`).
+- Dưới ngưỡng, địa danh vẫn hiện ở cỡ nhỏ (15 điểm trên iPhone, 20 trên iPad; thành phố là chấm 5 điểm) và lớn dần khi zoom tới gần ngưỡng. Hình nhỏ có thể chồng lên nhau ở vùng dày như Bắc Kinh, Thượng Hải.
+- Tên hiện dần trong 12% zoom đầu sau ngưỡng. Chấm thành phố và cảnh nền mờ đi khi đã vào rất gần (`Place.until`).
 - Hình địa danh rộng 54 điểm trên iPhone, 70 trên iPad, và to dần tới 1,35 lần khi phóng gấp 5. Nhãn giữ nguyên cỡ, to theo cỡ chữ hệ thống tới 1,35 lần.
 - Zoom gần nhất là 40 điểm mỗi km, đủ để tách Thiên Đàn khỏi Tử Cấm Thành (4 km).
 - Mục đang chọn luôn hiện, to hơn và nằm trên cùng. Bật bộ lọc thì xếp lại chỉ với các mục còn lại.
@@ -121,20 +123,20 @@ Bookmark (tùy chọn trong yêu cầu) và nút zoom +/−: VoiceOver chỉnh z
 ## 12. Hiệu năng, giới hạn và việc còn mở
 
 - **Giấy phép.** Repo công khai nhưng chưa có file LICENSE. Natural Earth không ràng buộc gì, nhưng hình vẽ mới cần một giấy phép để ghi vào tài liệu.
-- **Vị trí của mục "wide".** Món ăn, loài vật và nét văn hóa đặt ở một nơi tiêu biểu trong vùng, không phải tọa độ chính xác; vài hình được xê dịch để không đè lên tên tỉnh. Cổ Lãng Tự nhỏ hơn mức bản đồ giữ lại nên hình đứng ở bờ Hạ Môn, lệch khoảng 1,6 km.
+- **Vị trí của mục "wide".** Món ăn, loài vật và nét văn hóa đặt ở một nơi tiêu biểu trong vùng, không phải tọa độ chính xác; vài hình được xê dịch để không đè lên tên tỉnh. Địa danh nằm quá sát nhau được dời ra, tối đa khoảng 6 km, để phóng gần là tách được. Cổ Lãng Tự nhỏ hơn mức bản đồ giữ lại nên hình đứng ở bờ Hạ Môn, lệch khoảng 1,6 km.
 - **Nội dung.** Viết lại bằng lời riêng, chủ yếu từ phần mở đầu của bài Wikipedia ghi ở mỗi mục. Một số chi tiết phổ biến (ví dụ nghề đèn lồng Tự Cống, mũ bạc của người Miêu, rối bóng Hoa Châu) và vài tọa độ đến từ kiến thức chung, chưa có người đọc duyệt.
 - **Ảnh tham khảo.** Yêu cầu có nhắc tới, nhưng không có ảnh nào được gửi kèm.
 - **Giọng đọc.** Dùng giọng zh-CN có trên máy; chất lượng tùy giọng đã tải.
-- **Hiệu năng.** Bản Release trên simulator iPhone (máy Mac, 31/12/2026), đủ 307 điểm:
+- **Hiệu năng.** Bản Release trên simulator iPhone (máy Mac, 31/12/2026), đủ 534 điểm:
 
   | Việc | Kết quả |
   |---|---|
-  | Đọc bản đồ và địa danh (chạy nền) | 37 ms |
-  | Xếp hình và nhãn lần đầu | 53 ms |
-  | Kéo và zoom liên tục 7 giây, mức toàn quốc tới vùng | 418 khung, 2 khung trễ (dài nhất 38 ms), còn lại 16,67 ms |
-  | Kéo và zoom liên tục 7 giây, tới mức rất gần | 420 khung, không khung nào trễ |
-  | Bộ nhớ của app: lúc mở bản đồ, sau khi kéo, sau 16 lần mở sheet | 97, 103, 110 MB |
-  | Từ lúc bấm Explore tới lúc menu iPhone bắt đầu đóng (bản Debug) | khoảng 35 ms |
+  | Đọc bản đồ và địa danh (chạy nền; đo khi có 307 điểm) | 37 ms |
+  | Xếp hình và nhãn lần đầu | 51 ms |
+  | Kéo và zoom liên tục 7 giây, mức toàn quốc tới vùng | 411 khung, 3 khung trễ: 121 và 29 ms ở đầu, khi bài đo nhảy thẳng từ rất gần ra toàn quốc, và một khung 37 ms |
+  | Kéo và zoom liên tục 7 giây, tới mức rất gần | 419 khung, 1 khung trễ 33 ms |
+  | Bộ nhớ của app: lúc mở bản đồ, sau khi kéo, sau 16 lần mở sheet | 137, 154, 154 MB |
+  | Từ lúc bấm Explore tới lúc menu iPhone bắt đầu đóng (bản Debug, đo trước khi bản đồ hiện ngay) | khoảng 35 ms |
   | Từ lúc bấm Explore tới lúc bản đồ bắt đầu hiện trên iPad (đang lọc Cities) | khoảng 0,2 giây |
 
   Số này đo nhịp của main thread trên máy Mac. Chưa đo trên iPhone, iPad thật. Tên và hình chưa hiện được vẽ sẵn từng cái một sau khi trang mở, để zoom không phải vẽ dồn.

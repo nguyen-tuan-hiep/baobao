@@ -5,7 +5,7 @@ extension ExploreArt {
     func drawCreatures(_ c: GraphicsContext) {
         func solid(_ d: String, _ lit: UInt32, _ shade: UInt32, dx: CGFloat = 5, dy: CGFloat = 1.5) { c.solid(d, lit, shade, dx: dx, dy: dy) }
         func ball(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ lit: UInt32, _ shade: UInt32) { Flat.ball(c, x, y, r, lit, shade) }
-        let ink: UInt32 = 0x33302f, grass: UInt32 = 0x9ccb5d, grassShade: UInt32 = 0x78a843, water: UInt32 = 0x5fb6d6, waterShade: UInt32 = 0x3b93b8, foam: UInt32 = 0xc6ebfa, white: UInt32 = 0xffffff, whiteShade: UInt32 = 0xd3dde4
+        let ink: UInt32 = 0x33302f, water: UInt32 = 0x5fb6d6, waterShade: UInt32 = 0x3b93b8, foam: UInt32 = 0xc6ebfa, white: UInt32 = 0xffffff, whiteShade: UInt32 = 0xd3dde4
         func ground(_ lit: UInt32 = 0x9ccb5d, _ shade: UInt32 = 0x78a843) { solid("M0 88Q24 78 48 82Q74 78 96 88Z", lit, shade, dx: 3, dy: 2) }
         func eye(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat = 2.4) { c.dot(x, y, r, ink); c.dot(x + r * 0.35, y - r * 0.35, r * 0.35, white) }
 

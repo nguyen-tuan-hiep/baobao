@@ -41,9 +41,8 @@ final class MapScroll: UIScrollView, UIScrollViewDelegate {
         let twice = UITapGestureRecognizer(target: self, action: #selector(tappedTwice))
         twice.numberOfTapsRequired = 2
         addGestureRecognizer(twice)
-        let once = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        once.require(toFail: twice)
-        addGestureRecognizer(once)
+        // Doesn't wait for `twice` to fail: what is under the finger answers at once.
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -132,6 +131,7 @@ final class MapScroll: UIScrollView, UIScrollViewDelegate {
         model.tapped(CGPoint(x: p.x - bounds.minX, y: p.y - bounds.minY))
     }
     @objc private func tappedTwice(_ tap: UITapGestureRecognizer) {
+        model.unchoose()
         let p = tap.location(in: self)
         zoom(2.2, about: CGPoint(x: p.x - bounds.minX, y: p.y - bounds.minY))
     }

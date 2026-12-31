@@ -73,7 +73,7 @@ struct PlaceSheet: View {
                     row(place.icon, "Category", Text(place.type))
                     if let region {
                         Divider().overlay(Ink.separator)
-                        row(.explore, place.wide ? "Shown in" : "Location", Text(region.zh).font(.han(18)) + Text("  \(region.vi)"))
+                        row(.explore, place.wide ? "Shown in" : "Location", Text("\(Text(region.zh).font(.han(18)))  \(Text(region.vi))"))
                     }
                 }
                 .padding(.horizontal, 14)
@@ -85,7 +85,7 @@ struct PlaceSheet: View {
                     Text("Sources").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
                     ForEach(place.sources, id: \.self) { title in
                         if let url = Self.link(title) {
-                            Link(destination: url) { Text("Wikipedia: \(title)").multilineTextAlignment(.leading).frame(minHeight: 30) }
+                            Link(destination: url) { Text(title.hasPrefix("https") ? url.host() ?? title : "Wikipedia: \(title)").multilineTextAlignment(.leading).frame(minHeight: 30) }
                                 .font(.ui(.footnote)).foregroundStyle(Palette.accentInk)
                         }
                     }
@@ -99,7 +99,9 @@ struct PlaceSheet: View {
         .presentationDragIndicator(.visible)
     }
 
+    /// An article of the English Wikipedia by its title, or a page elsewhere by its address.
     static func link(_ title: String) -> URL? {
+        if title.hasPrefix("https") { return URL(string: title) }
         var c = URLComponents()
         (c.scheme, c.host, c.path) = ("https", "en.wikipedia.org", "/wiki/" + title.replacingOccurrences(of: " ", with: "_"))
         return c.url
@@ -125,14 +127,14 @@ struct PlaceFinder: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let found = model.places?.search(text, kind: model.kind) ?? []
+        let all = model.places?.search(text) ?? [], found = model.kind.map { k in all.filter { $0.belongs(to: k) } } ?? all
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 SearchField(text: $text, prompt: "故宫, gu gong, Tử Cấm Thành", focused: $typing).padding(.horizontal, 16)
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
-                        chip(nil)
-                        ForEach(Place.Kind.allCases, id: \.self) { chip($0) }
+                        chip(nil, all.count)
+                        ForEach(Place.Kind.allCases, id: \.self) { k in chip(k, all.count { $0.belongs(to: k) }) }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 6)
                 }
@@ -165,12 +167,13 @@ struct PlaceFinder: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func chip(_ kind: Place.Kind?) -> some View {
+    private func chip(_ kind: Place.Kind?, _ count: Int) -> some View {
         let on = model.kind == kind
         return Button { model.kind = kind } label: {
             HStack(spacing: 6) {
                 if let kind { IconView(icon: kind.icon, size: 22) }
                 Text(kind?.name ?? "All").font(.ui(.subheadline, .heavy))
+                Text("\(count)").font(.ui(.footnote, .bold)).monospacedDigit().opacity(0.7)
             }
             .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
             .padding(.horizontal, 13).frame(minHeight: 44)

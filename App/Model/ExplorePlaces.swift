@@ -19,7 +19,7 @@ struct Place: Identifiable, Sendable, Equatable {
     /// Found all over an area: the map shows it at one spot of it only.
     var wide = false
     var text = ""
-    /// Titles of the English Wikipedia articles `text` was written from.
+    /// What `text` was written from: titles of English Wikipedia articles, or addresses.
     var sources: [String] = []
 
     static func == (a: Place, b: Place) -> Bool { a.id == b.id }
@@ -76,7 +76,7 @@ struct ExplorePlaces: Sendable {
 
     /// Best first: a name that starts with `query`, one that holds it, and then what lies in a region of that name.
     func search(_ query: String, kind: Place.Kind? = nil) -> [Place] {
-        let pool = kind == nil ? all : all.filter { $0.kind == kind || kind == .cities && $0.sort == .city || kind == .nature && $0.sort == .nature }
+        let pool = kind.map { k in all.filter { $0.belongs(to: k) } } ?? all
         let q = Self.plain(query)
         guard !q.isEmpty else { return query.contains { !$0.isWhitespace } ? [] : pool }
         func rank(_ p: Place) -> Int? {
@@ -113,7 +113,7 @@ struct ExplorePlaces: Sendable {
         assert(first("故宫") == "forbiddenCity" && first("gugong") == "forbiddenCity" && first("Gù Gōng") == "forbiddenCity" && first("tu cam thanh") == "forbiddenCity"
                && first("Forbidden") == "forbiddenCity" && first("diem tam") == "dimSum", "search by each name, without marks")
         assert(places.search("tứ xuyên").map(\.id).contains("jiuzhaigou") && places.search("zzz").isEmpty && places.search("?!").isEmpty, "search by region; no match")
-        assert(places.search("", kind: .food).count == 45 && places.search("bac kinh", kind: .food).map(\.id) == ["pekingDuck", "tanghulu"], "kinds")
+        assert(places.search("bac kinh", kind: .food).map(\.id) == ["pekingDuck", "zhajiangmian", "instantMutton", "tanghulu"], "kinds")
         assert(places.search("hangzhou", kind: .cities).first?.sort == .city && places.search("changjiang", kind: .nature).first?.sort == .nature, "a kind has its cities and rivers")
         MapLabels.selfCheck(places)
     }
@@ -139,6 +139,17 @@ struct MapLabels {
     static let growth: CGFloat = 1.35
     static func grown(_ scale: CGFloat, floor: CGFloat) -> CGFloat { 1 + (growth - 1) * min(1, max(0, log(scale / floor) / log(5))) }
 
+    /// What a picture is drawn in at a zoom. A landmark or a city is never gone for want of room: until its picture parts from
+    /// its neighbours it stands there small, and grows as the zoom gets to `pictureFrom`. Whole from a tenth past it.
+    static func picture(_ s: Spot, at k: CGFloat, floor: CGFloat) -> (box: CGRect, whole: Bool)? {
+        guard let box = s.picture else { return nil }
+        let full = s.place.sort == .city ? box : box.scaled(grown(k, floor: floor))
+        guard s.place.sort != .nature, s.pictureFrom > floor * 1.001 else { return (full, true) }
+        let t = min(1, max(0, (k / s.pictureFrom - 0.7) / 0.4))
+        let small: CGFloat = s.place.sort == .city ? 5 : floor < 0.1 ? 15 : 20
+        return (box.scaled((small + (full.width - small) * t * t * (3 - 2 * t)) / box.width), t == 1)
+    }
+
     /// `floor` is the farthest zoom; `size` a name's.
     static func arrange(_ places: [Place], floor: CGFloat, size: (Place) -> CGSize) -> [Spot] {
         var taken: [(at: CGPoint, box: CGRect, grows: Bool, from: CGFloat, until: CGFloat)] = []
@@ -148,6 +159,8 @@ struct MapLabels {
                 let d = CGPoint(x: p.at.x - t.at.x, y: p.at.y - t.at.y)
                 // Full grown they part at `end`; smaller, a little earlier.
                 var end = parting(d, grows ? box.scaled(growth) : box, t.grows ? t.box.scaled(growth) : t.box)
+                // It only comes down from here: most pairs need no closer look.
+                guard end > max(k, t.from) else { return k }
                 if grows || t.grows, end.isFinite {
                     while end > floor {
                         let k = end / 1.03, g = grown(k, floor: floor)
@@ -205,8 +218,9 @@ struct MapLabels {
         /// The scales at which they overlap along one axis: |k·d + o| < w.
         func span(_ d: CGFloat, _ o: CGFloat, _ w: CGFloat) -> (CGFloat, CGFloat)? {
             guard abs(d) > 1e-9 else { return abs(o) < w ? (0, .infinity) : nil }
-            let e = [(-w - o) / d, (w - o) / d].sorted()
-            return e[1] > 0 ? (max(0, e[0]), e[1]) : nil
+            // No array here: this runs about a million times as the map opens.
+            let e = (-w - o) / d, f = (w - o) / d
+            return max(e, f) > 0 ? (max(0, min(e, f)), max(e, f)) : nil
         }
         guard let x = span(d.x, a.midX - b.midX, (a.width + b.width) / 2), let y = span(d.y, a.midY - b.midY, (a.height + b.height) / 2) else { return 0 }
         let low = max(x.0, y.0), high = min(x.1, y.1)
@@ -227,6 +241,11 @@ struct MapLabels {
             let spots = arrange(places.all, floor: floor) { CGSize(width: CGFloat(max($0.zh.count * 14, $0.vi.count * 6)), height: 28) }
             assert(spots.count == places.all.count, "each place is arranged")
             for p in spots where p.place.sort == .landmark { assert(p.pictureFrom < closest && p.labelFrom < closest, "\(p.place.id) can be reached by zooming in") }
+            for p in spots where p.place.sort == .landmark || p.place.sort == .city {
+                let far = picture(p, at: floor, floor: floor), near = picture(p, at: closest, floor: floor)
+                assert(far != nil && (far!.whole || far!.box.width <= near!.box.width), "\(p.place.id) is there from afar, small or whole")
+                assert(p.pictureFrom > closest / 1.1 || near!.whole, "\(p.place.id) is whole from close by")
+            }
             for k in [floor, 0.12, 0.2, 0.5, 2, 12] as [CGFloat] where k >= floor {
                 let boxes = spots.flatMap { s -> [(String, CGRect)] in
                     let at = CGPoint(x: s.place.at.x * k, y: s.place.at.y * k)
@@ -243,4 +262,9 @@ struct MapLabels {
 extension CGRect {
     /// About the origin: a picture's foot.
     func scaled(_ k: CGFloat) -> CGRect { CGRect(x: minX * k, y: minY * k, width: width * k, height: height * k) }
+}
+
+extension Place {
+    /// Cities and scenery that aren't landmarks are listed with the landmarks of their kind.
+    func belongs(to k: Kind) -> Bool { kind == k || k == .cities && sort == .city || k == .nature && sort == .nature }
 }

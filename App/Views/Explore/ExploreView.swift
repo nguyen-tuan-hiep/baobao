@@ -73,16 +73,17 @@ struct ExploreView: View {
         .sheet(isPresented: $finding, onDismiss: model.goThere) { PlaceFinder(model: model) }
         .sheet(item: $model.opened) { PlaceSheet(place: $0, region: model.places?.region(of: $0)) }
         .task {
-            guard model.map == nil else { return await model.warm(dark: scheme == .dark) }
-            let reading = Task.detached(priority: .userInitiated) { (ExploreMap.shared, ExplorePlaces.shared) }
-            // On iPhone the menu closes first: the map's first drawing would hold it up.
-            if size != .regular { try? await Task.sleep(for: .seconds(0.4)) }
-            let (map, places) = await reading.value
-            // Without its places the map is still a map.
-            withAnimation(.smooth(duration: 0.45)) { (model.places, model.map) = (places, map) }
+            guard model.map == nil else { return }
+            // The land first, at once. Its places take longer: they come once it has settled and the iPhone's menu has closed.
+            let map = await Task.detached(priority: .userInitiated) { ExploreMap.shared }.value
+            withAnimation(.smooth(duration: 0.35)) { model.map = map }
             missing = map == nil
-            await model.warm(dark: scheme == .dark)
+            async let settled: ()? = try? Task.sleep(for: .seconds(0.3))
+            let places = await Task.detached(priority: .userInitiated) { ExplorePlaces.shared }.value
+            _ = await settled
+            model.places = places
         }
+        .onChange(of: scheme, initial: true) { model.dark = scheme == .dark }
         .onDisappear { model.keep() }
     }
 }
@@ -101,9 +102,18 @@ struct ExploreView: View {
         if let k = chosen?.kind, kind != nil, k != kind { chosen = nil }
         arrange()
     } }
-    var chosen: Place?
-    /// The landmark whose sheet is up.
-    var opened: Place?
+    var chosen: Place? { didSet { if chosen != oldValue { mark() } } }
+    /// What is chosen and what is still shrinking back.
+    private(set) var marks: [Mark] = []
+    /// Whether anything on the map moves on its own: it is drawn frame by frame only then.
+    private(set) var moving = false
+    /// When each place came onto the map. One that hasn't isn't drawn yet.
+    @ObservationIgnored private(set) var born: [String: CFTimeInterval] = [:]
+    @ObservationIgnored var dark = false
+    @ObservationIgnored private var end: CFTimeInterval = 0
+    @ObservationIgnored private var coming: Task<Void, Never>?
+    /// The landmark whose sheet is up. It shrinks back as the sheet goes.
+    var opened: Place? { didSet { if opened == nil { chosen = nil } } }
     /// Picked in the list of places, to go to once it has closed.
     @ObservationIgnored var next: Place?
     @ObservationIgnored weak var scroll: MapScroll?
@@ -113,16 +123,65 @@ struct ExploreView: View {
     private func arrange() {
         guard let places, floor > 0 else { return }
         spots = MapLabels.arrange(places.all.filter { $0.kind == nil || kind == nil || $0.kind == kind }, floor: floor, size: MapNames.size)
+        let here = Set(spots.map(\.place.id))
+        born = born.filter { here.contains($0.key) }
+        coming?.cancel()
+        coming = Task { await come() }
     }
 
-    /// Draws ahead what a zoom will bring in, one at a time once the page has come to rest: many at once would hold a frame up.
-    func warm(dark: Bool) async {
+    /// The width a picture is drawn at once and kept: small ones apart, as a big one shrunk that far looks rough.
+    func pixels(_ s: MapLabels.Spot, _ box: CGRect) -> CGFloat { box.width <= 26 ? 26 : s.picture!.width * MapLabels.growth }
+
+    /// Brings the places in, the important first, each as soon as it is drawn and a few to a frame, so none holds a frame up.
+    /// Then draws ahead what a zoom will bring in.
+    private func come() async {
+        var began = CACurrentMediaTime(), n = 0
+        let new = spots.filter { born[$0.place.id] == nil }
+        // What is in sight goes before the rest.
+        let near = new.filter { visible($0.place, margin: .zero) }, seen = Set(near.map(\.place.id))
+        for s in near + new.filter({ !seen.contains($0.place.id) }) {
+            if let k = camera?.scale {
+                if let (box, whole) = MapLabels.picture(s, at: k, floor: floor), !whole || s.pictureFrom <= k { _ = s.place.art?.image(pixels(s, box)) }
+                if s.labelFrom <= k { _ = MapNames.image(s.place, dark: dark) }
+            }
+            let now = CACurrentMediaTime()
+            born[s.place.id] = Pop.still ? now - Pop.time : now
+            move()
+            n += 1
+            if n == 6 || now - began > 0.005 {
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+                (began, n) = (CACurrentMediaTime(), 0)
+            }
+        }
         try? await Task.sleep(for: .seconds(0.8))
         for s in spots {
             if Task.isCancelled { return }
+            if s.place.sort == .landmark { _ = s.place.art?.image(26) }
             if let box = s.picture { _ = s.place.art?.image(box.width * MapLabels.growth) }
             _ = MapNames.image(s.place, dark: dark)
             try? await Task.sleep(for: .milliseconds(4))
+        }
+    }
+
+    private func mark() {
+        let now = CACurrentMediaTime()
+        let from = marks.first { $0.place == chosen }?.grown(now) ?? 0
+        marks = marks.compactMap { m in
+            let v = m.grown(now)
+            return m.place == chosen || v <= 0 || Pop.still ? nil : m.on ? Mark(place: m.place, on: false, from: v, since: now) : m
+        }
+        if let chosen { marks.append(Mark(place: chosen, on: true, from: from, since: Pop.still ? now - Pop.time : now)) }
+        move()
+    }
+    /// Keeps the map drawing until what has just started is done.
+    private func move() {
+        end = CACurrentMediaTime() + Pop.time + 0.05
+        guard !moving else { return }
+        moving = true
+        Task {
+            while case let left = end - CACurrentMediaTime(), left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            moving = false
         }
     }
 
@@ -142,12 +201,31 @@ struct ExploreView: View {
 
     // MARK: Choosing
 
+    /// What was chosen before the last tap.
+    @ObservationIgnored private var before: Place?
+    /// Opens or approaches what was tapped, once no second tap can make it a zoom.
+    @ObservationIgnored private var settling: Task<Void, Never>?
+
+    /// Marks what is under the finger at once.
     func tapped(_ p: CGPoint) {
-        guard let map, let camera else { return }
+        guard let map, let camera, settling == nil else { return }
+        before = chosen
+        settling = Task {
+            try? await Task.sleep(for: .seconds(0.3))
+            guard !Task.isCancelled else { return }
+            settling = nil
+            guard let chosen else { return }
+            if chosen.sort == .landmark { opened = chosen } else { approach(chosen, time: 0.45) }
+        }
         let hit = place(at: p) ?? map.region(at: camera.world(p)).flatMap { r in places?.all.first { $0.id == r.id } }
         guard let hit, hit != chosen || hit.sort == .landmark else { chosen = nil; return }
         chosen = hit
-        if hit.sort == .landmark { opened = hit } else { approach(hit, time: 0.45) }
+    }
+    /// It was the first of two taps, to zoom.
+    func unchoose() {
+        settling?.cancel()
+        settling = nil
+        chosen = before
     }
 
     /// The nearest of what is drawn under a finger. Regions are found by their land; nature is scenery.
@@ -155,12 +233,13 @@ struct ExploreView: View {
         guard let camera else { return nil }
         var best: (Place, CGFloat)?
         for s in spots where s.place.sort == .landmark || s.place.sort == .city {
-            let at = camera.screen(s.place.at), chosen = s.place == chosen
-            func shows(_ from: CGFloat) -> Bool { chosen || MapLabels.opacity(from, until: s.place.until, at: camera.scale, floor: floor) > 0.4 }
-            let boxes = [shows(s.pictureFrom) ? s.picture?.scaled(s.place.sort == .city ? 1 : MapLabels.grown(camera.scale, floor: floor)) : nil, shows(s.labelFrom) ? s.label : nil]
+            let at = camera.screen(s.place.at), picture = MapLabels.picture(s, at: camera.scale, floor: floor)
+            func shows(_ from: CGFloat) -> Bool { MapLabels.opacity(from, until: s.place.until, at: camera.scale, floor: floor) > 0.4 }
+            let boxes = [shows(0) ? picture?.box : nil, shows(s.labelFrom) ? s.label : nil]
             for case let box? in boxes {
-                // Never less than a fingertip.
-                let b = box.offsetBy(dx: at.x, dy: at.y), touch = b.insetBy(dx: min(0, (b.width - 44) / 2), dy: min(0, (b.height - 44) / 2))
+                // Never less than a fingertip; a small one a little less, to leave some land to tap between them.
+                let b = box.offsetBy(dx: at.x, dy: at.y), tip: CGFloat = picture?.whole == false ? 28 : 44
+                let touch = b.insetBy(dx: min(0, (b.width - tip) / 2), dy: min(0, (b.height - tip) / 2))
                 let far = hypot(b.midX - p.x, b.midY - p.y) - (b.contains(p) ? 1000 : 0)
                 if touch.contains(p), far < best?.1 ?? .infinity { best = (s.place, far) }
             }
@@ -179,7 +258,7 @@ struct ExploreView: View {
             scroll.fly(to: scroll.camera(on: p.at, scale: max(closer, camera.scale)), time: time)
         }
     }
-    private func visible(_ p: Place) -> Bool { camera.map { CGRect(origin: .zero, size: $0.size).inset(by: UIEdgeInsets(top: 0, left: scroll?.safeAreaInsets.left ?? 0, bottom: 0, right: 0)).insetBy(dx: 40, dy: 100).contains($0.screen(p.at)) } ?? false }
+    private func visible(_ p: Place, margin: CGSize = CGSize(width: 40, height: 100)) -> Bool { camera.map { CGRect(origin: .zero, size: $0.size).inset(by: UIEdgeInsets(top: 0, left: scroll?.safeAreaInsets.left ?? 0, bottom: 0, right: 0)).insetBy(dx: margin.width, dy: margin.height).contains($0.screen(p.at)) } ?? false }
 
     /// To what was picked in the list: there, marked, and a landmark's sheet opens on arrival.
     func goThere() {

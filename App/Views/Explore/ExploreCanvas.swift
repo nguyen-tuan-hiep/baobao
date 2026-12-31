@@ -24,7 +24,10 @@ struct MapCanvas: View {
 
     var body: some View {
         // Read here, not in the drawing, which doesn't follow changes.
-        let camera = model.camera, spots = model.spots, chosen = model.chosen, floor = model.floor
+        let camera = model.camera, spots = model.spots, marks = model.marks, floor = model.floor
+        // Runs only while something comes, grows or shrinks.
+        TimelineView(.animation(paused: !model.moving)) { _ in
+        let now = CACurrentMediaTime(), born = model.born
         Canvas { screen, size in
             var c = screen
             guard let camera else { return }
@@ -47,7 +50,9 @@ struct MapCanvas: View {
             c.fill(map.around, with: .color(MapInk.around))
             raise(detail.land, MapInk.landEdge, 5)
             c.fill(detail.land, with: .color(MapInk.land))
-            if chosen?.sort == .region, let r = map.regions.first(where: { $0.id == chosen?.id }) { c.fill(r.land, with: .color(MapInk.chosen), style: FillStyle(eoFill: true)) }
+            for m in marks where m.place.sort == .region {
+                if let r = map.regions.first(where: { $0.id == m.place.id }) { c.fill(r.land, with: .color(MapInk.chosen.opacity(min(1, max(0, m.grown(now))))), style: FillStyle(eoFill: true)) }
+            }
             // The regions' borders are faint from afar, and under the rivers many of them follow.
             stroke(detail.borders, MapInk.border, 1.2, 0.35 + 0.65 * shown(0.09, 0.18))
             stroke(detail.streams, MapInk.water, 1.2, shown(0.12, 0.2))
@@ -65,27 +70,46 @@ struct MapCanvas: View {
                 c.opacity = opacity
                 c.draw(image(), in: box)
             }
-            let grown = MapLabels.grown(k, floor: floor)
-            // The most important last, on top.
-            for s in spots.reversed() where s.place != chosen {
-                let p = camera.screen(s.place.at)
-                func shows(_ from: CGFloat) -> Double { MapLabels.opacity(from, until: s.place.until, at: k, floor: floor) }
-                if s.place.sort == .city {
-                    let o = shows(s.pictureFrom), dot = CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)
-                    if o > 0, dot.intersects(view) { Self.dot(screen, dot, o) }
-                } else if let box = s.picture, let art = s.place.art {
-                    put(art.image(box.width * MapLabels.growth), box.scaled(grown), at: p, shows(s.pictureFrom))
+            func dot(_ s: CGFloat, at p: CGPoint, _ opacity: Double) {
+                let box = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
+                if opacity > 0, box.intersects(view) { Self.dot(screen, box, opacity) }
+            }
+            /// How far a place has come in since the map opened.
+            func come(_ p: Place) -> CGFloat { born[p.id].map { Pop.up(now - $0) } ?? 0 }
+            func there(_ s: MapLabels.Spot) -> Double { MapLabels.opacity(0, until: s.place.until, at: k, floor: floor) }
+            var small: [(MapLabels.Spot, CGRect)] = []
+            @MainActor func draw(_ s: MapLabels.Spot, _ box: CGRect) {
+                let p = camera.screen(s.place.at), come = come(s.place)
+                if s.place.sort == .city { return dot(box.width * come, at: p, there(s)) }
+                guard let art = s.place.art else { return }
+                put(art.image(model.pixels(s, box)), box.scaled(come), at: p, s.place.sort == .nature ? MapLabels.opacity(s.pictureFrom, until: s.place.until, at: k, floor: floor) : there(s))
+            }
+            // The most important last, on top; the small ones over them all, or the big would hide them; then the names.
+            for s in spots.reversed() where !marks.contains(where: { $0.place == s.place && $0.grown(now) > 0 }) {
+                guard let (box, whole) = MapLabels.picture(s, at: k, floor: floor) else { continue }
+                if whole { draw(s, box) } else { small.append((s, box)) }
+            }
+            for (s, box) in small { draw(s, box) }
+            for s in spots.reversed() {
+                let out = marks.first { $0.place == s.place }.map { 1 - min(1, max(0, $0.grown(now))) } ?? 1
+                put(MapNames.image(s.place, dark: scheme == .dark).0, s.label, at: camera.screen(s.place.at),
+                    MapLabels.opacity(s.labelFrom, until: s.place.until, at: k, floor: floor) * min(1, come(s.place)) * out)
+            }
+            // What was chosen is there at any zoom: it grows out of what stood there, its name on a pill, and shrinks back into it.
+            for m in marks {
+                let v = m.grown(now), chosen = m.place, p = camera.screen(chosen.at)
+                guard v > 0 else { continue }
+                let was = spots.first { $0.place == chosen }.flatMap { MapLabels.picture($0, at: k, floor: floor)?.box.width } ?? 0
+                if chosen.sort == .city { dot(was + (12 - was) * v, at: p, 1) }
+                if let picture = chosen.art {
+                    let full = MapLabels.pictureSize(chosen, floor: floor), art = was + (1.25 * MapLabels.grown(k, floor: floor) * full - was) * v
+                    put(picture.image(1.25 * MapLabels.growth * full), CGRect(x: -art / 2, y: -art * 88 / 96, width: art, height: art), at: p, 1)
                 }
-                put(MapNames.image(s.place, dark: scheme == .dark).0, s.label, at: p, shows(s.labelFrom))
+                let (name, size) = MapNames.image(chosen, dark: scheme == .dark, chosen: true)
+                let top: CGFloat = chosen.sort == .region ? -size.height / 2 : chosen.art == nil ? 9 : 12
+                put(name, CGRect(x: -size.width / 2, y: top, width: size.width, height: size.height).scaled(v), at: p, min(1, v * 1.5))
             }
-            // What was chosen is there at any zoom, bigger, its name on a pill.
-            if let chosen {
-                let p = camera.screen(chosen.at), (name, size) = MapNames.image(chosen, dark: scheme == .dark, chosen: true)
-                if chosen.sort == .city { Self.dot(screen, CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12), 1) }
-                let art: CGFloat = chosen.art == nil ? 0 : 1.25 * grown * MapLabels.pictureSize(chosen, floor: floor)
-                if let picture = chosen.art { put(picture.image(1.25 * MapLabels.growth * MapLabels.pictureSize(chosen, floor: floor)), CGRect(x: -art / 2, y: -art * 88 / 96, width: art, height: art), at: p, 1) }
-                put(name, CGRect(x: -size.width / 2, y: chosen.sort == .region ? -size.height / 2 : chosen.art == nil ? 9 : 12, width: size.width, height: size.height), at: p, 1)
-            }
+        }
         }
         .accessibilityHidden(true)
     }
@@ -94,6 +118,23 @@ struct MapCanvas: View {
         c.fill(Path(ellipseIn: box), with: .color(Color.white.opacity(opacity)))
         c.fill(Path(ellipseIn: box.insetBy(dx: 1.8, dy: 1.8)), with: .color(Color(hex: Palette.accent).opacity(opacity)))
     }
+}
+
+/// Something chosen on the map, or let go: how far it has grown out of its place.
+struct Mark {
+    let place: Place, on: Bool, from: CGFloat, since: CFTimeInterval
+    func grown(_ now: CFTimeInterval) -> CGFloat {
+        if on { return from + (1 - from) * Pop.up(now - since) }
+        let t = min(1, max(0, (now - since) / 0.25))
+        return from * (1 - t * t * (3 - 2 * t))
+    }
+}
+
+/// From 0 to 1, a little past it and back, in about half a second; at once with Reduce Motion.
+enum Pop {
+    static let time: CFTimeInterval = 0.6
+    @MainActor static var still: Bool { UIAccessibility.isReduceMotionEnabled }
+    static func up(_ t: CFTimeInterval) -> CGFloat { t <= 0 ? 0 : t >= time ? 1 : 1 - exp(-10 * t) * cos(11 * t) }
 }
 
 extension ExploreArt {
