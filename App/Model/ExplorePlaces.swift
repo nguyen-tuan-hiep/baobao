@@ -4,7 +4,7 @@ import SwiftUI
 /// course's words or goes to them.
 struct Place: Identifiable, Sendable, Equatable {
     enum Sort: Int, Sendable { case landmark, city, region, nature }
-    enum Kind: String, CaseIterable, Decodable, Sendable { case history, nature, cities, food, culture, wildlife }
+    enum Kind: String, CaseIterable, Decodable, Sendable { case regions, history, nature, cities, food, culture, wildlife }
     let id: String, sort: Sort, zh, pinyin, en, vi: String
     /// On the map, in its kilometres.
     let at: CGPoint
@@ -115,6 +115,7 @@ struct ExplorePlaces: Sendable {
         assert(places.search("tứ xuyên").map(\.id).contains("jiuzhaigou") && places.search("zzz").isEmpty && places.search("?!").isEmpty, "search by region; no match")
         assert(places.search("bac kinh", kind: .food).map(\.id) == ["pekingDuck", "zhajiangmian", "instantMutton", "tanghulu"], "kinds")
         assert(places.search("hangzhou", kind: .cities).first?.sort == .city && places.search("changjiang", kind: .nature).first?.sort == .nature, "a kind has its cities and rivers")
+        assert(places.all.allSatisfy { p in Place.Kind.allCases.count { p.belongs(to: $0) } == 1 }, "everything is in one group: they add up to All")
         MapLabels.selfCheck(places)
     }
     #endif
@@ -266,5 +267,5 @@ extension CGRect {
 
 extension Place {
     /// Cities and scenery that aren't landmarks are listed with the landmarks of their kind.
-    func belongs(to k: Kind) -> Bool { kind == k || k == .cities && sort == .city || k == .nature && sort == .nature }
+    func belongs(to k: Kind) -> Bool { kind == k || k == .cities && sort == .city || k == .nature && sort == .nature || k == .regions && sort == .region }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 extension Place.Kind {
     var name: String {
         switch self {
+        case .regions: "Regions"
         case .history: "History"
         case .nature: "Nature"
         case .cities: "Cities"
@@ -13,6 +14,7 @@ extension Place.Kind {
     }
     var icon: Icon {
         switch self {
+        case .regions: .explore
         case .history: .placeHistory
         case .nature: .placeNature
         case .cities: .placeCity
@@ -171,9 +173,13 @@ struct PlaceFinder: View {
         let on = model.kind == kind
         return Button { model.kind = kind } label: {
             HStack(spacing: 6) {
-                if let kind { IconView(icon: kind.icon, size: 22) }
-                Text(kind?.name ?? "All").font(.ui(.subheadline, .heavy))
-                Text("\(count)").font(.ui(.footnote, .bold)).monospacedDigit().opacity(0.7)
+                if let kind { IconView(icon: kind.icon, size: 20.4) }
+                // The picture is 17 tall, the name and the number a capital's 12. Nunito's sit high in their line: down to the picture's middle.
+                Group {
+                    Text(kind?.name ?? "All").font(.ui(.headline, .heavy))
+                    Text("\(count)").font(.ui(.headline, .bold)).monospacedDigit().opacity(0.7)
+                }
+                .offset(y: 0.67)
             }
             .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
             .padding(.horizontal, 13).frame(minHeight: 44)

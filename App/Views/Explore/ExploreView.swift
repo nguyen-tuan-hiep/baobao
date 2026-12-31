@@ -42,23 +42,15 @@ struct ExploreView: View {
             }
             .allowsHitTesting(false)
         }
-        .overlay(alignment: .bottom) {
-            if model.map != nil {
-                HStack {
-                    if let kind = model.kind {
-                        Button { model.kind = nil } label: {
-                            HStack(spacing: 8) { IconView(icon: kind.icon, size: 24); Text(kind.name).font(.ui(.headline)); IconView(icon: .close, size: 14) }
-                                .foregroundStyle(Ink.label).padding(.horizontal, 14).frame(height: 48)
-                        }
-                        .buttonStyle(SoftStyle(radius: 16))
-                        .accessibilityLabel("Showing \(kind.name) only")
-                        .accessibilityHint("Shows everything again")
-                    }
-                    Spacer()
-                    Button { model.showAll() } label: { IconView(icon: .overview, size: 28).frame(width: 48, height: 48) }
-                        .buttonStyle(SoftStyle(radius: 16))
-                        .accessibilityLabel("Show the whole map")
+        .overlay(alignment: .bottomLeading) {
+            if model.map != nil, let kind = model.kind {
+                Button { model.kind = nil } label: {
+                    HStack(spacing: 8) { IconView(icon: kind.icon, size: 20.4); Text(kind.name).font(.ui(.headline)).offset(y: 0.67); IconView(icon: .close, size: 14) }
+                        .foregroundStyle(Ink.label).padding(.horizontal, 14).frame(height: 48)
                 }
+                .buttonStyle(SoftStyle(radius: 16))
+                .accessibilityLabel("Showing \(kind.name) only")
+                .accessibilityHint("Shows everything again")
                 .padding(16)
             }
         }
@@ -67,6 +59,9 @@ struct ExploreView: View {
             if model.map != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { finding = true } label: { IconView(icon: .search, size: 26) }.accessibilityLabel("Find places")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { model.showAll() } label: { IconView(icon: .overview, size: 26) }.accessibilityLabel("Show the whole map")
                 }
             }
         }
