@@ -397,7 +397,8 @@ private struct SplashStage: UIViewRepresentable {
                 for (k, hex) in [(1.0, UInt32(0xf0432f)), (0.72, 0xff8a2a), (0.44, 0xffd34d)] {
                     var c = ctx
                     c.translateBy(x: 50, y: 140); c.scaleBy(x: k, y: k)
-                    c.shape("M0 0C-44 0 -56 -40 -36 -70C-32 -58 -26 -54 -20 -56C-28 -92 -8 -118 8 -140C6 -112 20 -104 26 -82C32 -86 34 -92 34 -98C54 -66 52 0 0 0Z", hex)
+                    c.scaleBy(x: 2.9, y: 3.1); c.translateBy(x: -24, y: -46)
+                    Flame.fill(c, Flame.body(nil), hex, Flame.edge)
                 }
             }, w, h)
             l.anchorPoint = CGPoint(x: 0.5, y: 1)

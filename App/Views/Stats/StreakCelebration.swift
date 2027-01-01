@@ -114,11 +114,11 @@ private struct FlameMascot: View {
                 .frame(width: 200, height: 200).scaleEffect(p.flash).opacity(p.flashOpacity)
                 .position(x: 105, y: 115)
             ZStack {
-                FlameShape().fill(Color(hex: 0xffe14a))
+                StreakFire(t: p.loops, hex: 0xffe14a)
                     .frame(width: 210, height: 230)
                     .scaleEffect(x: p.outerX, y: p.outerY, anchor: .bottom).rotationEffect(.radians(p.outerTurn), anchor: .bottom)
                     .position(x: 105, y: 115)
-                FlameShape().fill(Color(hex: 0xfff3a6))
+                StreakFire(t: p.loops - 0.06, hex: 0xfff3a6)
                     .frame(width: 151.2, height: 165.6)
                     .scaleEffect(x: p.innerX, y: p.innerY, anchor: .bottom).rotationEffect(.radians(p.innerTurn), anchor: .bottom)
                     .position(x: 105, y: 230 - 6 - 82.8)
@@ -148,6 +148,8 @@ private struct FlameMascot: View {
 /// Where everything is at one moment of `FlameMascot`: the Rive file's keys, evaluated at a frame (60 fps).
 private struct Moment {
     var leap = 480.0, sx = 1.0, sy = 1.0, spin = 0.0, shadow = 1.0, shadowOpacity = 1.0
+    /// How many times the flame has gone round (`Flame`).
+    var loops = 0.0
     var lit = false, flash = 0.3, flashOpacity = 0.0, flameX = 0.1, flameY = 0.1
     var outerX = 1.0, outerY = 1.0, outerTurn = 0.0, innerX = 1.0, innerY = 1.0, innerTurn = 0.0
     var baobao = MascotPose(), embers = 0.0, burst = 0.0
@@ -162,6 +164,7 @@ private struct Moment {
 
     init(frame f: Double) {
         let c = min(f, Self.celebrate - 1)
+        loops = f / 60 / Flame.seconds
         sy = K.track(c, [(0, 1, io), (20, 1.03, io), (42, 1, .cubic(0.5, 0, 0.7, 1)), (51, 0.74, out), (58, 1.14, io), (75, 1, .linear),
                          (84, 1, fall), (99, 1.1, out), (104, 0.78, io), (112, 1.06, io), (121, 1, .linear)])
         sx = K.track(c, [(0, 1, io), (20, 0.985, io), (42, 1, .cubic(0.5, 0, 0.7, 1)), (51, 1.18, out), (58, 0.88, io), (75, 1, .linear),
@@ -236,23 +239,16 @@ enum K {
     #endif
 }
 
-/// A round-bottomed flame with three tongues licking up and to the right.
-private struct FlameShape: Shape {
-    func path(in r: CGRect) -> Path {
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * r.width, y: r.minY + y * r.height) }
-        var path = Path()
-        path.move(to: p(0.5, 1))
-        path.addCurve(to: p(0.04, 0.6), control1: p(0.2, 1), control2: p(0.02, 0.84))
-        path.addCurve(to: p(0.2, 0.26), control1: p(0.05, 0.45), control2: p(0.1, 0.34))
-        path.addCurve(to: p(0.34, 0.3), control1: p(0.24, 0.32), control2: p(0.3, 0.33))
-        path.addCurve(to: p(0.48, 0.04), control1: p(0.34, 0.18), control2: p(0.4, 0.1))
-        path.addCurve(to: p(0.62, 0.22), control1: p(0.52, 0.12), control2: p(0.57, 0.2))
-        path.addCurve(to: p(0.84, 0), control1: p(0.68, 0.12), control2: p(0.76, 0.04))
-        path.addCurve(to: p(0.86, 0.36), control1: p(0.84, 0.12), control2: p(0.8, 0.24))
-        path.addCurve(to: p(0.96, 0.6), control1: p(0.92, 0.42), control2: p(0.97, 0.5))
-        path.addCurve(to: p(0.5, 1), control1: p(0.96, 0.86), control2: p(0.78, 1))
-        path.closeSubpath()
-        return path
+/// The flame filling a box, `t` loops in.
+private struct StreakFire: View {
+    let t: Double, hex: UInt32
+    var body: some View {
+        Canvas { c, size in
+            c.translateBy(x: 12, y: 12); c.scaleBy(x: (size.width - 24) / 36, y: (size.height - 24) / 43); c.translateBy(x: -6, y: -3)
+            Flame.fill(c, Flame.body(t), hex, Flame.edge)
+        }
+        // Room for a tongue that reaches past the box.
+        .padding(-12)
     }
 }
 

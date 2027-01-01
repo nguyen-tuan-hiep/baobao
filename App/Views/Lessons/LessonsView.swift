@@ -840,6 +840,7 @@ struct WordSheet: View {
     @State private var pick = 0
     @State private var saving = false
     /// Watch the strokes drawn, or write the character in the same square. Every word opens on Watch.
+    private static let pad = UIDevice.current.userInterfaceIdiom == .pad
     @State private var writing = false
     @AppStorage("traceHanzi") private var trace = true
     /// While writing, the frames below can be hidden so they don't give the strokes away. For this sheet only.
@@ -876,13 +877,14 @@ struct WordSheet: View {
 
                     if let char {
                         VStack(spacing: 14) {
-                            Segmented(options: [(false, "Watch"), (true, "Write")], selection: $writing, glyphs: [false: "eye", true: "pencil"]).frame(width: 220)
+                            // Writing needs the iPad's room; the iPhone only shows the strokes.
+                            if Self.pad { Segmented(options: [(false, "Watch"), (true, "Write")], selection: $writing, glyphs: [false: "eye", true: "pencil"]).frame(width: 220) }
                             Group {
                                 if writing { PracticePad(char: char, trace: $trace).id(char) }
                                 else { StrokeOrderView(char: char, highlightRadical: radical != nil).id(char) }
                             }
                             // The iPad's page-sized sheet has room for a bigger one to write along with.
-                            .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 440 : 260)
+                            .frame(maxWidth: Self.pad ? 240 : 180)
                             .padding(6)
                             .glassCard(radius: 28)
                             // The word's sound centred under the strokes, and its characters to take elsewhere.

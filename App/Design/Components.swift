@@ -466,7 +466,7 @@ struct GoalCard: View {
     @AppStorage(Settings.dailyGoal) private var goal = 15
     var body: some View {
         VStack(spacing: 10) {
-            StreakFlame(lit: true, size: 84).background { Moving(film: .ring(Palette.sun, size: 84), ripple: 0.9, period: 1.8) }.overlay { Burst(reach: 130) }.padding(.bottom, 4)
+            GoalFlame()
             Text("Daily goal reached").font(.display(28, .black, relativeTo: .title)).foregroundStyle(Ink.label)
             Text("\(goal) minutes of Chinese today. Your streak is safe.")
                 .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)

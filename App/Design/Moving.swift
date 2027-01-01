@@ -42,8 +42,8 @@ import Charts
     static func icon(_ icon: Icon, size: CGFloat) -> Film {
         let moves: Set<Icon> = [.cards, .lessons, .speaker, .radicals, .chart, .gear, .flame, .clock, .star, .bell]
         // The clock's hand goes all the way round, so it takes its time.
-        let count = !moves.contains(icon) ? 1 : icon == .clock ? 48 : 24
-        return Film(key: icon.rawValue, size: CGSize(width: size, height: size), count: count, seconds: icon == .clock ? 5 : icon == .flame ? 1.2 : 2) { t, _ in AnyView(Canvas { c, s in c.scaleBy(x: s.width / 48, y: s.height / 48); icon.draw(c, t: t) }) }
+        let count = !moves.contains(icon) ? 1 : icon == .clock ? 48 : icon == .flame ? 36 : 24
+        return Film(key: icon.rawValue, size: CGSize(width: size, height: size), count: count, seconds: icon == .clock ? 5 : icon == .flame ? Flame.seconds : 2) { t, _ in AnyView(Canvas { c, s in c.scaleBy(x: s.width / 48, y: s.height / 48); icon.draw(c, t: t) }) }
     }
 
     /// The word over the lesson to do next.

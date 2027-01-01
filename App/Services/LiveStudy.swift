@@ -11,7 +11,6 @@ import WidgetKit
     static let streakHour = 20
 
     private static var context: ModelContext { BaobaoApp.container.mainContext }
-    private static var goal: Int { UserDefaults.standard.object(forKey: Settings.dailyGoal) as? Int ?? 15 }
     private static var days: [StudyDay] { (try? context.fetch(FetchDescriptor<StudyDay>())) ?? [] }
 
     private static func live(_ kind: StudyActivity.Kind) -> [Activity<StudyActivity>] {
@@ -68,9 +67,7 @@ import WidgetKit
             Task { await a.end(nil, dismissalPolicy: .immediate) }
         }
         guard streak > 0, !current.contains(where: { $0.attributes.title == day.dayKey }) else { return }
-        var s = StudyActivity.ContentState()
-        s.streak = streak; s.goal = goal
-        let content = ActivityContent(state: s, staleDate: day.dayEnd)
+        let content = ActivityContent(state: StudyActivity.ContentState(streak: streak), staleDate: day.dayEnd)
         let attributes = StudyActivity(kind: .streak, title: day.dayKey)
         let start = cal.date(bySettingHour: streakHour, minute: 0, second: 0, of: day.studyNoon)!
         if start <= now {

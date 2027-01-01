@@ -10,7 +10,6 @@ struct StudyActivity: ActivityAttributes {
     enum Kind: String, Codable, Hashable { case review, streak }
 
     struct ContentState: Codable, Hashable {
-        var minutes = 0, goal = 15
         var streak = 0
     }
 

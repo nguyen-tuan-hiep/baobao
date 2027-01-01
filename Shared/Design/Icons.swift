@@ -200,8 +200,8 @@ enum Icon: String, CaseIterable {
             let g = c.about(24, 24, turn: 45 * t)
             for i in 0..<8 { g.about(24, 24, turn: Double(i) * 45).box(20, 3, 8, 12, 3, 0x7d8c96) }
             c.dot(24, 25, 15, 0x7d8c96); c.dot(24, 24, 15, 0xa9b6be); c.dot(24, 24.8, 9, 0x1899d6); c.dot(24, 24, 9, 0x1cb0f6); c.dot(24, 24, 4.5, 0xffffff)
-        case .flame: Icon.flamePaint(c, t, outer: 0xff9600, side: 0xff9600, core: 0xffd900)
-        case .flameOff: Icon.flamePaint(c, 0, outer: 0xaebbc4, side: 0x9aa8b2, core: 0xd5dee4)
+        case .flame: Flame.paint(c, t, Flame.lit)
+        case .flameOff: Flame.paint(c, nil, [0x8b99a3, 0xaebbc4, 0xc6d0d6, 0xe4ebef])
         case .book:
             c.shape("M4 11Q14 8 24 13Q34 8 44 11V41Q34 38 24 43Q14 38 4 41Z", 0x58a700)
             c.shape("M4 9Q14 6 24 11Q34 6 44 9V38Q34 35 24 40Q14 35 4 38Z", 0x58cc02)
@@ -454,17 +454,6 @@ enum Icon: String, CaseIterable {
         case .noteWrong:
             c.dot(24, 26, 19, 0xd33131); c.dot(24, 23.5, 19, 0xff4b4b); c.line("M17 16.5L31 30.5M31 16.5L17 30.5", 0xffffff, 6)
         }
-    }
-
-    private static func flamePaint(_ c: GraphicsContext, _ t: Double, outer: UInt32, side: UInt32, core: UInt32) {
-        let w = sin(2 * .pi * t)
-        var f = c.about(24, 46, turn: 2.5 * w, sx: 1 - 0.03 * w, sy: 1 + 0.04 * w)
-        f.translateBy(x: 4.5, y: 1); f.scaleBy(x: 1.5, y: 1.5)
-        let body = "M13 1C14.6 6.4 20.6 9.6 22.7 15.6C25.2 22.3 20.2 29 13 29C5.8 29 .8 23 2.8 16.3C3.9 12.9 6.3 10.9 7.6 9.7C7.9 12.3 9 14 10.4 14.6C10 9.6 11.2 4.8 13 1Z"
-        f.shape(body, side)
-        var lit = f; lit.clip(to: SVGPath.parse(body)); lit.translateBy(x: -2.4, y: -0.8); lit.shape(body, outer)
-        f.about(13, 28, turn: -4 * w, sy: 1 + 0.12 * sin(2 * .pi * (t + 0.3)))
-            .shape("M13 14C14.3 17.2 17.9 18.6 17.9 22.6C17.9 25.4 15.7 27.4 13 27.4C10.3 27.4 8.1 25.4 8.1 22.6C8.1 19.7 10.8 17.8 13 14Z", core)
     }
 
     /// A four-point sparkle with curved sides, `r` from its middle to a tip.

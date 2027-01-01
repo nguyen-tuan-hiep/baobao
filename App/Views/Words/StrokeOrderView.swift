@@ -175,8 +175,8 @@ struct StrokeSequence: View {
     var hidden: Binding<Bool>? = nil
     @State private var shapes: [GlyphShape] = []
     @State private var failed = false
-    /// Six to a row on an iPhone, about the web's size.
-    private static let columns = [GridItem(.adaptive(minimum: 48, maximum: 56), spacing: 8)]
+    /// Seven to a row on an iPhone.
+    private static let columns = [GridItem(.adaptive(minimum: 38, maximum: 44), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -207,7 +207,7 @@ struct StrokeSequence: View {
                     } else {
                         // Same size before the data arrives, so nothing below moves.
                         LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 8) {
-                            ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.fill).aspectRatio(1, contentMode: .fit).padding(.bottom, GlassCard.depth) }
+                            ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Ink.fill).aspectRatio(1, contentMode: .fit).padding(.bottom, GlassCard.depth) }
                         }
                     }
                 }
@@ -236,11 +236,11 @@ struct StrokeSequence: View {
                 Strokes(shapes: shapes[..<step]).fill(Ink.label)
                 shapes[step].fill(Palette.streak)
             }
-            .padding(4)
-            Text("\(step + 1)").font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.secondary).padding(.leading, 7).padding(.top, 4)
+            .padding(3)
+            Text("\(step + 1)").font(.system(size: 8, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.secondary).padding(.leading, 5).padding(.top, 3)
         }
         .aspectRatio(1, contentMode: .fit)
-        .glassCard(radius: 12)
+        .glassCard(radius: 10)
         .accessibilityLabel("Stroke \(step + 1)")
     }
 }
