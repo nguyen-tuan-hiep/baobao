@@ -364,6 +364,13 @@ enum Progress {
         card.memory = g.memory
         card.firstReview = g.firstReview
         card.updatedAt = now
+        // Another device's answer from in between came in by sync: the memory before doesn't know it.
+        let word = g.wordId, at = g.log.date
+        let rest = ((try? context.fetch(FetchDescriptor<ReviewLog>(predicate: #Predicate { $0.wordId == word }))) ?? []).filter { $0.date != at }
+        if rest.contains(where: { $0.date > g.memory.lastReview ?? .distantPast }) {
+            card.memory = FSRS.replay(rest.map { ($0.date, $0.rating, $0.before) }, id: word, created: card.created, from: ReviewArchive.byWord(context)[word]?.memory)
+            card.firstReview = [g.firstReview, rest.map(\.date).min()].compactMap { $0 }.min()
+        }
         Sync.undone(wordId: g.wordId, review: g.log.date, at: now)
         context.delete(g.log)
         Sync.soon()

@@ -192,14 +192,11 @@ import UIKit
     // MARK: When
 
     private static var pending: Task<Void, Never>?
-    /// Syncs a few seconds after the last change, so a burst of answers goes up together.
+    /// Syncs as soon as the change in hand is done, so what one tap changes goes up together.
     static func soon() {
-        guard status.key != nil else { return }
-        pending?.cancel()
-        pending = Task {
-            try? await Task.sleep(for: .seconds(5))
-            if !Task.isCancelled { await run() }
-        }
+        guard status.key != nil, pending == nil else { return }
+        // Never cancelled: that would break off a request under way. A change during one queues one more run.
+        pending = Task { pending = nil; await run() }
     }
 
     /// Leaving the app: one last push, with the few seconds iOS grants for it.
