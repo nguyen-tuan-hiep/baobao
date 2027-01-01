@@ -60,7 +60,7 @@ enum Icon: String, CaseIterable {
     case ai, aiErase, strokeErase, aiGlyph, translate, translateOff, brush, me
     case mascot, event, sound, backup
     case noteKey, noteQuiz, noteAlert, noteTip, noteBrain, noteLantern, noteMask, noteSparkle, noteRight, noteWrong
-    case explore, overview, areas, areasOff, placeHistory, placeNature, placeCity, placeFood, placeCulture, placeAnimal
+    case explore, overview, areas, filter, placeHistory, placeNature, placeCity, placeFood, placeCulture, placeAnimal
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -144,9 +144,10 @@ enum Icon: String, CaseIterable {
             // A land in its areas.
             var e = c; e.translateBy(x: 0, y: 2.5); e.shape("M5 20Q7 10 16 12Q23 4 32 9Q43 11 41 22Q44 34 33 38Q25 45 17 39Q4 37 5 20Z", 0x3f8f0a); c.shape("M5 20Q7 10 16 12Q23 4 32 9Q43 11 41 22Q44 34 33 38Q25 45 17 39Q4 37 5 20Z", 0x89e219)
             c.shape("M24 8Q28 7 32 9Q43 11 41 22Q42 25 41.5 27L25 23Q20 17 24 8Z", 0xffc800); c.shape("M25 23L41.5 27Q41 35 33 38Q25 45 17 39Q17 29 25 23Z", 0x58cc02); c.line("M24 8Q20 17 25 23L41.5 27M25 23Q17 29 17 39", 0xffffff, 2.8)
-        case .areasOff:
-            var e = c; e.translateBy(x: 0, y: 2.5); e.shape("M5 20Q7 10 16 12Q23 4 32 9Q43 11 41 22Q44 34 33 38Q25 45 17 39Q4 37 5 20Z", 0x9aa8b2); c.shape("M5 20Q7 10 16 12Q23 4 32 9Q43 11 41 22Q44 34 33 38Q25 45 17 39Q4 37 5 20Z", 0xd5dee4)
-            c.line("M24 8Q20 17 25 23L41.5 27M25 23Q17 29 17 39", 0xffffff, 2.8); c.line("M7 41L41 7", 0xffffff, 9); c.line("M7 41L41 7", 0xff4b4b, 4.5)
+        case .filter:
+            // A funnel.
+            var e = c; e.translateBy(x: 0, y: 2.5); e.shape("M8 4H40Q45 4 43 8.5L30 24V36Q30 38 28 39L21 42.5Q18 43.5 18 40.5V24L5 8.5Q3 4 8 4Z", 0xe09b00); c.shape("M8 4H40Q45 4 43 8.5L30 24V36Q30 38 28 39L21 42.5Q18 43.5 18 40.5V24L5 8.5Q3 4 8 4Z", 0xffc800)
+            c.shape("M8 4H40Q45 4 43 8.5L40.5 11.500H7.500L5 8.5Q3 4 8 4Z", 0xffe373)
         case .placeHistory:
             // A palace gate.
             c.box(4, 38, 40, 6, 2.5, 0x9aa8b2); c.box(4, 37, 40, 4.5, 2.2, 0xd5dee4)

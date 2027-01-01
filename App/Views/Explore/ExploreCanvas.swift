@@ -27,7 +27,7 @@ struct MapCanvas: View {
 
     var body: some View {
         // Read here, not in the drawing, which doesn't follow changes.
-        let camera = model.camera, spots = model.spots, marks = model.marks, floor = model.floor, areas = model.areas
+        let camera = model.camera, spots = model.spots, marks = model.marks, floor = model.floor, areas = !model.hidden.contains(.areas)
         // Runs only while something comes, grows or shrinks.
         TimelineView(.animation(paused: !model.moving)) { _ in
         let now = CACurrentMediaTime(), born = model.born

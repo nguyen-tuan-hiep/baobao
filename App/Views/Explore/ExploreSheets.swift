@@ -4,6 +4,7 @@ extension Place.Kind {
     var name: String {
         switch self {
         case .regions: "Regions"
+        case .areas: "Areas inside regions"
         case .history: "History"
         case .nature: "Nature"
         case .cities: "Cities"
@@ -15,6 +16,7 @@ extension Place.Kind {
     var icon: Icon {
         switch self {
         case .regions: .explore
+        case .areas: .areas
         case .history: .placeHistory
         case .nature: .placeNature
         case .cities: .placeCity
@@ -144,7 +146,48 @@ struct PlaceSheet: View {
     }
 }
 
-/// Everything on the map as a list: to search, to show one kind only, and the way in for VoiceOver.
+/// What the map shows: each group on or off, at once.
+struct MapFilter: View {
+    let model: MapModel
+
+    var body: some View {
+        let all = model.hidden.isEmpty
+        ScrollView {
+            VStack(spacing: 0) {
+                Button { model.hidden = all ? Set(Place.Kind.allCases) : [] } label: {
+                    Text(all ? "Unselect all" : "Select all").font(.ui(.headline, .heavy)).foregroundStyle(Palette.accentInk)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                }
+                .buttonStyle(.press)
+                Divider().overlay(Ink.separator).padding(.vertical, 4)
+                ForEach(Place.Kind.allCases, id: \.self) { k in
+                    let on = !model.hidden.contains(k)
+                    Button { if on { model.hidden.insert(k) } else { model.hidden.remove(k) } } label: {
+                        HStack(spacing: 12) {
+                            IconView(icon: k.icon, size: 24)
+                            Text(k.name).font(.ui(.subheadline, .bold))
+                            Spacer(minLength: 8)
+                            Text("\(model.places?.all.count { $0.group == k } ?? 0)").font(.ui(.subheadline, .semibold)).monospacedDigit().foregroundStyle(Ink.secondary)
+                            PickMark(on: on, size: 22)
+                        }
+                        .frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Ink.label)
+        .frame(width: 316)
+        .presentationBackground(Ink.paper)
+        .presentationCompactAdaptation(.popover)
+    }
+}
+
+/// Everything the map shows as a list: to search, and the way in for VoiceOver.
 struct PlaceFinder: View {
     let model: MapModel
     @State private var text = ""
@@ -152,21 +195,19 @@ struct PlaceFinder: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let all = model.places?.search(text) ?? [], found = model.kind.map { k in all.filter { $0.belongs(to: k) } } ?? all
+        let all = model.places?.search(text) ?? [], found = all.filter { !model.hidden.contains($0.group) }, more = all.count - found.count
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                SearchField(text: $text, prompt: "故宫, gu gong, Tử Cấm Thành", focused: $typing).padding(.horizontal, 16)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        chip(nil, all.count)
-                        ForEach(Place.Kind.allCases, id: \.self) { k in chip(k, all.count { $0.belongs(to: k) }) }
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 6)
-                }
-                .scrollIndicators(.hidden)
-            }
-            .padding(.top, 26)
+            SearchField(text: $text, prompt: "故宫, gu gong, Tử Cấm Thành", focused: $typing).padding(.horizontal, 16)
+            .padding(.top, 26).padding(.bottom, 6)
             ScrollView {
+                if more > 0, !text.isEmpty || found.isEmpty {
+                    HStack {
+                        Text(more == 1 ? "1 result is hidden" : "\(more) \(text.isEmpty ? "places" : "results") are hidden").font(.ui(.subheadline)).foregroundStyle(Ink.secondary)
+                        Spacer(minLength: 8)
+                        Button { model.hidden = [] } label: { Text("Show all").font(.ui(.subheadline, .heavy)).foregroundStyle(Palette.accentInk).frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.press)
+                    }
+                    .padding(.horizontal, 16)
+                }
                 LazyVStack(spacing: 0) {
                     ForEach(found) { p in
                         Button { model.next = p; dismiss() } label: { PlaceRow(place: p, region: p.sort == .region ? nil : model.places?.region(of: p)) }.buttonStyle(.press)
@@ -178,7 +219,7 @@ struct PlaceFinder: View {
                     VStack(spacing: 6) {
                         LiveMascot(mood: .thinking, size: 96)
                         Text("Nothing found").font(.display(22))
-                        Text(model.kind == nil ? "Try a name in Chinese, pinyin, Vietnamese or English" : "Only \(model.kind!.name) is shown. Tap All to look everywhere")
+                        Text(more == 0 ? "Try a name in Chinese, pinyin, Vietnamese or English" : "The filter hides what there is")
                             .font(.ui(.callout)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, 24).padding(.top, 40)
@@ -190,25 +231,6 @@ struct PlaceFinder: View {
         .presentationDetents([.large])
         .presentationBackground(Ink.paper)
         .presentationDragIndicator(.visible)
-    }
-
-    private func chip(_ kind: Place.Kind?, _ count: Int) -> some View {
-        let on = model.kind == kind
-        return Button { model.kind = kind } label: {
-            HStack(spacing: 6) {
-                if let kind { IconView(icon: kind.icon, size: 20.4) }
-                // The picture is 17 tall, the name and the number a capital's 12. Nunito's sit high in their line: down to the picture's middle.
-                Group {
-                    Text(kind?.name ?? "All").font(.ui(.headline, .heavy))
-                    Text("\(count)").font(.ui(.headline, .bold)).monospacedDigit().opacity(0.7)
-                }
-                .offset(y: 0.67)
-            }
-            .foregroundStyle(on ? Palette.accentInk : Ink.secondary)
-            .padding(.horizontal, 13).frame(minHeight: 44)
-        }
-        .buttonStyle(SoftStyle(radius: 15, tint: on ? Palette.accent : nil))
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

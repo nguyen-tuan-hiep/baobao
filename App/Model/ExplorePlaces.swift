@@ -4,7 +4,8 @@ import SwiftUI
 /// course's words or goes to them.
 struct Place: Identifiable, Sendable, Equatable {
     enum Sort: Int, Sendable { case landmark, city, region, nature, area }
-    enum Kind: String, CaseIterable, Decodable, Sendable { case regions, history, nature, cities, food, culture, wildlife }
+    /// What the map can show or hide. Everything is in one of them.
+    enum Kind: String, CaseIterable, Decodable, Sendable { case regions, areas, history, nature, cities, food, culture, wildlife }
     let id: String, sort: Sort, zh, pinyin, en, vi: String
     /// On the map, in its kilometres.
     let at: CGPoint
@@ -78,6 +79,13 @@ struct ExplorePlaces: Sendable {
         return all.filter { $0.region == area.region && $0.sort == .landmark && !$0.wide && land.contains($0.at, eoFill: true) }
     }
 
+    /// What the map shows with some groups hidden.
+    func shown(without hidden: Set<Place.Kind>) -> [Place] {
+        // An area called as its city is named by the city, if that shows.
+        let cities = hidden.contains(.cities) ? [] : Set(all.filter { $0.sort == .city }.map { [$0.region, $0.zh] })
+        return all.filter { !hidden.contains($0.group) && !($0.sort == .area && cities.contains([$0.region, $0.zh])) }
+    }
+
     // MARK: Search
 
     /// "Běi Jīng", "bắc kinh" and "bac kinh" are the same to a search.
@@ -89,10 +97,9 @@ struct ExplorePlaces: Sendable {
 
     /// Best first: a name that starts with `query`, one that holds it, and then what lies in a region of that name.
     func search(_ query: String, kind: Place.Kind? = nil) -> [Place] {
-        let pool = kind.map { k in all.filter { $0.belongs(to: k) } } ?? all
+        let pool = kind.map { k in all.filter { $0.group == k } } ?? all
         let q = Self.plain(query)
-        // Areas are there to be looked up, not listed.
-        guard !q.isEmpty else { return query.contains { !$0.isWhitespace } ? [] : pool.filter { $0.sort != .area } }
+        guard !q.isEmpty else { return query.contains { !$0.isWhitespace } ? [] : pool }
         func rank(_ p: Place) -> Int? {
             let own = [p.zh, p.pinyin, p.en, p.vi].map(Self.plain)
             if own.contains(q) { return 0 }
@@ -132,10 +139,15 @@ struct ExplorePlaces: Sendable {
         let areas = places.all.filter { $0.sort == .area }
         assert(areas.count == 353 && areas.allSatisfy { map.area(at: $0.at)?.id == $0.id && map.region(at: $0.at)?.id == $0.region }, "an area's name stands in it")
         assert(places.all.filter { $0.sort == .city }.allSatisfy { c in map.area(at: c.at).map { $0.zh == c.zh } ?? ["CN-BJ", "CN-SH", "CN-TJ", "CN-CQ", "HK", "MO"].contains(c.region) }, "a city is in its own area")
-        assert(places.search("").count == places.all.count - areas.count && places.search("dai ly").contains { $0.id == "CN-YN Dali" }, "areas are found, not listed")
+        assert(places.search("").count == places.all.count && places.search("dai ly").contains { $0.id == "CN-YN Dali" }, "everything is listed, areas too")
         assert(places.inside(areas.first { $0.id == "CN-SC Ngawa" }!).contains { $0.id == "jiuzhaigou" }, "what is in an area")
         assert(!places.all.contains { ($0.kind == .history || $0.kind == .nature) && $0.wide }, "a sight stands where it is")
-        assert(places.all.allSatisfy { p in Place.Kind.allCases.count { p.belongs(to: $0) } == 1 }, "everything is in one group: they add up to All")
+        for only in Place.Kind.allCases + [nil] as [Place.Kind?] {
+            let some = places.shown(without: Set(Place.Kind.allCases.filter { $0 != only }))
+            assert(some.allSatisfy { $0.group == only } && some.isEmpty == (only == nil)
+                   && MapLabels.arrange(some, floor: 0.07) { CGSize(width: CGFloat(max($0.zh.count * 14, $0.vi.count * 6)), height: 28) }.count == some.count, "the map with \(only?.rawValue ?? "nothing") only")
+        }
+        assert(places.shown(without: []).allSatisfy { $0.zh != "杭州" || $0.sort == .city } && places.shown(without: [.cities]).count { $0.sort == .area } == areas.count, "an area has its name when its city is hidden")
         MapLabels.selfCheck(places)
     }
     #endif
@@ -362,6 +374,6 @@ extension CGRect {
 }
 
 extension Place {
-    /// Cities and scenery that aren't landmarks are listed with the landmarks of their kind.
-    func belongs(to k: Kind) -> Bool { kind == k || k == .cities && sort == .city || k == .nature && sort == .nature || k == .regions && (sort == .region || sort == .area) }
+    /// Cities and scenery that aren't landmarks are with the landmarks of their kind.
+    var group: Kind { kind ?? (sort == .city ? .cities : sort == .area ? .areas : sort == .region ? .regions : .nature) }
 }

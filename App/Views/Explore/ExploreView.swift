@@ -6,6 +6,7 @@ struct ExploreView: View {
     @State private var missing = false
     @State private var model = MapModel()
     @State private var finding = false
+    @State private var filtering = false
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.colorScheme) private var scheme
@@ -44,18 +45,6 @@ struct ExploreView: View {
             }
             .allowsHitTesting(false)
         }
-        .overlay(alignment: .bottomLeading) {
-            if model.map != nil, let kind = model.kind {
-                Button { model.kind = nil } label: {
-                    HStack(spacing: 8) { IconView(icon: kind.icon, size: 20.4); Text(kind.name).font(.ui(.headline)).offset(y: 0.67); IconView(icon: .close, size: 14) }
-                        .foregroundStyle(Ink.label).padding(.horizontal, 14).frame(height: 48)
-                }
-                .buttonStyle(SoftStyle(radius: 16))
-                .accessibilityLabel("Showing \(kind.name) only")
-                .accessibilityHint("Shows everything again")
-                .padding(16)
-            }
-        }
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.map != nil {
@@ -63,7 +52,13 @@ struct ExploreView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 0) {
                         button(.search, "Find places") { finding = true }
-                        button(model.areas ? .areas : .areasOff, model.areas ? "Hide the areas inside regions" : "Show the areas inside regions") { model.areas.toggle() }
+                        button(.filter, "Filter") { filtering = true }
+                            .overlay(alignment: .topTrailing) {
+                                // Some are off.
+                                if !model.hidden.isEmpty { Circle().fill(Color(hex: 0xff4b4b)).strokeBorder(Ink.paper, lineWidth: 2).frame(width: 12, height: 12).offset(x: -3, y: 6).allowsHitTesting(false) }
+                            }
+                            .accessibilityValue(model.hidden.isEmpty ? "" : "Some of the map is hidden")
+                            .popover(isPresented: $filtering) { MapFilter(model: model) }
                         button(.overview, "Show the whole map") { model.showAll() }
                     }
                 }
@@ -99,16 +94,10 @@ struct ExploreView: View {
     /// The scale of the whole country: the farthest zoom.
     var floor: CGFloat = 0 { didSet { if floor != oldValue { arrange() } } }
     private(set) var spots: [MapLabels.Spot] = []
-    /// Only landmarks of this kind; cities, regions and nature stay, to find one's way by.
-    var kind = MapModel.keptKind { didSet {
-        UserDefaults.standard.set(kind?.rawValue, forKey: Self.kindKey)
-        if let k = chosen?.kind, kind != nil, k != kind { chosen = nil }
-        arrange()
-    } }
-    /// Whether the areas inside the regions show.
-    var areas = UserDefaults.standard.object(forKey: areasKey) as? Bool ?? true { didSet {
-        UserDefaults.standard.set(areas, forKey: Self.areasKey)
-        if !areas, chosen?.sort == .area { chosen = nil }
+    /// The groups that don't show.
+    var hidden = Set((UserDefaults.standard.stringArray(forKey: hiddenKey) ?? []).compactMap(Place.Kind.init)) { didSet {
+        UserDefaults.standard.set(hidden.map(\.rawValue), forKey: Self.hiddenKey)
+        if let chosen, hidden.contains(chosen.group) { self.chosen = nil }
         arrange()
     } }
     var chosen: Place? { didSet { if chosen != oldValue { mark() } } }
@@ -126,14 +115,11 @@ struct ExploreView: View {
     /// Picked in the list of places, to go to once it has closed.
     @ObservationIgnored var next: Place?
     @ObservationIgnored weak var scroll: MapScroll?
-    private static let key = "explore.camera", kindKey = "explore.kind", areasKey = "explore.areas"
-    private static var keptKind: Place.Kind? { UserDefaults.standard.string(forKey: kindKey).flatMap(Place.Kind.init) }
+    private static let key = "explore.camera", hiddenKey = "explore.hidden"
 
     private func arrange() {
         guard let places, floor > 0 else { return }
-        // An area called as its city is named by the city.
-        let cities = Set(places.all.filter { $0.sort == .city }.map { [$0.region, $0.zh] })
-        spots = MapLabels.arrange(places.all.filter { ($0.kind == nil || kind == nil || $0.kind == kind) && !($0.sort == .area && (!areas || cities.contains([$0.region, $0.zh]))) }, floor: floor, size: MapNames.size)
+        spots = MapLabels.arrange(places.shown(without: hidden), floor: floor, size: MapNames.size)
         let here = Set(spots.map(\.place.id))
         born = born.filter { here.contains($0.key) }
         coming?.cancel()
@@ -236,7 +222,7 @@ struct ExploreView: View {
             if let chosen, !chosen.opens { approach(chosen, time: 0.45) }
         }
         // Once the areas' borders are there, an area; before, and where there are none, the region.
-        let at = camera.world(p), land = (areas && camera.scale > 0.25 ? map.area(at: at)?.id : nil) ?? map.region(at: at)?.id
+        let at = camera.world(p), land = (!hidden.contains(.areas) && camera.scale > 0.25 ? map.area(at: at)?.id : nil) ?? (hidden.contains(.regions) ? nil : map.region(at: at)?.id)
         let hit = place(at: p) ?? land.flatMap { id in places?.all.first { $0.id == id } }
         chosen = hit == chosen ? nil : hit
     }
@@ -291,8 +277,8 @@ struct ExploreView: View {
     func goThere() {
         guard let p = next, let scroll else { return }
         next = nil
-        if let k = p.kind, kind != nil, kind != k { kind = nil }
-        if p.sort == .area, !areas { areas = true }
+        // From a place's sheet it may be one that is hidden.
+        if hidden.contains(p.group) { hidden.remove(p.group) }
         chosen = p
         let time = 0.9
         if let area = map?.areas.first(where: { $0.id == p.id }) {
