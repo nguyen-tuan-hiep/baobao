@@ -14,7 +14,7 @@ FONT, DATA = ROOT / "Shared/Fonts/LXGWWenKaiGB-Baobao.ttf", ROOT / "App/Resource
 version = lambda f: f["name"].getDebugName(5)
 
 font = TTFont(FONT)
-text = (DATA / "explore-places.json").read_text() + "".join(r["zh"] for r in json.loads((DATA / "explore-map.json").read_text())["regions"])
+text = (DATA / "explore-places.json").read_text() + "".join(r["zh"] for k in ("regions", "areas") for r in json.loads((DATA / "explore-map.json").read_text())[k])
 need = {ord(c) for c in text if "\u4e00" <= c <= "\u9fff"} - set(font.getBestCmap())
 print("missing:", "".join(map(chr, sorted(need))) or "none")
 for path in sorted(Path(sys.argv[1]).glob("*.woff2")) if need else []:

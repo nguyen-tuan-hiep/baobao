@@ -23,6 +23,8 @@ struct ExploreView: View {
                     .accessibilityHint("Swipe up or down to zoom. Find places lists everything on the map")
                     .accessibilityAdjustableAction { model.zoom($0 == .increment ? 2 : 0.5) }
                     .accessibilityAction(named: "Find places") { finding = true }
+                    .accessibilityValue(model.chosen.map { "\($0.zh), \($0.vi)" } ?? "")
+                    .accessibilityActions { if let p = model.chosen, p.opens { Button("More about \(p.vi)") { model.open(p) } } }
             } else if missing {
                 VStack(spacing: 6) {
                     Text("The map can't be opened").font(.display(22))
@@ -57,16 +59,18 @@ struct ExploreView: View {
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.map != nil {
+                // One item: three would push the page's picture out of the iPhone's middle.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { finding = true } label: { IconView(icon: .search, size: 26) }.accessibilityLabel("Find places")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.showAll() } label: { IconView(icon: .overview, size: 26) }.accessibilityLabel("Show the whole map")
+                    HStack(spacing: 0) {
+                        button(.search, "Find places") { finding = true }
+                        button(model.areas ? .areas : .areasOff, model.areas ? "Hide the areas inside regions" : "Show the areas inside regions") { model.areas.toggle() }
+                        button(.overview, "Show the whole map") { model.showAll() }
+                    }
                 }
             }
         }
         .sheet(isPresented: $finding, onDismiss: model.goThere) { PlaceFinder(model: model) }
-        .sheet(item: $model.opened) { PlaceSheet(place: $0, region: model.places?.region(of: $0)) }
+        .sheet(item: $model.opened, onDismiss: model.goThere) { PlaceSheet(place: $0, model: model) }
         .task {
             guard model.map == nil else { return }
             // The land first, at once. Its places take longer: they come once it has settled and the iPhone's menu has closed.
@@ -80,6 +84,10 @@ struct ExploreView: View {
         }
         .onChange(of: scheme, initial: true) { model.dark = scheme == .dark }
         .onDisappear { model.keep() }
+    }
+
+    private func button(_ icon: Icon, _ name: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { IconView(icon: icon, size: 26).frame(width: 40, height: 44).contentShape(.rect) }.accessibilityLabel(name)
     }
 }
 
@@ -97,6 +105,12 @@ struct ExploreView: View {
         if let k = chosen?.kind, kind != nil, k != kind { chosen = nil }
         arrange()
     } }
+    /// Whether the areas inside the regions show.
+    var areas = UserDefaults.standard.object(forKey: areasKey) as? Bool ?? true { didSet {
+        UserDefaults.standard.set(areas, forKey: Self.areasKey)
+        if !areas, chosen?.sort == .area { chosen = nil }
+        arrange()
+    } }
     var chosen: Place? { didSet { if chosen != oldValue { mark() } } }
     /// What is chosen and what is still shrinking back.
     private(set) var marks: [Mark] = []
@@ -107,17 +121,19 @@ struct ExploreView: View {
     @ObservationIgnored var dark = false
     @ObservationIgnored private var end: CFTimeInterval = 0
     @ObservationIgnored private var coming: Task<Void, Never>?
-    /// The landmark whose sheet is up. It shrinks back as the sheet goes.
-    var opened: Place? { didSet { if opened == nil { chosen = nil } } }
+    /// The landmark or area whose sheet is up.
+    var opened: Place?
     /// Picked in the list of places, to go to once it has closed.
     @ObservationIgnored var next: Place?
     @ObservationIgnored weak var scroll: MapScroll?
-    private static let key = "explore.camera", kindKey = "explore.kind"
+    private static let key = "explore.camera", kindKey = "explore.kind", areasKey = "explore.areas"
     private static var keptKind: Place.Kind? { UserDefaults.standard.string(forKey: kindKey).flatMap(Place.Kind.init) }
 
     private func arrange() {
         guard let places, floor > 0 else { return }
-        spots = MapLabels.arrange(places.all.filter { $0.kind == nil || kind == nil || $0.kind == kind }, floor: floor, size: MapNames.size)
+        // An area called as its city is named by the city.
+        let cities = Set(places.all.filter { $0.sort == .city }.map { [$0.region, $0.zh] })
+        spots = MapLabels.arrange(places.all.filter { ($0.kind == nil || kind == nil || $0.kind == kind) && !($0.sort == .area && (!areas || cities.contains([$0.region, $0.zh]))) }, floor: floor, size: MapNames.size)
         let here = Set(spots.map(\.place.id))
         born = born.filter { here.contains($0.key) }
         coming?.cancel()
@@ -125,7 +141,7 @@ struct ExploreView: View {
     }
 
     /// The width a picture is drawn at once and kept: small ones apart, as a big one shrunk that far looks rough.
-    func pixels(_ s: MapLabels.Spot, _ box: CGRect) -> CGFloat { box.width <= 26 ? 26 : s.picture!.width * MapLabels.growth }
+    func pixels(_ s: MapLabels.Spot, _ box: CGRect) -> CGFloat { box.width <= 26 ? 26 : s.picture!.width }
 
     /// Brings the places in, the important first, each as soon as it is drawn and a few to a frame, so none holds a frame up.
     /// Then draws ahead what a zoom will bring in.
@@ -153,7 +169,9 @@ struct ExploreView: View {
         for s in spots {
             if Task.isCancelled { return }
             if s.place.sort == .landmark { _ = s.place.art?.image(26) }
-            if let box = s.picture { _ = s.place.art?.image(box.width * MapLabels.growth) }
+            // An area's name waits until it is zoomed to: there are hundreds.
+            if s.place.sort == .area { continue }
+            if let box = s.picture { _ = s.place.art?.image(box.width) }
             _ = MapNames.image(s.place, dark: dark)
             try? await Task.sleep(for: .milliseconds(4))
         }
@@ -198,23 +216,29 @@ struct ExploreView: View {
 
     /// What was chosen before the last tap.
     @ObservationIgnored private var before: Place?
-    /// Opens or approaches what was tapped, once no second tap can make it a zoom.
+    /// Approaches what was tapped, once no second tap can make it a zoom.
     @ObservationIgnored private var settling: Task<Void, Never>?
 
     /// Marks what is under the finger at once.
     func tapped(_ p: CGPoint) {
-        guard let map, let camera, settling == nil else { return }
+        guard let map, let camera else { return }
+        // On the card of what is chosen: to read more about it.
+        if let chosen, chosen.opens {
+            let at = camera.screen(chosen.at), card = MapNames.card(chosen, MapNames.image(chosen, dark: dark, chosen: true).1).offsetBy(dx: at.x, dy: at.y)
+            if card.insetBy(dx: -4, dy: min(0, (card.height - 44) / 2)).contains(p) { return open(chosen) }
+        }
+        guard settling == nil else { return }
         before = chosen
         settling = Task {
             try? await Task.sleep(for: .seconds(0.3))
             guard !Task.isCancelled else { return }
             settling = nil
-            guard let chosen else { return }
-            if chosen.sort == .landmark { opened = chosen } else { approach(chosen, time: 0.45) }
+            if let chosen, !chosen.opens { approach(chosen, time: 0.45) }
         }
-        let hit = place(at: p) ?? map.region(at: camera.world(p)).flatMap { r in places?.all.first { $0.id == r.id } }
-        guard let hit, hit != chosen || hit.sort == .landmark else { chosen = nil; return }
-        chosen = hit
+        // Once the areas' borders are there, an area; before, and where there are none, the region.
+        let at = camera.world(p), land = (areas && camera.scale > 0.25 ? map.area(at: at)?.id : nil) ?? map.region(at: at)?.id
+        let hit = place(at: p) ?? land.flatMap { id in places?.all.first { $0.id == id } }
+        chosen = hit == chosen ? nil : hit
     }
     /// It was the first of two taps, to zoom.
     func unchoose() {
@@ -223,11 +247,11 @@ struct ExploreView: View {
         chosen = before
     }
 
-    /// The nearest of what is drawn under a finger. Regions are found by their land; nature is scenery.
+    /// The nearest of what is drawn under a finger. Regions are found by their name and their land; nature is scenery.
     private func place(at p: CGPoint) -> Place? {
         guard let camera else { return nil }
         var best: (Place, CGFloat)?
-        for s in spots where s.place.sort == .landmark || s.place.sort == .city {
+        for s in spots where s.place.sort == .landmark || s.place.sort == .city || s.place.sort == .region {
             let at = camera.screen(s.place.at), picture = MapLabels.picture(s, at: camera.scale, floor: floor)
             func shows(_ from: CGFloat) -> Bool { MapLabels.opacity(from, until: s.place.until, at: camera.scale, floor: floor) > 0.4 }
             let boxes = [shows(0) ? picture?.box : nil, shows(s.labelFrom) ? s.label : nil]
@@ -253,25 +277,34 @@ struct ExploreView: View {
             scroll.fly(to: scroll.camera(on: p.at, scale: max(closer, camera.scale)), time: time)
         }
     }
+    /// Tells about a place. A phone's sheet would hide one in the lower half: it moves up to where it shows.
+    func open(_ p: Place) {
+        settling?.cancel()
+        settling = nil
+        opened = p
+        guard let scroll, let camera, camera.size.width < 700, camera.screen(p.at).y > camera.size.height * 0.42 else { return }
+        scroll.fly(to: scroll.camera(on: CGPoint(x: p.at.x, y: p.at.y + camera.size.height * 0.2 / camera.scale), scale: camera.scale), time: 0.45)
+    }
     private func visible(_ p: Place, margin: CGSize = CGSize(width: 40, height: 100)) -> Bool { camera.map { CGRect(origin: .zero, size: $0.size).inset(by: UIEdgeInsets(top: 0, left: scroll?.safeAreaInsets.left ?? 0, bottom: 0, right: 0)).insetBy(dx: margin.width, dy: margin.height).contains($0.screen(p.at)) } ?? false }
 
-    /// To what was picked in the list: there, marked, and a landmark's sheet opens on arrival.
+    /// To what was picked in the list: there, and marked.
     func goThere() {
-        guard let p = next, let scroll, let camera else { return }
+        guard let p = next, let scroll else { return }
         next = nil
         if let k = p.kind, kind != nil, kind != k { kind = nil }
+        if p.sort == .area, !areas { areas = true }
         chosen = p
         let time = 0.9
+        if let area = map?.areas.first(where: { $0.id == p.id }) {
+            // Whole, with some of the region round it.
+            return scroll.fly(to: scroll.camera(on: CGPoint(x: area.box.midX, y: area.box.midY), scale: 0.6 * scroll.view(of: area.box, margin: 28).scale), time: time)
+        }
         guard p.sort == .landmark else {
             return approach(p, time: time, closer: p.sort == .city ? 1.2 : 0.3)
         }
-        // Zoomed to where its picture and name show on their own, and above the sheet.
+        // Zoomed to where its picture and name show on their own.
         let from = spots.first { $0.place == p }.map { max($0.pictureFrom, $0.labelFrom) } ?? 0
         let scale = min(scroll.maximumZoomScale, max(0.5, from.isFinite ? from * 1.15 : 0))
-        scroll.fly(to: scroll.camera(on: CGPoint(x: p.at.x, y: p.at.y + camera.size.height * 0.2 / scale), scale: scale), time: time)
-        Task {
-            try? await Task.sleep(for: .seconds(UIAccessibility.isReduceMotionEnabled ? 0.1 : time + 0.1))
-            if chosen == p, scroll.window != nil { opened = p }
-        }
+        scroll.fly(to: scroll.camera(on: p.at, scale: scale), time: time)
     }
 }

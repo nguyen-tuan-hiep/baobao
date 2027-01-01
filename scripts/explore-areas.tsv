@@ -1,0 +1,354 @@
+# The areas inside China's provinces, for build-explore-map.py: region, English (how the source's name starts), Chinese, pinyin, Vietnamese, type (city, autonomous, prefecture, league, county, forest).
+CN-AH	Anqing	安庆	Ānqìng	An Khánh	city
+CN-AH	Bengbu	蚌埠	Bèngbù	Bạng Phụ	city
+CN-AH	Bozhou	亳州	Bózhōu	Bạc Châu	city
+CN-AH	Chizhou	池州	Chízhōu	Trì Châu	city
+CN-AH	Chuzhou	滁州	Chúzhōu	Trừ Châu	city
+CN-AH	Fuyang	阜阳	Fùyáng	Phụ Dương	city
+CN-AH	Hefei	合肥	Héféi	Hợp Phì	city
+CN-AH	Huaibei	淮北	Huáiběi	Hoài Bắc	city
+CN-AH	Huainan	淮南	Huáinán	Hoài Nam	city
+CN-AH	Huangshan	黄山	Huángshān	Hoàng Sơn	city
+CN-AH	Lu'an	六安	Lù'ān	Lục An	city
+CN-AH	Ma'anshan	马鞍山	Mǎ'ānshān	Mã An Sơn	city
+CN-AH	Suzhou	宿州	Sùzhōu	Túc Châu	city
+CN-AH	Tongling	铜陵	Tónglíng	Đồng Lăng	city
+CN-AH	Wuhu	芜湖	Wúhú	Vu Hồ	city
+CN-AH	Xuancheng	宣城	Xuānchéng	Tuyên Thành	city
+CN-FJ	Fuzhou	福州	Fúzhōu	Phúc Châu	city
+CN-FJ	Longyan	龙岩	Lóngyán	Long Nham	city
+CN-FJ	Nanping	南平	Nánpíng	Nam Bình	city
+CN-FJ	Ningde	宁德	Níngdé	Ninh Đức	city
+CN-FJ	Putian	莆田	Pútián	Phủ Điền	city
+CN-FJ	Quanzhou	泉州	Quánzhōu	Tuyền Châu	city
+CN-FJ	Sanming	三明	Sānmíng	Tam Minh	city
+CN-FJ	Xiamen	厦门	Xiàmén	Hạ Môn	city
+CN-FJ	Zhangzhou	漳州	Zhāngzhōu	Chương Châu	city
+CN-GS	Baiyin	白银	Báiyín	Bạch Ngân	city
+CN-GS	Dingxi	定西	Dìngxī	Định Tây	city
+CN-GS	Gannan	甘南	Gānnán	Cam Nam	autonomous
+CN-GS	Jiayuguan	嘉峪关	Jiāyùguān	Gia Dục Quan	city
+CN-GS	Jinchang	金昌	Jīnchāng	Kim Xương	city
+CN-GS	Jiuquan	酒泉	Jiǔquán	Tửu Tuyền	city
+CN-GS	Lanzhou	兰州	Lánzhōu	Lan Châu	city
+CN-GS	Linxia	临夏	Línxià	Lâm Hạ	autonomous
+CN-GS	Longnan	陇南	Lǒngnán	Lũng Nam	city
+CN-GS	Pingliang	平凉	Píngliáng	Bình Lương	city
+CN-GS	Qingyang	庆阳	Qìngyáng	Khánh Dương	city
+CN-GS	Tianshui	天水	Tiānshuǐ	Thiên Thủy	city
+CN-GS	Wuwei	武威	Wǔwēi	Vũ Uy	city
+CN-GS	Zhangye	张掖	Zhāngyè	Trương Dịch	city
+CN-GD	Chaozhou	潮州	Cháozhōu	Triều Châu	city
+CN-GD	Dongguan	东莞	Dōngguǎn	Đông Hoản	city
+CN-GD	Foshan	佛山	Fóshān	Phật Sơn	city
+CN-GD	Guangzhou	广州	Guǎngzhōu	Quảng Châu	city
+CN-GD	Heyuan	河源	Héyuán	Hà Nguyên	city
+CN-GD	Huizhou	惠州	Huìzhōu	Huệ Châu	city
+CN-GD	Jiangmen	江门	Jiāngmén	Giang Môn	city
+CN-GD	Jieyang	揭阳	Jiēyáng	Yết Dương	city
+CN-GD	Maoming	茂名	Màomíng	Mậu Danh	city
+CN-GD	Meizhou	梅州	Méizhōu	Mai Châu	city
+CN-GD	Qingyuan	清远	Qīngyuǎn	Thanh Viễn	city
+CN-GD	Shantou	汕头	Shàntóu	Sán Đầu	city
+CN-GD	Shanwei	汕尾	Shànwěi	Sán Vĩ	city
+CN-GD	Shaoguan	韶关	Sháoguān	Thiều Quan	city
+CN-GD	Shenzhen	深圳	Shēnzhèn	Thâm Quyến	city
+CN-GD	Yangjiang	阳江	Yángjiāng	Dương Giang	city
+CN-GD	Yunfu	云浮	Yúnfú	Vân Phù	city
+CN-GD	Zhanjiang	湛江	Zhànjiāng	Trạm Giang	city
+CN-GD	Zhaoqing	肇庆	Zhàoqìng	Triệu Khánh	city
+CN-GD	Zhongshan	中山	Zhōngshān	Trung Sơn	city
+CN-GD	Zhuhai	珠海	Zhūhǎi	Châu Hải	city
+CN-GX	Baise	百色	Bǎisè	Bách Sắc	city
+CN-GX	Beihai	北海	Běihǎi	Bắc Hải	city
+CN-GX	Chongzuo	崇左	Chóngzuǒ	Sùng Tả	city
+CN-GX	Fangchenggang	防城港	Fángchénggǎng	Phòng Thành Cảng	city
+CN-GX	Guigang	贵港	Guìgǎng	Quý Cảng	city
+CN-GX	Guilin	桂林	Guìlín	Quế Lâm	city
+CN-GX	Hechi	河池	Héchí	Hà Trì	city
+CN-GX	Hezhou	贺州	Hèzhōu	Hạ Châu	city
+CN-GX	Laibin	来宾	Láibīn	Lai Tân	city
+CN-GX	Liuzhou	柳州	Liǔzhōu	Liễu Châu	city
+CN-GX	Nanning	南宁	Nánníng	Nam Ninh	city
+CN-GX	Qinzhou	钦州	Qīnzhōu	Khâm Châu	city
+CN-GX	Wuzhou	梧州	Wúzhōu	Ngô Châu	city
+CN-GX	Yulin	玉林	Yùlín	Ngọc Lâm	city
+CN-GZ	Anshun	安顺	Ānshùn	An Thuận	city
+CN-GZ	Bijie	毕节	Bìjié	Tất Tiết	city
+CN-GZ	Guiyang	贵阳	Guìyáng	Quý Dương	city
+CN-GZ	Liupanshui	六盘水	Liùpánshuǐ	Lục Bàn Thủy	city
+CN-GZ	Qiandongnan	黔东南	Qiándōngnán	Kiềm Đông Nam	autonomous
+CN-GZ	Qiannan	黔南	Qiánnán	Kiềm Nam	autonomous
+CN-GZ	Qianxinan	黔西南	Qiánxīnán	Kiềm Tây Nam	autonomous
+CN-GZ	Tongren	铜仁	Tóngrén	Đồng Nhân	city
+CN-GZ	Zunyi	遵义	Zūnyì	Tuân Nghĩa	city
+CN-HI	Baisha	白沙	Báishā	Bạch Sa	county
+CN-HI	Baoting	保亭	Bǎotíng	Bảo Đình	county
+CN-HI	Changjiang	昌江	Chāngjiāng	Xương Giang	county
+CN-HI	Chengmai	澄迈	Chéngmài	Trừng Mại	county
+CN-HI	Danzhou	儋州	Dānzhōu	Đam Châu	city
+CN-HI	Ding'an	定安	Dìng'ān	Định An	county
+CN-HI	Dongfang	东方	Dōngfāng	Đông Phương	city
+CN-HI	Haikou	海口	Hǎikǒu	Hải Khẩu	city
+CN-HI	Ledong	乐东	Lèdōng	Lạc Đông	county
+CN-HI	Lingao	临高	Língāo	Lâm Cao	county
+CN-HI	Lingshui	陵水	Língshuǐ	Lăng Thủy	county
+CN-HI	Qionghai	琼海	Qiónghǎi	Quỳnh Hải	city
+CN-HI	Qiongzhong	琼中	Qióngzhōng	Quỳnh Trung	county
+CN-HI	Sanya	三亚	Sānyà	Tam Á	city
+CN-HI	Tunchang	屯昌	Túnchāng	Đồn Xương	county
+CN-HI	Wanning	万宁	Wànníng	Vạn Ninh	city
+CN-HI	Wenchang	文昌	Wénchāng	Văn Xương	city
+CN-HI	Wuzhishan	五指山	Wǔzhǐshān	Ngũ Chỉ Sơn	city
+CN-HE	Baoding	保定	Bǎodìng	Bảo Định	city
+CN-HE	Cangzhou	沧州	Cāngzhōu	Thương Châu	city
+CN-HE	Chengde	承德	Chéngdé	Thừa Đức	city
+CN-HE	Handan	邯郸	Hándān	Hàm Đan	city
+CN-HE	Hengshui	衡水	Héngshuǐ	Hành Thủy	city
+CN-HE	Langfang	廊坊	Lángfāng	Lang Phường	city
+CN-HE	Qinhuangdao	秦皇岛	Qínhuángdǎo	Tần Hoàng Đảo	city
+CN-HE	Shijiazhuang	石家庄	Shíjiāzhuāng	Thạch Gia Trang	city
+CN-HE	Tangshan	唐山	Tángshān	Đường Sơn	city
+CN-HE	Xingtai	邢台	Xíngtái	Hình Đài	city
+CN-HE	Zhangjiakou	张家口	Zhāngjiākǒu	Trương Gia Khẩu	city
+CN-HL	Daqing	大庆	Dàqìng	Đại Khánh	city
+CN-HL	Daxinganling	大兴安岭	Dàxīng'ānlǐng	Đại Hưng An Lĩnh	prefecture
+CN-HL	Harbin	哈尔滨	Hā'ěrbīn	Cáp Nhĩ Tân	city
+CN-HL	Hegang	鹤岗	Hègǎng	Hạc Cương	city
+CN-HL	Heihe	黑河	Hēihé	Hắc Hà	city
+CN-HL	Jiamusi	佳木斯	Jiāmùsī	Giai Mộc Tư	city
+CN-HL	Jixi	鸡西	Jīxī	Kê Tây	city
+CN-HL	Mudanjiang	牡丹江	Mǔdānjiāng	Mẫu Đơn Giang	city
+CN-HL	Qiqihar	齐齐哈尔	Qíqíhā'ěr	Tề Tề Cáp Nhĩ	city
+CN-HL	Qitaihe	七台河	Qītáihé	Thất Đài Hà	city
+CN-HL	Shuangyashan	双鸭山	Shuāngyāshān	Song Áp Sơn	city
+CN-HL	Suihua	绥化	Suíhuà	Tuy Hóa	city
+CN-HL	Yichun	伊春	Yīchūn	Y Xuân	city
+CN-HA	Anyang	安阳	Ānyáng	An Dương	city
+CN-HA	Hebi	鹤壁	Hèbì	Hạc Bích	city
+CN-HA	Jiaozuo	焦作	Jiāozuò	Tiêu Tác	city
+CN-HA	Jiyuan	济源	Jǐyuán	Tế Nguyên	city
+CN-HA	Kaifeng	开封	Kāifēng	Khai Phong	city
+CN-HA	Luohe	漯河	Luòhé	Tháp Hà	city
+CN-HA	Luoyang	洛阳	Luòyáng	Lạc Dương	city
+CN-HA	Nanyang	南阳	Nányáng	Nam Dương	city
+CN-HA	Pingdingshan	平顶山	Píngdǐngshān	Bình Đỉnh Sơn	city
+CN-HA	Puyang	濮阳	Púyáng	Bộc Dương	city
+CN-HA	Sanmenxia	三门峡	Sānménxiá	Tam Môn Hạp	city
+CN-HA	Shangqiu	商丘	Shāngqiū	Thương Khâu	city
+CN-HA	Xinxiang	新乡	Xīnxiāng	Tân Hương	city
+CN-HA	Xinyang	信阳	Xìnyáng	Tín Dương	city
+CN-HA	Xuchang	许昌	Xǔchāng	Hứa Xương	city
+CN-HA	Zhengzhou	郑州	Zhèngzhōu	Trịnh Châu	city
+CN-HA	Zhoukou	周口	Zhōukǒu	Chu Khẩu	city
+CN-HA	Zhumadian	驻马店	Zhùmǎdiàn	Trú Mã Điếm	city
+CN-HB	Enshi	恩施	Ēnshī	Ân Thi	autonomous
+CN-HB	Ezhou	鄂州	Èzhōu	Ngạc Châu	city
+CN-HB	Huanggang	黄冈	Huánggāng	Hoàng Cương	city
+CN-HB	Huangshi	黄石	Huángshí	Hoàng Thạch	city
+CN-HB	Jingmen	荆门	Jīngmén	Kinh Môn	city
+CN-HB	Jingzhou	荆州	Jīngzhōu	Kinh Châu	city
+CN-HB	Qianjiang	潜江	Qiánjiāng	Tiềm Giang	city
+CN-HB	Shennongjia	神农架	Shénnóngjià	Thần Nông Giá	forest
+CN-HB	Shiyan	十堰	Shíyàn	Thập Yển	city
+CN-HB	Suizhou	随州	Suízhōu	Tùy Châu	city
+CN-HB	Tianmen	天门	Tiānmén	Thiên Môn	city
+CN-HB	Wuhan	武汉	Wǔhàn	Vũ Hán	city
+CN-HB	Xiangyang	襄阳	Xiāngyáng	Tương Dương	city
+CN-HB	Xianning	咸宁	Xiánníng	Hàm Ninh	city
+CN-HB	Xiantao	仙桃	Xiāntáo	Tiên Đào	city
+CN-HB	Xiaogan	孝感	Xiàogǎn	Hiếu Cảm	city
+CN-HB	Yichang	宜昌	Yíchāng	Nghi Xương	city
+CN-HN	Changde	常德	Chángdé	Thường Đức	city
+CN-HN	Changsha	长沙	Chángshā	Trường Sa	city
+CN-HN	Chenzhou	郴州	Chēnzhōu	Sâm Châu	city
+CN-HN	Hengyang	衡阳	Héngyáng	Hành Dương	city
+CN-HN	Huaihua	怀化	Huáihuà	Hoài Hóa	city
+CN-HN	Loudi	娄底	Lóudǐ	Lâu Để	city
+CN-HN	Shaoyang	邵阳	Shàoyáng	Thiệu Dương	city
+CN-HN	Xiangtan	湘潭	Xiāngtán	Tương Đàm	city
+CN-HN	Xiangxi	湘西	Xiāngxī	Tương Tây	autonomous
+CN-HN	Yiyang	益阳	Yìyáng	Ích Dương	city
+CN-HN	Yongzhou	永州	Yǒngzhōu	Vĩnh Châu	city
+CN-HN	Yueyang	岳阳	Yuèyáng	Nhạc Dương	city
+CN-HN	Zhangjiajie	张家界	Zhāngjiājiè	Trương Gia Giới	city
+CN-HN	Zhuzhou	株洲	Zhūzhōu	Chu Châu	city
+CN-NM	Alxa	阿拉善	Ālāshàn	Alxa	league
+CN-NM	Baotou	包头	Bāotóu	Bao Đầu	city
+CN-NM	Bayannur	巴彦淖尔	Bāyànnào'ěr	Bayannur	city
+CN-NM	Chifeng	赤峰	Chìfēng	Xích Phong	city
+CN-NM	Hinggan	兴安	Xīng'ān	Hưng An	league
+CN-NM	Hohhot	呼和浩特	Hūhéhàotè	Hohhot	city
+CN-NM	Hulunbuir	呼伦贝尔	Hūlúnbèi'ěr	Hulunbuir	city
+CN-NM	Ordos	鄂尔多斯	È'ěrduōsī	Ordos	city
+CN-NM	Tongliao	通辽	Tōngliáo	Thông Liêu	city
+CN-NM	Ulanqab	乌兰察布	Wūlánchábù	Ulanqab	city
+CN-NM	Wuhai	乌海	Wūhǎi	Ô Hải	city
+CN-NM	Xilingol	锡林郭勒	Xīlínguōlè	Xilingol	league
+CN-JS	Changzhou	常州	Chángzhōu	Thường Châu	city
+CN-JS	Huai'an	淮安	Huái'ān	Hoài An	city
+CN-JS	Lianyungang	连云港	Liányúngǎng	Liên Vân Cảng	city
+CN-JS	Nanjing	南京	Nánjīng	Nam Kinh	city
+CN-JS	Nantong	南通	Nántōng	Nam Thông	city
+CN-JS	Suqian	宿迁	Sùqiān	Túc Thiên	city
+CN-JS	Suzhou	苏州	Sūzhōu	Tô Châu	city
+CN-JS	Taizhou	泰州	Tàizhōu	Thái Châu	city
+CN-JS	Wuxi	无锡	Wúxī	Vô Tích	city
+CN-JS	Xuzhou	徐州	Xúzhōu	Từ Châu	city
+CN-JS	Yancheng	盐城	Yánchéng	Diêm Thành	city
+CN-JS	Yangzhou	扬州	Yángzhōu	Dương Châu	city
+CN-JS	Zhenjiang	镇江	Zhènjiāng	Trấn Giang	city
+CN-JX	Fuzhou	抚州	Fǔzhōu	Phủ Châu	city
+CN-JX	Ganzhou	赣州	Gànzhōu	Cám Châu	city
+CN-JX	Ji'an	吉安	Jí'ān	Cát An	city
+CN-JX	Jingdezhen	景德镇	Jǐngdézhèn	Cảnh Đức Trấn	city
+CN-JX	Jiujiang	九江	Jiǔjiāng	Cửu Giang	city
+CN-JX	Nanchang	南昌	Nánchāng	Nam Xương	city
+CN-JX	Pingxiang	萍乡	Píngxiāng	Bình Hương	city
+CN-JX	Shangrao	上饶	Shàngráo	Thượng Nhiêu	city
+CN-JX	Xinyu	新余	Xīnyú	Tân Dư	city
+CN-JX	Yichun	宜春	Yíchūn	Nghi Xuân	city
+CN-JX	Yingtan	鹰潭	Yīngtán	Ưng Đàm	city
+CN-JL	Baicheng	白城	Báichéng	Bạch Thành	city
+CN-JL	Baishan	白山	Báishān	Bạch Sơn	city
+CN-JL	Changchun	长春	Chángchūn	Trường Xuân	city
+CN-JL	Jilin	吉林	Jílín	Cát Lâm	city
+CN-JL	Liaoyuan	辽源	Liáoyuán	Liêu Nguyên	city
+CN-JL	Siping	四平	Sìpíng	Tứ Bình	city
+CN-JL	Songyuan	松原	Sōngyuán	Tùng Nguyên	city
+CN-JL	Tonghua	通化	Tōnghuà	Thông Hóa	city
+CN-JL	Yanbian	延边	Yánbiān	Diên Biên	autonomous
+CN-LN	Anshan	鞍山	Ānshān	An Sơn	city
+CN-LN	Benxi	本溪	Běnxī	Bản Khê	city
+CN-LN	Chaoyang	朝阳	Cháoyáng	Triều Dương	city
+CN-LN	Dalian	大连	Dàlián	Đại Liên	city
+CN-LN	Dandong	丹东	Dāndōng	Đan Đông	city
+CN-LN	Fushun	抚顺	Fǔshùn	Phủ Thuận	city
+CN-LN	Fuxin	阜新	Fùxīn	Phụ Tân	city
+CN-LN	Huludao	葫芦岛	Húludǎo	Hồ Lô Đảo	city
+CN-LN	Jinzhou	锦州	Jǐnzhōu	Cẩm Châu	city
+CN-LN	Liaoyang	辽阳	Liáoyáng	Liêu Dương	city
+CN-LN	Panjin	盘锦	Pánjǐn	Bàn Cẩm	city
+CN-LN	Shenyang	沈阳	Shěnyáng	Thẩm Dương	city
+CN-LN	Tieling	铁岭	Tiělǐng	Thiết Lĩnh	city
+CN-LN	Yingkou	营口	Yíngkǒu	Dinh Khẩu	city
+CN-NX	Guyuan	固原	Gùyuán	Cố Nguyên	city
+CN-NX	Shizuishan	石嘴山	Shízuǐshān	Thạch Chủy Sơn	city
+CN-NX	Wuzhong	吴忠	Wúzhōng	Ngô Trung	city
+CN-NX	Yinchuan	银川	Yínchuān	Ngân Xuyên	city
+CN-NX	Zhongwei	中卫	Zhōngwèi	Trung Vệ	city
+CN-QH	Golog	果洛	Guǒluò	Golog	autonomous
+CN-QH	Haibei	海北	Hǎiběi	Hải Bắc	autonomous
+CN-QH	Haidong	海东	Hǎidōng	Hải Đông	city
+CN-QH	Hainan	海南	Hǎinán	Hải Nam	autonomous
+CN-QH	Haixi	海西	Hǎixī	Hải Tây	autonomous
+CN-QH	Huangnan	黄南	Huángnán	Hoàng Nam	autonomous
+CN-QH	Xining	西宁	Xīníng	Tây Ninh	city
+CN-QH	Yushu	玉树	Yùshù	Ngọc Thụ	autonomous
+CN-SN	Ankang	安康	Ānkāng	An Khang	city
+CN-SN	Baoji	宝鸡	Bǎojī	Bảo Kê	city
+CN-SN	Hanzhong	汉中	Hànzhōng	Hán Trung	city
+CN-SN	Shangluo	商洛	Shāngluò	Thương Lạc	city
+CN-SN	Tongchuan	铜川	Tóngchuān	Đồng Xuyên	city
+CN-SN	Weinan	渭南	Wèinán	Vị Nam	city
+CN-SN	Xi'an	西安	Xī'ān	Tây An	city
+CN-SN	Xianyang	咸阳	Xiányáng	Hàm Dương	city
+CN-SN	Yan'an	延安	Yán'ān	Diên An	city
+CN-SN	Yulin	榆林	Yúlín	Du Lâm	city
+CN-SD	Binzhou	滨州	Bīnzhōu	Tân Châu	city
+CN-SD	Dezhou	德州	Dézhōu	Đức Châu	city
+CN-SD	Dongying	东营	Dōngyíng	Đông Dinh	city
+CN-SD	Heze	菏泽	Hézé	Hà Trạch	city
+CN-SD	Jinan	济南	Jǐnán	Tế Nam	city
+CN-SD	Jining	济宁	Jǐníng	Tế Ninh	city
+CN-SD	Liaocheng	聊城	Liáochéng	Liêu Thành	city
+CN-SD	Linyi	临沂	Línyí	Lâm Nghi	city
+CN-SD	Qingdao	青岛	Qīngdǎo	Thanh Đảo	city
+CN-SD	Rizhao	日照	Rìzhào	Nhật Chiếu	city
+CN-SD	Tai'an	泰安	Tài'ān	Thái An	city
+CN-SD	Weifang	潍坊	Wéifāng	Duy Phường	city
+CN-SD	Weihai	威海	Wēihǎi	Uy Hải	city
+CN-SD	Yantai	烟台	Yāntái	Yên Đài	city
+CN-SD	Zaozhuang	枣庄	Zǎozhuāng	Tảo Trang	city
+CN-SD	Zibo	淄博	Zībó	Truy Bác	city
+CN-SX	Changzhi	长治	Chángzhì	Trường Trị	city
+CN-SX	Datong	大同	Dàtóng	Đại Đồng	city
+CN-SX	Jincheng	晋城	Jìnchéng	Tấn Thành	city
+CN-SX	Jinzhong	晋中	Jìnzhōng	Tấn Trung	city
+CN-SX	Linfen	临汾	Línfén	Lâm Phần	city
+CN-SX	Lüliang	吕梁	Lǚliáng	Lữ Lương	city
+CN-SX	Shuozhou	朔州	Shuòzhōu	Sóc Châu	city
+CN-SX	Taiyuan	太原	Tàiyuán	Thái Nguyên	city
+CN-SX	Xinzhou	忻州	Xīnzhōu	Hãn Châu	city
+CN-SX	Yangquan	阳泉	Yángquán	Dương Tuyền	city
+CN-SX	Yuncheng	运城	Yùnchéng	Vận Thành	city
+CN-SC	Bazhong	巴中	Bāzhōng	Ba Trung	city
+CN-SC	Chengdu	成都	Chéngdū	Thành Đô	city
+CN-SC	Dazhou	达州	Dázhōu	Đạt Châu	city
+CN-SC	Deyang	德阳	Déyáng	Đức Dương	city
+CN-SC	Garzê	甘孜	Gānzī	Cam Tư	autonomous
+CN-SC	Guang'an	广安	Guǎng'ān	Quảng An	city
+CN-SC	Guangyuan	广元	Guǎngyuán	Quảng Nguyên	city
+CN-SC	Leshan	乐山	Lèshān	Lạc Sơn	city
+CN-SC	Liangshan	凉山	Liángshān	Lương Sơn	autonomous
+CN-SC	Luzhou	泸州	Lúzhōu	Lô Châu	city
+CN-SC	Meishan	眉山	Méishān	Mi Sơn	city
+CN-SC	Mianyang	绵阳	Miányáng	Miên Dương	city
+CN-SC	Nanchong	南充	Nánchōng	Nam Sung	city
+CN-SC	Neijiang	内江	Nèijiāng	Nội Giang	city
+CN-SC	Ngawa	阿坝	Ābà	A Bá	autonomous
+CN-SC	Panzhihua	攀枝花	Pānzhīhuā	Phàn Chi Hoa	city
+CN-SC	Suining	遂宁	Suìníng	Toại Ninh	city
+CN-SC	Ya'an	雅安	Yǎ'ān	Nhã An	city
+CN-SC	Yibin	宜宾	Yíbīn	Nghi Tân	city
+CN-SC	Zigong	自贡	Zìgòng	Tự Cống	city
+CN-SC	Ziyang	资阳	Zīyáng	Tư Dương	city
+CN-XZ	Lhasa	拉萨	Lāsà	Lhasa	city
+CN-XZ	Lhoka	山南	Shānnán	Sơn Nam	city
+CN-XZ	Nagqu	那曲	Nàqū	Nagqu	city
+CN-XZ	Ngari	阿里	Ālǐ	Ngari	prefecture
+CN-XZ	Nyingchi	林芝	Línzhī	Nyingchi	city
+CN-XZ	Qamdo	昌都	Chāngdū	Qamdo	city
+CN-XZ	Xigazê	日喀则	Rìkāzé	Shigatse	city
+CN-XJ	Aksu	阿克苏	Ākèsū	Aksu	prefecture
+CN-XJ	Altay	阿勒泰	Ālètài	Altay	prefecture
+CN-XJ	Bayingolin	巴音郭楞	Bāyīnguōléng	Bayingolin	autonomous
+CN-XJ	Bortala	博尔塔拉	Bó'ěrtǎlā	Bortala	autonomous
+CN-XJ	Changji	昌吉	Chāngjí	Xương Cát	autonomous
+CN-XJ	Hami	哈密	Hāmì	Hami	city
+CN-XJ	Hotan	和田	Hétián	Hotan	prefecture
+CN-XJ	Ili	伊犁	Yīlí	Y Lê	autonomous
+CN-XJ	Karamay	克拉玛依	Kèlāmǎyī	Karamay	city
+CN-XJ	Kashi	喀什	Kāshí	Kashgar	prefecture
+CN-XJ	Kizilsu	克孜勒苏	Kèzīlèsū	Kizilsu	autonomous
+CN-XJ	Shihezi	石河子	Shíhézǐ	Thạch Hà Tử	city
+CN-XJ	Tarbagatay	塔城	Tǎchéng	Tháp Thành	prefecture
+CN-XJ	Turpan	吐鲁番	Tǔlǔfān	Turpan	city
+CN-XJ	Ürümqi	乌鲁木齐	Wūlǔmùqí	Urumqi	city
+CN-YN	Baoshan	保山	Bǎoshān	Bảo Sơn	city
+CN-YN	Chuxiong	楚雄	Chǔxióng	Sở Hùng	autonomous
+CN-YN	Dali	大理	Dàlǐ	Đại Lý	autonomous
+CN-YN	Dehong	德宏	Déhóng	Đức Hoành	autonomous
+CN-YN	Dêqên	迪庆	Díqìng	Địch Khánh	autonomous
+CN-YN	Honghe	红河	Hónghé	Hồng Hà	autonomous
+CN-YN	Kunming	昆明	Kūnmíng	Côn Minh	city
+CN-YN	Lijiang	丽江	Lìjiāng	Lệ Giang	city
+CN-YN	Lincang	临沧	Líncāng	Lâm Thương	city
+CN-YN	Nujiang	怒江	Nùjiāng	Nộ Giang	autonomous
+CN-YN	Pu'er	普洱	Pǔ'ěr	Phổ Nhĩ	city
+CN-YN	Qujing	曲靖	Qūjìng	Khúc Tĩnh	city
+CN-YN	Wenshan	文山	Wénshān	Văn Sơn	autonomous
+CN-YN	Xishuangbanna	西双版纳	Xīshuāngbǎnnà	Tây Song Bản Nạp	autonomous
+CN-YN	Yuxi	玉溪	Yùxī	Ngọc Khê	city
+CN-YN	Zhaotong	昭通	Zhāotōng	Chiêu Thông	city
+CN-ZJ	Hangzhou	杭州	Hángzhōu	Hàng Châu	city
+CN-ZJ	Huzhou	湖州	Húzhōu	Hồ Châu	city
+CN-ZJ	Jiaxing	嘉兴	Jiāxīng	Gia Hưng	city
+CN-ZJ	Jinhua	金华	Jīnhuá	Kim Hoa	city
+CN-ZJ	Lishui	丽水	Líshuǐ	Lệ Thủy	city
+CN-ZJ	Ningbo	宁波	Níngbō	Ninh Ba	city
+CN-ZJ	Quzhou	衢州	Qúzhōu	Cù Châu	city
+CN-ZJ	Shaoxing	绍兴	Shàoxīng	Thiệu Hưng	city
+CN-ZJ	Taizhou	台州	Tāizhōu	Thai Châu	city
+CN-ZJ	Wenzhou	温州	Wēnzhōu	Ôn Châu	city
+CN-ZJ	Zhoushan	舟山	Zhōushān	Chu Sơn	city

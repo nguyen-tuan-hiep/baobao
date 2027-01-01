@@ -53,13 +53,19 @@ struct MapCamera: Equatable {
 /// the course or the learner's progress.
 struct ExploreMap: Sendable {
     /// The same lines simplified for the whole country and for close up.
-    struct Detail: Sendable { var land = Path(), coast = Path(), borders = Path(), rivers = Path(), streams = Path() }
+    struct Detail: Sendable { var land = Path(), coast = Path(), borders = Path(), rivers = Path(), streams = Path(), brooks = Path() }
     private(set) var whole = Detail(), close = Detail()
     private(set) var around = Path(), lakes = Path()
     /// A province, municipality or autonomous region. `at` is well inside it, for its name.
     struct Region: Sendable { let id, zh, en, vi: String, at: CGPoint, land: Path, box: CGRect }
     private(set) var regions: [Region] = []
     func region(at p: CGPoint) -> Region? { regions.first { $0.box.contains(p) && $0.land.contains(p, eoFill: true) } }
+    /// A city, prefecture or county inside a province; municipalities, Hong Kong and Macau have none. `type` as in explore-areas.tsv.
+    struct Area: Sendable { let id, region, zh, pinyin, en, vi, type: String, at: CGPoint, land: Path, box: CGRect }
+    private(set) var areas: [Area] = []
+    /// The borders between a province's areas.
+    private(set) var inner = Path()
+    func area(at p: CGPoint) -> Area? { areas.first { $0.box.contains(p) && $0.land.contains(p, eoFill: true) } }
     var bounds: CGRect { whole.land.boundingRect }
 
     /// Nil if the file is missing or damaged.
@@ -70,13 +76,14 @@ struct ExploreMap: Sendable {
     }()
 
     fileprivate struct File: Decodable {
-        /// `k`: "in" between two regions, "out" the country's edge, "far" other countries'. `c` whole, `f` close up;
+        /// `k`: "in" between two regions, "out" the country's edge, "far" other countries', "area" inside a region. `c` whole, `f` close up;
         /// thousandths of a degree, longitude then latitude.
         struct Arc: Decodable { let k: String, c: [Int], f: [Int]? }
         struct Region: Decodable { let id, zh, en, vi: String, at: [Int], rings: [[Int]] }
+        struct Area: Decodable { let id, region, zh, pinyin, en, vi, type: String, at: [Int], rings: [[Int]] }
         struct River: Decodable { let rank: Double, c: [Int], f: [Int] }
         struct Lake: Decodable { let f: [Int] }
-        let arcs: [Arc], regions: [Region], around: [[Int]], rivers: [River], lakes: [Lake]
+        let arcs: [Arc], regions: [Region], areas: [Area], around: [[Int]], rivers: [River], lakes: [Lake]
     }
 
     private init(_ file: File) {
@@ -89,7 +96,7 @@ struct ExploreMap: Sendable {
             for (arc, line) in zip(file.arcs, lines) {
                 if arc.k == "in" { d.borders.addLines(line) } else if arc.k == "out" { d.coast.addLines(line) }
             }
-            for (river, line) in zip(file.rivers, rivers) { if river.rank <= 4 { d.rivers.addLines(line) } else { d.streams.addLines(line) } }
+            for (river, line) in zip(file.rivers, rivers) { if river.rank <= 4 { d.rivers.addLines(line) } else if river.rank <= 6 { d.streams.addLines(line) } else { d.brooks.addLines(line) } }
             return d
         }
         let coarse = file.arcs.map { points($0.c) }
@@ -101,6 +108,12 @@ struct ExploreMap: Sendable {
             for ring in r.rings { Self.add(ring, of: fine, to: &land) }
             return Region(id: r.id, zh: r.zh, en: r.en, vi: r.vi, at: points(r.at)[0], land: land, box: land.boundingRect)
         }
+        areas = file.areas.map { a in
+            var land = Path()
+            for ring in a.rings { Self.add(ring, of: fine, to: &land) }
+            return Area(id: a.id, region: a.region, zh: a.zh, pinyin: a.pinyin, en: a.en, vi: a.vi, type: a.type, at: points(a.at)[0], land: land, box: land.boundingRect)
+        }
+        for (arc, line) in zip(file.arcs, fine) where arc.k == "area" { inner.addLines(line) }
         for ring in file.around { Self.add(ring, of: coarse, to: &around) }
         for lake in file.lakes { lakes.addLines(points(lake.f)); lakes.closeSubpath() }
     }

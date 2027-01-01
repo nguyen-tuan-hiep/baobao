@@ -26,30 +26,43 @@ extension Place.Kind {
 }
 
 extension Place {
+    /// Whether a sheet tells about it.
+    var opens: Bool { sort == .landmark || sort == .area }
     fileprivate var icon: Icon {
         switch sort {
         case .landmark: kind?.icon ?? .explore
         case .city: .placeCity
-        case .region: .explore
+        case .region, .area: .explore
         case .nature: .placeNature
         }
     }
-    fileprivate var type: String {
+    fileprivate var typeName: String {
         switch sort {
         case .landmark: kind?.name ?? ""
         case .city: "City"
         case .region: "Region"
         case .nature: "Nature"
+        case .area:
+            switch type {
+            case "autonomous": "Autonomous prefecture"
+            case "prefecture": "Prefecture"
+            case "league": "League"
+            case "county": "County"
+            case "forest": "Forestry district"
+            default: "City area"
+            }
         }
     }
 }
 
-/// A landmark: its picture, names, and what it is.
+/// A landmark: its picture, names, and what it is. An area: its names, and the landmarks in it.
 struct PlaceSheet: View {
     let place: Place
-    let region: Place?
+    let model: MapModel
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let region = model.places?.region(of: place), inside = place.sort == .area ? model.places?.inside(place) ?? [] : []
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let art = place.art {
@@ -72,7 +85,7 @@ struct PlaceSheet: View {
                 }
                 .accessibilityElement(children: .combine)
                 VStack(alignment: .leading, spacing: 0) {
-                    row(place.icon, "Category", Text(place.type))
+                    row(place.icon, "Category", Text(place.typeName))
                     if let region {
                         Divider().overlay(Ink.separator)
                         row(.explore, place.wide ? "Shown in" : "Location", Text("\(Text(region.zh).font(.han(18)))  \(Text(region.vi))"))
@@ -80,18 +93,28 @@ struct PlaceSheet: View {
                 }
                 .padding(.horizontal, 14)
                 .glassCard(radius: 20)
-                ForEach(Array(place.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, part in
-                    Text(part).font(.ui(.body)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Sources").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
-                    ForEach(place.sources, id: \.self) { title in
-                        if let url = Self.link(title) {
-                            Link(destination: url) { Text(title.hasPrefix("https") ? url.host() ?? title : "Wikipedia: \(title)").multilineTextAlignment(.leading).frame(minHeight: 30) }
-                                .font(.ui(.footnote)).foregroundStyle(Palette.accentInk)
+                if !inside.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("In this area").font(.ui(.headline, .heavy)).accessibilityAddTraits(.isHeader)
+                        ForEach(inside) { p in
+                            Button { model.next = p; dismiss() } label: { PlaceRow(place: p, region: nil) }.buttonStyle(.press)
+                            if p != inside.last { Divider().overlay(Ink.separator).padding(.leading, 60) }
                         }
                     }
                 }
+                if !place.text.isEmpty { ForEach(Array(place.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, part in
+                    Text(part).font(.ui(.body)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                }
+                }
+                if !place.sources.isEmpty { VStack(alignment: .leading, spacing: 6) {
+                    Text("Sources").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                    ForEach(place.sources, id: \.self) { title in
+                        if let url = Self.link(title) {
+                            Link(destination: url) { Text(place.sort == .area ? "Borders: OCHA (CC BY-IGO), fitted to this map" : title.contains("openstreetmap") ? "River: © OpenStreetMap contributors" : title.hasPrefix("https") ? url.host() ?? title : "Wikipedia: \(title)").multilineTextAlignment(.leading).frame(minHeight: 30) }
+                                .font(.ui(.footnote)).foregroundStyle(Palette.accentInk)
+                        }
+                    }
+                } }
             }
             .foregroundStyle(Ink.label)
             .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 24)
@@ -146,7 +169,7 @@ struct PlaceFinder: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(found) { p in
-                        Button { model.next = p; dismiss() } label: { row(p) }.buttonStyle(.press)
+                        Button { model.next = p; dismiss() } label: { PlaceRow(place: p, region: p.sort == .region ? nil : model.places?.region(of: p)) }.buttonStyle(.press)
                         if p != found.last { Divider().overlay(Ink.separator).padding(.leading, 76) }
                     }
                 }
@@ -187,8 +210,14 @@ struct PlaceFinder: View {
         .buttonStyle(SoftStyle(radius: 15, tint: on ? Palette.accent : nil))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
 
-    private func row(_ p: Place) -> some View {
+/// A place in a list.
+private struct PlaceRow: View {
+    let place: Place, region: Place?
+
+    var body: some View {
+        let p = place
         HStack(spacing: 14) {
             Group {
                 if let art = p.art { art.image(46) } else { IconView(icon: p.icon, size: 32) }
@@ -205,14 +234,14 @@ struct PlaceFinder: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(p.type).font(.ui(.caption, .bold))
-                if p.sort != .region, let r = model.places?.region(of: p) { Text(r.vi).font(.ui(.caption)) }
+                Text(p.typeName).font(.ui(.caption, .bold))
+                if let region { Text(region.vi).font(.ui(.caption)) }
             }
             .foregroundStyle(Ink.tertiary).multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 9)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(p.sort == .landmark ? "Shows it on the map and tells about it" : "Shows it on the map")
+        .accessibilityHint("Shows it on the map")
     }
 }
