@@ -168,15 +168,16 @@ struct StrokeOrderView: View {
     }
 }
 
-/// The web StrokeSequence: one small numbered frame per stroke, strokes so far in ink, the new one in the accent, the rest faint.
+/// The web StrokeSequence: one small frame per stroke, strokes so far in ink, the new one in the accent, the rest faint.
 struct StrokeSequence: View {
     let char: String
     /// When given, an eye in the heading hides the frames (while writing the character from memory).
     var hidden: Binding<Bool>? = nil
     @State private var shapes: [GlyphShape] = []
     @State private var failed = false
-    /// Six to a row on an iPhone, about the web's size.
-    private static let columns = [GridItem(.adaptive(minimum: 48, maximum: 56), spacing: 8)]
+    /// Six to a row on an iPhone, whatever its width. By device: a sheet on an iPad counts as compact too.
+    private static let columns = UIDevice.current.userInterfaceIdiom == .phone
+        ? Array(repeating: GridItem(.flexible(), spacing: 8), count: 6) : [GridItem(.adaptive(minimum: 48, maximum: 56), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -227,7 +228,7 @@ struct StrokeSequence: View {
     }
 
     private func frame(_ shapes: [GlyphShape], _ step: Int) -> some View {
-        ZStack(alignment: .topLeading) {
+        ZStack {
             GuideLines().stroke(Ink.separator, style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
             // Three shapes, whatever the stroke count: to come, so far, and the new one. A shape per stroke needed
             // .drawingGroup, and a GPU layer for each frame held the sheet up as it opened.
@@ -237,7 +238,6 @@ struct StrokeSequence: View {
                 shapes[step].fill(Palette.streak)
             }
             .padding(4)
-            Text("\(step + 1)").font(.system(size: 10, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.secondary).padding(.leading, 7).padding(.top, 4)
         }
         .aspectRatio(1, contentMode: .fit)
         .glassCard(radius: 12)
