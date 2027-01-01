@@ -16,6 +16,7 @@ struct ReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.selectTab) private var selectTab
     @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.scenePhase) private var phase
     @State private var now = Date.now
     @Environment(\.queueMemo) private var sharedMemo
     @State private var ownMemo = QueueMemo()
@@ -191,6 +192,13 @@ struct ReviewView: View {
                 if on && flipped { withAnimation(.smooth(duration: 0.35)) { flipped = false } }
             }
             .onChange(of: cardFront) { _, f in if f == "hanzi" { writeHanzi = false } }
+            // Answered on another device while its answer was up here: the next card starts on its front, and centred.
+            .onChange(of: due.first?.wordId) { _, id in
+                guard flipped, custom == nil, back?.id != id else { return }
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { flipped = false; if !swipe.flying { swipe.drag = .zero; swipe.rating = nil } }
+            }
+            .task(id: phase == .active ? Sync.status.key : nil) { if phase == .active { await Sync.listen() } }
             .onChange(of: flipped) { _, up in if up && custom == nil { back = due.first.map { ($0.wordId, $0.lastReview) } } }
             #if DEBUG
             // Screenshot hook: `-reaction 3` holds Baobao's Good reaction on screen.
@@ -206,7 +214,7 @@ struct ReviewView: View {
             // Learning steps come due within minutes; look again every half minute.
             // Ticks the moment a card comes due (as the tab bar's badge does), else every 30 s.
             .task { while !Task.isCancelled { now = .now; try? await Task.sleep(for: .seconds(min(max(memo.validUntil.timeIntervalSinceNow, 0.2), 30))) } }
-            .task(id: "\(graded)-\(prefix)-\(FSRS.studyDay(now).timeIntervalSinceReferenceDate)") {
+            .task(id: "\(graded)-\(due.count)-\(prefix)-\(FSRS.studyDay(now).timeIntervalSinceReferenceDate)") {
                 todayDone = doneToday(prefix)
             }
         }

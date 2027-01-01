@@ -61,6 +61,11 @@ struct SyncSection: View {
                         }
                         .contentShape(.rect)
                     }
+                    Button(role: .destructive) {
+                        confirmDestructive("Forget this key?", message: "Progress stays on this device. To sync again you need the key from another device or a copy of it. Without one, nobody can open the copy on the server.", action: "Forget This Key") {
+                            withAnimation { Sync.forgetKey() }
+                        }
+                    } label: { Label("Forget This Key", icon: .trash) }
                 }
                 Button("Use a Key from Another Device", icon: .key) { typed = ""; entering = true }
                 Button("Create a New Key", icon: .plus) { Sync.setKey(Sync.newKey()) }

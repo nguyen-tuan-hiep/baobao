@@ -163,6 +163,9 @@ import UIKit
         if key != nil { Task { await run() } }
     }
 
+    /// Drops the key kept for Reconnect from this device. Progress, and the copy on the server, stay.
+    static func forgetKey() { store(nil, previousService); status.previous = nil }
+
     /// After a restore: push every record again, so the restored progress reaches the other devices.
     static func pushEverything() { lastPush = 0; daysRestored = Date.now.dayKey; soon() }
 
@@ -224,6 +227,41 @@ import UIKit
     static func refresh() async {
         await run()
         while running { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    private static var answered = true
+
+    /// Syncs the moment another device of this key pushes (the server's /live), so a card answered there leaves the queue
+    /// here. Runs until cancelled, for while the review is open. A server without /live only means the usual syncs.
+    static func listen() async {
+        var wait = 2.0
+        while !Task.isCancelled, let key = status.key {
+            // http(s) → ws(s)
+            let url = URL(string: "ws" + server.absoluteString.dropFirst(4) + "/live?device=\(device)")!
+            let socket = URLSession.shared.webSocketTask(with: url, protocols: ["baobao", keys(key).auth])
+            socket.resume()
+            answered = true
+            // The first answer says the line is open; a later one missing, that it was lost without a word.
+            let beat = Task {
+                while !Task.isCancelled {
+                    guard answered else { socket.cancel(); return }
+                    answered = false
+                    try? await socket.send(.string("ping"))
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+            await withTaskCancellationHandler {
+                var open = false
+                while let message = try? await socket.receive() {
+                    answered = true
+                    // On opening too: what was pushed while nobody listened.
+                    if !open { open = true; wait = 2; await run() } else if case .string("new") = message { await run() }
+                }
+            } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
+            beat.cancel()
+            try? await Task.sleep(for: .seconds(wait * .random(in: 0.5...1)))
+            wait = min(wait * 2, 60)
+        }
     }
 
     /// Pushes this device's changes and pulls the others'. Calls during a sync queue one more run.
