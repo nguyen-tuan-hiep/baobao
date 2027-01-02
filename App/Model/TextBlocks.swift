@@ -154,7 +154,9 @@ struct TextBlock: Identifiable, Equatable {
     }
 
     private static func block(_ lines: [TextLine]) -> TextBlock {
-        let angle = lines[0].box.angle
+        // A page lies curved: no one line has the tilt of them all.
+        let first = lines[0].box.angle
+        let angle = first + lines.map { remainder($0.box.angle - first, 2 * .pi) }.reduce(0, +) / Double(lines.count)
         let all = lines.map { along($0.box, angle) }.reduce(CGRect.null) { $0.union($1) }
         let c = cos(angle), s = sin(angle)
         var box = TextBox(center: CGPoint(x: all.midX * c - all.midY * s, y: all.midX * s + all.midY * c), size: all.size, angle: angle)

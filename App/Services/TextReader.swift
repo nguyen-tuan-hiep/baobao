@@ -26,17 +26,8 @@ enum TextReader {
     /// the blocks come back in the picture as it is.
     static func read(_ picture: CIImage, turn: Int = 0, traditional: Bool) async throws -> [TextBlock] {
         let orientation: CGImagePropertyOrientation = switch turn { case 90: .right; case 180: .down; case 270: .left; default: .up }
-        let size = picture.extent.size, upright = turn % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
-        let found = try await request(traditional: traditional).perform(on: picture, orientation: orientation)
-        let lines = found.compactMap { o -> TextLine? in
-            guard let best = o.topCandidates(1).first, best.confidence >= 0.3 else { return nil }
-            // From Vision's bottom left corner to the top left one.
-            func point(_ p: NormalizedPoint) -> CGPoint { CGPoint(x: p.x * upright.width, y: (1 - p.y) * upright.height) }
-            let a = point(o.topLeft), b = point(o.topRight), c = point(o.bottomRight), d = point(o.bottomLeft)
-            return TextLine(text: best.string, box: TextBox(center: CGPoint(x: (a.x + b.x + c.x + d.x) / 4, y: (a.y + b.y + c.y + d.y) / 4),
-                                                            size: CGSize(width: hypot(b.x - a.x, b.y - a.y), height: hypot(d.x - a.x, d.y - a.y)),
-                                                            angle: atan2(b.y - a.y, b.x - a.x)), confidence: best.confidence)
-        }
+        let size = picture.extent.size
+        let lines = try await lines(in: clearer(picture.oriented(orientation)), request: request(traditional: traditional))
         var blocks = TextBlock.group(lines)
         guard !blocks.isEmpty, !Task.isCancelled else { return [] }
         let paper = Paper(picture)
@@ -45,6 +36,46 @@ enum TextReader {
             blocks[i].paper = paper.color(around: blocks[i])
         }
         return blocks
+    }
+
+    /// Larger and sharper than the camera gave it: small print is else taken for other characters (教 for 救).
+    private static func clearer(_ picture: CIImage) -> (picture: CIImage, by: CGFloat) {
+        let p = picture.transformed(by: CGAffineTransform(translationX: 0 - picture.extent.minX, y: 0 - picture.extent.minY))
+        let by = min(1.5, max(1, 3072 / max(p.extent.width, p.extent.height)))
+        let large = p.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: by])
+        return (large.clampedToExtent().applyingFilter("CIUnsharpMask", parameters: [kCIInputRadiusKey: 2 * by, kCIInputIntensityKey: 1.5])
+            .cropped(to: CGRect(x: 0, y: 0, width: (p.extent.width * by).rounded(.down), height: (p.extent.height * by).rounded(.down))), by)
+    }
+
+    /// The upper and the lower half, each on its own: Vision makes a whole page smaller before it reads it.
+    /// The places are in the picture as it was before it was enlarged.
+    private static func lines(in page: (picture: CIImage, by: CGFloat), request: RecognizeTextRequest) async throws -> [TextLine] {
+        let all = page.picture.extent, middle = (all.height / 2).rounded(), over = (all.height * 0.08).rounded()
+        // From the bottom left corner, as Core Image and Vision have it.
+        func read(_ part: CGRect) async throws -> [(line: TextLine, low: CGFloat, high: CGFloat)] {
+            try await request.perform(on: page.picture.cropped(to: part)).compactMap { o in
+                guard let best = o.topCandidates(1).first, best.confidence >= 0.3 else { return nil }
+                func point(_ p: NormalizedPoint) -> CGPoint {
+                    CGPoint(x: p.x * part.width / page.by, y: (all.height - part.minY - p.y * part.height) / page.by)
+                }
+                let a = point(o.topLeft), b = point(o.topRight), c = point(o.bottomRight), d = point(o.bottomLeft)
+                let ys = [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map { part.minY + $0.y * part.height }
+                return (TextLine(text: best.string, box: TextBox(center: CGPoint(x: (a.x + b.x + c.x + d.x) / 4, y: (a.y + b.y + c.y + d.y) / 4),
+                                                                 size: CGSize(width: hypot(b.x - a.x, b.y - a.y), height: hypot(d.x - a.x, d.y - a.y)),
+                                                                 angle: atan2(b.y - a.y, b.x - a.x)), confidence: best.confidence), ys.min()!, ys.max()!)
+            }
+        }
+        let upper = CGRect(x: 0, y: middle - over, width: all.width, height: all.height - middle + over)
+        let lower = CGRect(x: 0, y: 0, width: all.width, height: middle + over)
+        // What lies in both is taken from the half its middle is in.
+        let top = try await read(upper).filter { ($0.low + $0.high) / 2 >= middle }
+        let bottom = try await read(lower).filter { ($0.low + $0.high) / 2 < middle }
+        // A column or large print that runs through the cut: only the whole picture has it in one piece.
+        let edge = all.height * 0.005
+        if top.contains(where: { $0.low < upper.minY + edge }) || bottom.contains(where: { $0.high > lower.maxY - edge }) {
+            return try await read(all).map(\.line)
+        }
+        return (top + bottom).map(\.line)
     }
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
