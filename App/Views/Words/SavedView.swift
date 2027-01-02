@@ -71,7 +71,7 @@ struct SavedView: View {
         }
         .syncRefreshable()
         .background(Ink.paper)
-        .navigationDestination(item: $opened) { SavedWordsView(pick: $0).eventSky() }
+        .navigationDestination(item: $opened) { SavedWordsView(pick: $0).eventSky().innerPage() }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { e in

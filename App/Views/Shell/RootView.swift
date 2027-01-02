@@ -129,10 +129,13 @@ struct RootView: View {
             }
         } else {
             let depth = paths[tab]?.count ?? 0, main = depth == 1 && menuTab == tab ? mainPage : nil
-            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore || $0 == .translate } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
+            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
                 // At once: the menu slides away from a page already in place, not from one still being pushed.
-                withTransaction(\.disablesAnimations, true) { paths[tab] = NavigationPath([MainPage(page: page)]) }
-                (menuTab, mainPage) = (tab, page)
+                withTransaction(\.disablesAnimations, true) { 
+                    // Live Translate takes the whole screen, and goes back to the tab it was opened over.
+                    paths[tab] = page == .translate ? NavigationPath([page]) : NavigationPath([MainPage(page: page)])
+                }
+                (menuTab, mainPage) = (page == .translate ? nil : tab, page)
             } content: {
                 pages
             }
@@ -177,7 +180,7 @@ struct RootView: View {
     private var pages: some View {
         _ = dueSeen
         let due = dueCount()
-        // The system tab bar: Liquid Glass, the lens under the finger, and it shrinks while scrolling down.
+        // The system tab bar: Liquid Glass, the lens under the finger. It slides away while scrolling down (TabBarSlide).
         return TabView(selection: $tab) {
             ForEach(AppTab.allCases, id: \.self) { t in
                 // No soft scroll-edge blur under the tab bar (it frosted too much); a light paper wash instead, so the
@@ -185,8 +188,6 @@ struct RootView: View {
                 Tab(value: t, role: t == .search ? .search : nil) {
                     tabView(t)
                         .scrollEdgeEffectHidden(true, for: .bottom)
-                        // The page stops at the tab bar's top: the wash hangs below it, behind the bar, past the screen's edge.
-                        .overlay(alignment: .bottom) { wash([0, 0.2, 0.2], height: 110).offset(y: 110) }
                 } label: {
                     // Icon only; VoiceOver still reads the tab's name.
                     Image(uiImage: DockIcon.image(t, active: false)).accessibilityLabel(t.title)
@@ -194,17 +195,16 @@ struct RootView: View {
                     .badge(t == .review ? due : 0)
             }
         }
-        // Not on the map: there, down is only another way to look around.
-        .modifier(ShrinkingTabBar(fixed: menuTab == tab && mainPage == .explore && paths[tab]?.isEmpty == false))
-        .task(id: tab) { await TabBarIcons.apply(); TabBarIcons.hop(tab) }
+        .tabBarMinimizeBehavior(.never)
+        .onChange(of: menuTab == tab && mainPage == .explore && paths[tab]?.isEmpty == false, initial: true) { TabBarSlide.shared.stays = $1 }
+        .task(id: tab) {
+            await TabBarIcons.apply()
+            if let bar = TabBarIcons.shown() { TabBarSlide.shared.follow(bar) }
+            TabBarSlide.shared.show()
+            TabBarIcons.hop(tab)
+        }
         .tint(Ink.label)
         .sensoryFeedback(.selection, trigger: tab)
-    }
-
-    /// Paper at these opacities, top to bottom.
-    private func wash(_ opacities: [Double], height: CGFloat) -> some View {
-        LinearGradient(colors: opacities.map { Ink.paper.opacity($0) }, startPoint: .top, endPoint: .bottom)
-            .frame(height: height).allowsHitTesting(false)
     }
 
     @ViewBuilder private func tabView(_ t: AppTab) -> some View {
@@ -222,7 +222,7 @@ struct RootView: View {
             case .search: SearchView(path: path)
             }
         }
-        .environment(\.tab, t).environment(\.due, dueSeen)
+        .environment(\.tab, t)
     }
 
     private func dueCount() -> Int {
@@ -327,5 +327,17 @@ extension Dictionary where Key == AppTab, Value == NavigationPath {
     subscript(path tab: AppTab) -> NavigationPath {
         get { self[tab] ?? NavigationPath() }
         set { self[tab] = newValue }
+    }
+}
+
+/// Paper behind the tab bar, thicker toward the screen's edge, which comes and goes with it. Apart from the pages, which
+/// would be gone through each time.
+struct BarWash: View {
+    var body: some View {
+        let away = TabBarSlide.shared.away
+        LinearGradient(colors: [0, 0.6, 0.8].map { Ink.paper.opacity($0) }, startPoint: .top, endPoint: .bottom)
+            // The page stops at the tab bar's top: this hangs below it.
+            .frame(height: 110).offset(y: 110).allowsHitTesting(false)
+            .opacity(away ? 0 : 1).animation(.smooth(duration: 0.38), value: away)
     }
 }

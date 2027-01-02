@@ -172,7 +172,7 @@ struct SettingsView: View {
                 dialRow("New words a day", .cards, "\(newPerDay)", .newPerDay)
                 dialRow("Maximum interval", .calendar, Self.years(maxInterval), .maxInterval)
                 dialRow("Learn ahead", .forward, Self.minutes(learnAhead), .learnAhead)
-                NavigationLink { OptimizeView().eventSky() } label: {
+                NavigationLink { OptimizeView().eventSky().innerPage() } label: {
                     LabeledContent { HStack(spacing: 8) { Text(optimizing); Glyph("chevron", size: 16).foregroundStyle(Ink.tertiary) } } label: { Label("Optimize", icon: .sliders) }
                 }
                 .task { optimizing = await Optimizer.material(context.container).ready ? "Ready" : FSRS.weights == .standard ? "Not yet" : "Yours" }
@@ -207,7 +207,7 @@ struct SettingsView: View {
                 }
                 // Key and model are Google's: only Gemini needs them.
                 if !Gemini.shared.onDevice {
-                    NavigationLink { AISettingsView().eventSky() } label: {
+                    NavigationLink { AISettingsView().eventSky().innerPage() } label: {
                         LabeledContent {
                             HStack(spacing: 8) {
                                 Text(Gemini.shared.key == nil ? "No key" : "\(Gemini.shared.usage(days: 1).values.reduce(0) { $0 + $1.requests }) today")

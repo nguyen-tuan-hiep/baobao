@@ -73,6 +73,7 @@ struct HomeView: View {
                 .foregroundStyle(Ink.label)
                 .page()
             }
+            .onScrollPhaseChange { _, now in HomeScroll.shared.moving = now.isScrolling }
             .syncRefreshable()
             .background(Ink.paper)
             .rootChrome(.home)

@@ -14,10 +14,6 @@ struct TranslateView: View {
     @State private var listing = false
     /// The zoom a pinch began at.
     @State private var pinched: CGFloat?
-    /// The iPhone's tab bar is open, and the camera's buttons are above it.
-    @State private var tabs = false
-    /// The still picture is zoomed in: a finger then moves it about.
-    @State private var zoomed = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -34,35 +30,20 @@ struct TranslateView: View {
             picture
             if live, let trouble { Trouble(text: trouble, settings: model.camera == .denied) { picking = true } }
         }
-        // Nothing scrolls here, but the bar draws in and opens under the same swipes as on the pages that do.
-        .gesture(ScrollPan { if let up = $0, compact, model.still == nil || !zoomed { tabs = up } })
         // Up and down to the screen's edges; sideways it keeps clear of the iPad's sidebar.
         .ignoresSafeArea(edges: .vertical)
         .overlay(alignment: .top) { languages.padding(.top, 8) }
         .overlay(alignment: .bottom) {
-            ZStack(alignment: .bottom) {
-                VStack(spacing: 12) {
-                    notice.frame(maxWidth: 460)
-                    controls
-                }
-                .padding(.bottom, tabs ? 74 : 0)
-                if compact { TabDock(open: $tabs) }
+            VStack(spacing: 12) {
+                notice.frame(maxWidth: 460)
+                controls
             }
-            // Where the system's bar stands, open and drawn in.
-            .padding(.horizontal, !compact ? 16 : tabs ? 21 : 28).padding(.bottom, !compact ? 10 : tabs ? 21 : 28)
+            // On iPhone where the tab bar stood.
+            .padding(.horizontal, compact ? 21 : 16).padding(.bottom, compact ? 21 : 10)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(edges: compact ? .bottom : [])
-            // Springs open; a bounce on the way in would squeeze the round one out of shape.
-            .animation(reduce ? nil : tabs ? .bouncy(duration: 0.45, extraBounce: 0.03) : .smooth(duration: 0.38), value: tabs)
             .animation(reduce ? nil : .smooth(duration: 0.25), value: translator.state)
         }
-        // Drawn in again by itself, or at once by anything done on the page. Not under VoiceOver, which takes longer to find a tab.
-        .task(id: tabs) {
-            guard tabs, !UIAccessibility.isVoiceOverRunning else { return }
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { tabs = false }
-        }
-        .toolbarVisibility(compact ? .hidden : .automatic, for: .tabBar)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         // The clock too: white over the picture. On iPad it stands over the sidebar.
         .toolbarColorScheme(full && width != .regular ? .dark : nil, for: .navigationBar)
@@ -85,8 +66,8 @@ struct TranslateView: View {
         }
         .task(id: translator.pair) { await model.prepare() }
         // A download goes on after its sheet is closed, or from Settings: looked for until it is in.
-        .task(id: translator.state == .needsDownload && phase == .active) {
-            while !Task.isCancelled, translator.state == .needsDownload, phase == .active {
+        .task(id: wanting && phase == .active) {
+            while !Task.isCancelled, wanting, phase == .active {
                 try? await Task.sleep(for: .seconds(4))
                 if !Task.isCancelled { await translator.check(); model.translateMissing() }
             }
@@ -104,6 +85,7 @@ struct TranslateView: View {
         .sheet(isPresented: $listing) { AllText(blocks: model.blocks, translator: translator) }
     }
 
+    private var wanting: Bool { [.needsDownload, .downloading].contains(model.translator.state) }
     private var compact: Bool { width != .regular }
 
     // MARK: The picture
@@ -111,7 +93,7 @@ struct TranslateView: View {
     private var picture: some View {
         GeometryReader { g in
             if let still = model.still {
-                Zoomable(zoomed: $zoomed) {
+                Zoomable {
                     ZStack {
                         Image(decorative: still.image, scale: 1).resizable().aspectRatio(contentMode: still.frozen ? .fill : .fit)
                             .frame(width: g.size.width, height: g.size.height).clipped()
@@ -127,9 +109,7 @@ struct TranslateView: View {
         }
         .clipped()
         .contentShape(.rect)
-        .simultaneousGesture(TapGesture().onEnded { tabs = false })
         .simultaneousGesture(MagnifyGesture().onChanged { v in
-            tabs = false
             guard model.still == nil, model.camera == .running else { return }
             let from = pinched ?? model.zoom
             pinched = from
@@ -222,7 +202,7 @@ struct TranslateView: View {
         return !original && model.blocks.allSatisfy { $0.translation == nil } ? "Translating…" : nil
     }
 
-    /// One piece of glass, as tall as the tab bar below and with the app's icons in it like there.
+    /// One piece of glass, as tall as the tab bar and with the app's icons in it like there.
     private var controls: some View {
         let live = model.still == nil, off = live && model.camera != .running
         return HStack(spacing: 0) {
@@ -236,61 +216,9 @@ struct TranslateView: View {
     }
 
     private func control(_ icon: Icon, _ name: String, _ act: @escaping () -> Void) -> some View {
-        Button { tabs = false; act() } label: { IconView(icon: icon, size: 29).frame(width: 66, height: compact ? 48 : 56).contentShape(.rect) }
+        Button(action: act) { IconView(icon: icon, size: 29).frame(width: 66, height: compact ? 62 : 56).contentShape(.rect) }
             .buttonStyle(.pressSmall)
             .accessibilityLabel(name)
-    }
-}
-
-/// The iPhone's tab bar, drawn in to one tab as the system does on scrolling, with room between its ends for the page's own
-/// buttons. The system's own can't be told to draw in, so this page hides it and shows this one: a single glass that stretches.
-private struct TabDock: View {
-    @Binding var open: Bool
-    @Environment(\.tab) private var tab
-    @Environment(\.due) private var due
-    @Environment(\.selectTab) private var selectTab
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        // Search stands apart at the other end.
-        let kept = tab == .search ? .home : tab, height: CGFloat = open ? 62 : 48
-        HStack(spacing: 8) {
-            HStack(spacing: 0) {
-                ForEach(AppTab.allCases.filter { $0 != .search }, id: \.self) { t in
-                    Button { if open { go(t) } else { open = true } } label: {
-                        IconView(icon: t.drawing, size: open && t == tab ? 32 : 27)
-                            .overlay(alignment: .topTrailing) { if t == .review, due > 0, open { badge } }
-                            .frame(maxWidth: open || t == kept ? .infinity : 0, maxHeight: .infinity)
-                            .background { Capsule().fill(Ink.label.opacity(open && t == tab ? 0.1 : 0)) }
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressSmall)
-                    .opacity(open || t == kept ? 1 : 0)
-                    .allowsHitTesting(open || t == kept).accessibilityHidden(!open && t != kept)
-                    .accessibilityLabel(open ? t.title : "Tab Bar").accessibilityHint(open ? "" : "Shows all the tabs")
-                    .accessibilityAddTraits(open && t == tab ? .isSelected : [])
-                }
-            }
-            .padding(open ? 4 : 0)
-            .frame(maxWidth: open ? .infinity : 48).frame(height: height)
-            .clipShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            if !open { Spacer(minLength: 0) }
-            Button { go(.search) } label: { IconView(icon: .search, size: 27).frame(width: height, height: height).contentShape(.circle) }
-                .buttonStyle(.pressSmall)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel(AppTab.search.title)
-        }
-    }
-
-    /// The tab this page lies on goes back to its own first page, as in the system's bar.
-    private func go(_ t: AppTab) { if t == tab { dismiss() } else { selectTab(t) } }
-
-    private var badge: some View {
-        Text("\(due)").font(.ui(.caption2, .bold)).monospacedDigit().foregroundStyle(.white)
-            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-            .background(.red, in: .capsule).fixedSize().offset(x: 10, y: -6)
-            .accessibilityHidden(true)
     }
 }
 
@@ -339,13 +267,11 @@ private struct CameraPreview: UIViewRepresentable {
 /// Lets a picture be pinched larger where the fingers are, and moved about, as in Photos: the system's own scroll view,
 /// so that nothing is laid out while it moves. Twice tapped, it comes closer there, or goes back.
 private struct Zoomable<Content: View>: UIViewRepresentable {
-    @Binding var zoomed: Bool
     @ViewBuilder let content: Content
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> Scroller { Scroller(context.coordinator) }
     func updateUIView(_ view: Scroller, context: Context) {
-        context.coordinator.zoomed = $zoomed
         context.coordinator.host.rootView = Sharpened(zoom: context.coordinator.zoom, content: content)
     }
 
@@ -358,7 +284,6 @@ private struct Zoomable<Content: View>: UIViewRepresentable {
     final class Coordinator: NSObject, UIScrollViewDelegate {
         let zoom = Zoom()
         lazy var host = UIHostingController(rootView: Sharpened(zoom: zoom, content: nil))
-        var zoomed: Binding<Bool>?
 
         func viewForZooming(in view: UIScrollView) -> UIView? { host.view }
         /// Pinched smaller than the page, it stays in the middle until it springs back.
@@ -368,7 +293,6 @@ private struct Zoomable<Content: View>: UIViewRepresentable {
         func scrollViewDidEndZooming(_ view: UIScrollView, with: UIView?, atScale scale: CGFloat) {
             // Sharp only so far: the words take memory.
             zoom.sharpness = min(2.5, max(1, scale))
-            zoomed?.wrappedValue = scale > 1.01
         }
         @objc func twice(_ tap: UITapGestureRecognizer) {
             guard let view = tap.view as? UIScrollView else { return }

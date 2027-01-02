@@ -48,15 +48,26 @@ import Translation
         else { TranslationSession(installedSource: from, target: to) }
     }
 
+    /// A session that translates now, without a download: of the fast models, or else of the system's own choice.
+    private func installed() async -> TranslationSession? {
+        var tries = [open()]
+        if #available(iOS 26.4, *) { tries.append(TranslationSession(installedSource: .init(identifier: source.id), target: .init(identifier: target.id))) }
+        for s in tries where (try? await s.translate("你好")) != nil { return s }
+        return nil
+    }
+
     /// Looks up whether the two languages can be used. Called as either changes, and again after a download.
     func check() async {
         let (asked, from) = (pair, Locale.Language(identifier: source.id)), availability = Self.availability()
         let status = await availability.status(from: from, to: Locale.Language(identifier: target.id))
         var missing = Set<String>()
         for t in Self.targets where await availability.status(from: from, to: Locale.Language(identifier: t.id)) == .unsupported { missing.insert(t.id) }
+        // Said to need a download with the languages already in: only a translation that fails tells.
+        let working = status == .supported ? await installed() : nil
         guard asked == pair, !Task.isCancelled else { return }
         self.missing = missing
         switch status {
+        case .supported where working != nil: (session, state, problem) = (working, .ready, nil)
         case .installed: if session == nil { session = open() }; (state, problem) = (.ready, nil)
         case .supported: if state != .downloading { state = .needsDownload }
         default: state = .unsupported
@@ -83,7 +94,8 @@ import Translation
             if !canceled { failed = "The download didn't finish. Check the connection and try again." }
         }
         guard asked == pair else { return }
-        state = .needsDownload
+        // Already in, and seen to be: not asked for again.
+        if state == .downloading { state = .needsDownload }
         await check()
         if state == .needsDownload { problem = failed }
     }

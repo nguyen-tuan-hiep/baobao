@@ -85,7 +85,7 @@ struct MenuShell<Content: View>: View {
             if mounted || shift > 0.5 {
                 MenuPanel(close: { settle(false) }, open: { page in openPage(page); settle(false) })
                     .frame(width: width)
-                    .eventSky()
+                    .overlay { EventSky() }
                     // Parallax: the menu drifts in a little behind the page, and fades in with it.
                     .offset(x: (shift - width) * 0.3)
                     .opacity(progress)

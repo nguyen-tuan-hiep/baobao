@@ -65,6 +65,9 @@ extension AppTab {
         visit(bar)
     }
 
+    /// The home indicator's room.
+    static var home: CGFloat { shown()?.view.window?.safeAreaInsets.bottom ?? 0 }
+
     /// The bar on screen now: the system may have built another since.
     static func shown() -> UITabBarController? {
         if let bar = cachedBar, bar.viewIfLoaded?.window != nil { return bar }
@@ -79,83 +82,129 @@ extension AppTab {
     }
 }
 
-/// Whether the tab bar is drawn in to its two round ends, for what sits above it to follow. UIKit doesn't tell, but
-/// the bar holds two shapes, the wide one and the round one, and hides the one not in use. If a future iOS draws
-/// it another way, this stays false, and nothing moves.
-@MainActor @Observable final class TabBarShape {
-    static let shared = TabBarShape()
-    private(set) var small = false
-    @ObservationIgnored private var watches: [NSKeyValueObservation] = []
+/// The tab bar slides off the screen on a page opened from another, until the way back. On the others it does once the page
+/// has scrolled down 16 points, and comes back once it's pulled up as far, as often as the finger turns. Only moved, never changed: the system's own way, drawing it in, took frames from the
+/// scrolling, and goes only one way in a touch. Its room under the page stays, so nothing is laid out anew.
+@MainActor @Observable final class TabBarSlide: NSObject, UIGestureRecognizerDelegate {
+    static let shared = TabBarSlide()
+    /// Scrolled away, or it would be: on an inner page it's gone as it is, and Chat's box still folds by this.
+    private(set) var away = false
+    @ObservationIgnored fileprivate var inner = false { didSet { move() } }
+    /// On the map, say: there, down is only another way to look around.
+    @ObservationIgnored var stays = false
+    /// Chat's pages are sliding, as long as the finger takes.
+    @ObservationIgnored var turning = false
+    @ObservationIgnored private let pan = UIPanGestureRecognizer()
+    /// Which way the finger goes, once it has gone 16 points, and where it last turned.
+    @ObservationIgnored private var down: Bool?
+    @ObservationIgnored private var mark: CGFloat = 0
+    @ObservationIgnored private var long = false
 
-    /// Called as each scroll begins, as the system builds the shapes anew now and then (another text size, say).
-    func follow(_ bar: UITabBar) {
-        let shapes = bar.subviews.filter { $0.frame.midX < bar.bounds.midX }
-        let round = { [weak bar] (shape: UIView) in shape.bounds.width < (bar?.bounds.width ?? 0) / 3 }
-        // Both show while one turns into the other: then what was seen last still holds.
-        let seen = shapes.filter { !$0.isHidden }
-        if seen.count == 1 { set(round(seen[0])) }
-        // Whichever shows itself is the one the bar is turning into, from the start of its motion.
-        watches = shapes.map { shape in
-            shape.observe(\.isHidden) { [weak self] shape, _ in
-                MainActor.assumeIsolated { if !shape.isHidden { self?.set(round(shape)) } }
-            }
+    private override init() {
+        super.init()
+        pan.addTarget(self, action: #selector(panned))
+        pan.delegate = self
+        pan.cancelsTouchesInView = false
+    }
+
+    func follow(_ bar: UITabBarController) {
+        if pan.view !== bar.view { bar.view.addGestureRecognizer(pan) }
+    }
+
+    func show() { slide(away: false) }
+
+    /// A page came in, or was come back to: it may be too short to scroll the bar back. Once it's in place, so Chat's box
+    /// stands still meanwhile.
+    func pageCame() {
+        guard away else { return }
+        Task {
+            repeat { try? await Task.sleep(for: .seconds(0.6)) } while turning
+            show()
         }
     }
 
-    private func set(_ now: Bool) { if small != now { small = now } }
+    private func slide(away now: Bool) {
+        // On iPad the bar is at the top, and stays.
+        guard now != away, let bar = TabBarIcons.shown()?.tabBar, !now || bar.traitCollection.horizontalSizeClass == .compact else { return }
+        away = now
+        move()
+    }
+
+    private func move() {
+        guard let bar = TabBarIcons.shown()?.tabBar else { return }
+        let now = (away || inner) && bar.traitCollection.horizontalSizeClass == .compact
+        // What's under it takes the touches meanwhile.
+        bar.isUserInteractionEnabled = !now
+        bar.accessibilityElementsHidden = now && inner
+        UIView.animate(springDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.38, bounce: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            // Its insides, a little past the edge for the shadow. Not its frame: the system sets that again now and then, and the
+            // bar came back to another place.
+            bar.bounds.origin.y = now ? -(bar.bounds.height + 20) : 0
+        }
+    }
+
+    @objc private func panned() {
+        guard pan.state == .began || pan.state == .changed else { return }
+        let t = pan.translation(in: nil), moved = t.y - mark
+        if let down, down == (moved < 0) { mark = t.y } else if abs(moved) > 16, down != nil || abs(t.y) > abs(t.x) {
+            (down, mark) = (moved < 0, t.y)
+            if moved > 0 || (long && !stays) { slide(away: moved < 0) }
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        (down, mark) = (nil, 0)
+        long = g.view.map { scrolls($0.hitTest(g.location(in: $0), with: nil)) } ?? false
+        return true
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    /// A page longer than the screen is under the finger.
+    private func scrolls(_ touched: UIView?) -> Bool {
+        sequence(first: touched, next: { $0?.superview }).contains {
+            guard let s = $0 as? UIScrollView, s.isScrollEnabled else { return false }
+            return s.contentSize.height + s.adjustedContentInset.top + s.adjustedContentInset.bottom > s.bounds.height + 1
+        }
+    }
 }
 
-/// The tab bar draws in as the page scrolls down, and opens again as soon as it's pulled back up: by itself, the
-/// system waits for a quick flick or the top of the page.
-struct ShrinkingTabBar: ViewModifier {
-    let fixed: Bool
-    @State private var up = false
-    /// The bar is out of its window behind the keyboard: the scroll that puts the keyboard away, drawing the bar in before it
-    /// was back, crashed in UIKit ("Cannot morph from a view that is not in the hierarchy"). So not before
-    /// the keyboard is gone and the finger lifted.
-    @State private var held = false
-    @State private var keyboard = false
-    @State private var touched = false
+/// Tells the tab bar whether the page coming in is opened from another. The system's own hiding took the bar away in a single
+/// frame, and laid the page out again once it was in.
+struct PageBar: UIViewControllerRepresentable {
+    let inner: Bool
+    func makeUIViewController(context: Context) -> Holder { Holder(inner) }
+    func updateUIViewController(_ holder: Holder, context: Context) {}
 
+    final class Holder: UIViewController {
+        private let inner: Bool
+        init(_ inner: Bool) { self.inner = inner; super.init(nibName: nil, bundle: nil) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            // Not in a sheet, nor beside the iPad's sidebar.
+            guard let bar = tabBarController?.tabBar, bar.traitCollection.horizontalSizeClass == .compact else { return }
+            if inner {
+                // In a moment: a page is put in with animations off.
+                DispatchQueue.main.async { TabBarSlide.shared.inner = true }
+            } else if let c = transitionCoordinator, c.isInteractive {
+                // Swiped back to: once let go, unless the finger thought better of it.
+                c.notifyWhenInteractionChanges { if !$0.isCancelled { TabBarSlide.shared.inner = false } }
+            } else { TabBarSlide.shared.inner = false }
+        }
+    }
+}
+
+extension View {
+    /// A page opened from another has the tab bar's room too, down to the home indicator's.
+    func innerPage() -> some View { modifier(InnerPage()) }
+}
+
+private struct InnerPage: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var size
     func body(content: Content) -> some View {
-        content
-            .tabBarMinimizeBehavior(fixed || up || held ? .never : .onScrollDown)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true; held = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in keyboard = false; if !touched { held = false } }
-            .gesture(ScrollPan(touched: { touched = $0; if !$0, !keyboard, held { held = false } }) {
-                if $0 == nil, let bar = TabBarIcons.shown()?.tabBar { TabBarShape.shared.follow(bar) }
-                // Let go, it's the system's again: the bar stays open, and the next scroll down is watched from its start.
-                let now = $0 == true
-                if up != now { up = now }
-            })
-    }
-}
-
-/// Which way one finger pulls the page, beside whatever else it does there: true is back up, nil is just touched or let go.
-struct ScrollPan: UIGestureRecognizerRepresentable {
-    var touched: (Bool) -> Void = { _ in }
-    let turned: (Bool?) -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let g = UIPanGestureRecognizer()
-        g.cancelsTouchesInView = false
-        g.maximumNumberOfTouches = 1
-        g.delegate = context.coordinator
-        return g
-    }
-
-    func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
-        let t = g.translation(in: g.view)
-        if g.state == .began || g.state == .ended || g.state == .cancelled { touched(g.state == .began); return turned(nil) }
-        guard g.state == .changed, abs(t.y) > 12 else { return }
-        // Counted afresh from here, so turning back mid-drag is seen too.
-        g.setTranslation(.zero, in: g.view)
-        if abs(t.y) > abs(t.x) { turned(t.y > 0) }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        content.environment(\.inner, true).safeAreaPadding(.bottom, size == .compact ? TabBarIcons.home : 0)
+            .ignoresSafeArea(.container, edges: size == .compact ? .bottom : [])
     }
 }

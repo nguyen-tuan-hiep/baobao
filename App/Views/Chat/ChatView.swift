@@ -78,11 +78,11 @@ struct ChatView: View {
             if ai.ready {
                 // The model, the key and today's free requests, one tap from the chats.
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { AISettingsView().eventSky() } label: { IconView(icon: .gear, size: 26) }.accessibilityLabel("AI Settings")
+                    NavigationLink { AISettingsView().eventSky().innerPage() } label: { IconView(icon: .gear, size: 26) }.accessibilityLabel("AI Settings")
                 }
             }
         }
-        .navigationDestination(item: $asked) { ChatThread(id: $0.id, first: $0.question, kind: $0.kind, askingIn: $askingIn, typed: typed) }
+        .navigationDestination(item: $asked) { ChatThread(id: $0.id, first: $0.question, kind: $0.kind, askingIn: $askingIn, typed: typed).innerPage() }
     }
 
     /// Laid out as Saved is: raised rows in a ScrollView, held to delete. Not a List: beside the iPad sidebar
@@ -161,8 +161,8 @@ struct ChatView: View {
     }
 
     /// While the box is tapped and still empty, until closed; typing puts them away.
-    /// Beside the tab bar's round ends, while it's drawn in and nothing is being asked.
-    private var small: Bool { size == .compact && TabBarShape.shared.small && !boxFocused && draft.isEmpty && template == nil }
+    /// Nothing is being asked: the box may take the tab bar's place while it's away.
+    private var idle: Bool { size == .compact && !boxFocused && draft.isEmpty && template == nil }
 
     private var showsStarters: Bool { boxFocused && draft.isEmpty && template == nil && !startersClosed }
 
@@ -193,15 +193,17 @@ struct ChatView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(6)
         }
-        .withBar(small: small) { controls }
+        .withBar(idle: idle) { controls }
         .askGlass()
         // A tap on the glass around the field types in it, or in the template's first empty blank.
         .onTapGesture {
             if template != nil { blank = fills.firstIndex { $0.isEmpty } ?? 0 } else { boxFocused = true }
         }
-        .drawnIn(small)
+        .drawnIn(idle)
         .padding(.top, 4).padding(.bottom, 8)
+        .padding(.horizontal, size == .compact ? 5 : 0)
         .readable()
+        .background { StaysPut() }
     }
 
     /// Two fixed places, so nothing is added or taken away and all moves in one animation: Send on the right,
@@ -412,7 +414,7 @@ struct ChatSetup: View {
             Text("Chat with \(mascot.name)").font(.ui(.title2, .heavy))
             Text("Add a free Gemini API key in Settings, or turn on Apple Intelligence there, then ask \(mascot.name) anything about Chinese.")
                 .font(.ui(.callout, .semibold)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
-            NavigationLink { AISettingsView().eventSky() } label: {
+            NavigationLink { AISettingsView().eventSky().innerPage() } label: {
                 Label { Text("Set Up Gemini") } icon: { IconView(icon: .key, size: 24) }
             }
             .buttonStyle(.inkPillFull)
@@ -558,15 +560,17 @@ struct ChatThread: View {
 
     private func letGo() { if typing { withAnimation(.smooth(duration: 0.3)) { typing = false } } }
 
+    private var inTab: Bool { size == .compact && starters.isEmpty }
+
     /// As the Chat tab's. Not in a lesson's sheet (the one with starters), which has no tab bar; nor while Stop is needed.
-    private var small: Bool { size == .compact && starters.isEmpty && TabBarShape.shared.small && !typing && draft.isEmpty && !asking }
+    private var idle: Bool { inTab && !typing && draft.isEmpty && !asking }
 
     private var composer: some View {
         TextField("Ask \(mascot.name)…", text: $draft, axis: .vertical)
             .font(.ui(.body, .semibold)).lineLimit(1...5)
             .focused($typing)
             .padding(6)
-            .withBar(small: small) {
+            .withBar(idle: idle) {
                 HStack(spacing: 4) {
                     if !draft.isEmpty {
                         Button { draft = ""; typing = true } label: { Glyph("clear", size: 22).frame(width: 36, height: 36).contentShape(.rect) }
@@ -582,9 +586,12 @@ struct ChatThread: View {
         .askGlass()
         // The glass too, which a long question sent shrinks.
         .animation(.snappy(duration: 0.22), value: draft.isEmpty)
-        .drawnIn(small)
-        .padding(.top, 4).padding(.bottom, 8)
+        .drawnIn(idle, drop: 0)
+        // Where the tab bar stood, as far from the screen's bottom as from its sides; over the keyboard, as in the tab.
+        .padding(.top, 4).padding(.bottom, inTab ? (typing ? 8 : 21) - TabBarIcons.home : 8)
+        .padding(.horizontal, inTab ? 5 : 0)
         .readable()
+        .background { StaysPut() }
     }
 
     /// Asks `text`; `again` asks the last question once more, after an error, without adding it a second time.
@@ -1028,21 +1035,10 @@ private struct SendButton: View {
 private extension View {
     /// A row under the field: the model and its thinking, then the box's buttons.
     /// Small, only the field is left.
-    func withBar(small: Bool, @ViewBuilder _ buttons: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            self
-            // Room for the buttons (76) and a gap. The row stays when there is no model to pick.
-            HStack { AIChoice(); Spacer(minLength: 0) }.frame(minHeight: 36).padding(.trailing, 84).padding(.top, 2)
-                .frame(height: small ? 0 : nil, alignment: .top)
-                .opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
-        }
-        // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
-        .overlay(alignment: .bottomTrailing) { buttons().opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small) }
-    }
+    func withBar(idle: Bool, @ViewBuilder _ buttons: () -> some View) -> some View { modifier(WithBar(idle: idle, buttons: buttons())) }
 
-    /// Down between the tab bar's round ends, in the room the bar left, and back. What it took above the bar stays
-    /// empty, so the messages don't jump.
-    func drawnIn(_ small: Bool) -> some View { modifier(DrawnIn(small: small)) }
+    /// Down in the room the tab bar left, and back. What it took above the bar stays empty, so the messages don't jump.
+    func drawnIn(_ idle: Bool, drop: CGFloat = DrawnIn.drop) -> some View { modifier(DrawnIn(idle: idle, by: drop)) }
 
     /// The ask box's one glass, in the Chat tab and in each chat. Not interactive: a tap in the field would
     /// light the whole glass up just as the starters open it.
@@ -1054,16 +1050,96 @@ private extension View {
     }
 }
 
+/// Keeps the ask box in place as a chat slides in over the list, and back: a picture of it lies over both pages while they
+/// move, in place of the two boxes, and goes down and up with the tab bar.
+private struct StaysPut: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Holder { Holder() }
+    func updateUIViewController(_ holder: Holder, context: Context) {}
+
+    final class Holder: UIViewController {
+        override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            guard let c = transitionCoordinator, c.isAnimated,
+                  let from = c.viewController(forKey: .from), let to = c.viewController(forKey: .to) else { return }
+            // Not before this: the page coming in isn't laid out yet.
+            c.animate { _ in
+                guard let old = Self.find(from), let new = Self.find(to), old !== new, let was = old.place, let goes = new.place,
+                      // Of another size (a longer question): then each goes with its page.
+                      abs(was.width - goes.width) < 1, abs(was.height - goes.height) < 1 else { return }
+                let boxes = old.box + new.box
+                TabBarSlide.shared.turning = true
+                var still: [UIView] = []
+                UIView.performWithoutAnimation {
+                    still = old.box.compactMap(Self.picture)
+                    still.forEach(c.containerView.addSubview)
+                    boxes.forEach { $0.alpha = 0 }
+                }
+                still.forEach { $0.transform = CGAffineTransform(translationX: 0, y: goes.maxY - was.maxY) }
+                self.done = { still.forEach { $0.removeFromSuperview() }; boxes.forEach { $0.alpha = 1 } }
+            } completion: { _ in self.done?(); self.done = nil; TabBarSlide.shared.turning = false }
+        }
+
+        /// With the glass's corners and shadow, which the copy leaves out.
+        private static func picture(_ v: UIView) -> UIView? {
+            guard let copy = v.snapshotView(afterScreenUpdates: false) else { return nil }
+            copy.layer.cornerRadius = 24
+            copy.layer.cornerCurve = .continuous
+            copy.clipsToBounds = true
+            let glass = UIView(frame: v.frame)
+            glass.layer.shadowPath = UIBezierPath(roundedRect: glass.bounds, cornerRadius: 24).cgPath
+            (glass.layer.shadowOpacity, glass.layer.shadowRadius, glass.layer.shadowOffset) = (0.08, 16, CGSize(width: 0, height: 4))
+            glass.addSubview(copy)
+            return glass
+        }
+
+        private var done: (() -> Void)?
+        private var place: CGRect? { box.map(\.frame).reduce(nil) { $0?.union($1) ?? $1 } }
+
+        /// What SwiftUI drew the box with: the views beside this one that lie within it. None found, and the box slides along.
+        private var box: [UIView] {
+            guard let host = view.superview, let page = host.superview else { return [] }
+            // Or as far below as DrawnIn lowers it.
+            var room = host.frame.insetBy(dx: -1, dy: -1)
+            room.size.height += DrawnIn.drop
+            return page.subviews.filter { $0 !== host && room.contains($0.frame) }
+        }
+
+        private static func find(_ page: UIViewController) -> Holder? {
+            page as? Holder ?? page.children.lazy.compactMap(find).first
+        }
+    }
+}
+
+// Each asks about the tab bar itself: asked in the page, all its messages were gone through at every turn of the finger.
+private struct WithBar<Buttons: View>: ViewModifier {
+    let idle: Bool, buttons: Buttons
+    func body(content: Content) -> some View {
+        let small = idle && TabBarSlide.shared.away
+        VStack(alignment: .leading, spacing: 0) {
+            content
+            // Room for the buttons (76) and a gap. The row stays when there is no model to pick.
+            HStack { AIChoice(); Spacer(minLength: 0) }.frame(minHeight: 36).padding(.trailing, 84).padding(.top, 2)
+                .frame(height: small ? 0 : nil, alignment: .top)
+                .opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
+        }
+        // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
+        .overlay(alignment: .bottomTrailing) { buttons.opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small) }
+    }
+}
+
 private struct DrawnIn: ViewModifier {
-    let small: Bool
+    static let drop: CGFloat = 63
+    let idle: Bool, by: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduce
     func body(content: Content) -> some View {
+        let small = idle && TabBarSlide.shared.away
         content
-            .padding(.horizontal, small ? 72 : 0)
             // The row of buttons it lost.
             .padding(.top, small ? 38 : 0)
-            // The gap over the bar (8), half the open bar (31) and half the small box (24): level with the round ends.
-            .offset(y: small ? 63 : 0)
+            // The gap over the bar (8), half the open bar (31) and half the small box (24): in the bar's middle.
+            .offset(y: small ? by : 0)
             .animation(reduce ? nil : .smooth(duration: 0.38), value: small)
     }
 }

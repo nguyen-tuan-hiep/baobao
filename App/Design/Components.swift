@@ -64,14 +64,15 @@ extension View {
     func readable() -> some View { modifier(Readable()) }
 }
 
-/// Cards and rows shrink and fade a little as they scroll toward the screen's edges; still under Reduce Motion.
+/// Cards and rows shrink and fade a little as they scroll out at the top; still under Reduce Motion. Not at the bottom, where
+/// they are still to be read: only the tab bar's wash lies over them there.
 private struct SoftScroll: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
         if reduceMotion { content }
         else {
             content.scrollTransition { view, phase in
-                view.opacity(phase.isIdentity ? 1 : 0.45).scaleEffect(phase.isIdentity ? 1 : 0.94)
+                view.opacity(phase == .topLeading ? 0.45 : 1).scaleEffect(phase == .topLeading ? 0.94 : 1)
             }
         }
     }

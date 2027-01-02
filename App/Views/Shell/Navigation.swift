@@ -76,8 +76,8 @@ extension EnvironmentValues {
     @Entry var menu = MenuControl()
     /// The tab a page lies on.
     @Entry var tab = AppTab.home
-    /// The cards due, as Review's badge has them.
-    @Entry var due = 0
+    /// Opened from another page, and so without the tab bar (see innerPage). One chosen in the menu stands as a tab does.
+    @Entry var inner = false
     @Entry var selectTab = Action<AppTab> { _ in }
     /// Shows a level (a book's id) open on Lessons.
     @Entry var openLevel = Action<String> { _ in }
@@ -140,12 +140,12 @@ struct AppDestinations: ViewModifier {
     @Namespace private var space
     func body(content: Content) -> some View {
         content.background(PlainBack()).environment(\.zoom, space)
-            .navigationDestination(for: Lesson.self) { LessonPage(lesson: $0).studyTime().eventSky().background(PlainBack()) }
+            .navigationDestination(for: Lesson.self) { LessonPage(lesson: $0).studyTime().eventSky().innerPage().background(PlainBack()) }
             // A radical grows out of the tile tapped, and shrinks back into it.
-            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).studyTime().eventSky().background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
-            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).eventSky($0 != .translate).background(PlainBack()).environment(\.zoom, space) }
+            .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).studyTime().eventSky().innerPage().background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).eventSky($0 != .translate).innerPage().background(PlainBack()).environment(\.zoom, space) }
             .navigationDestination(for: MainPage.self) { MenuPageView(page: $0.page, main: true).eventSky($0.page != .translate).background(PlainBack(main: true)).environment(\.zoom, space) }
-            .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).eventSky().background(PlainBack()) }
+            .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).eventSky().innerPage().background(PlainBack()) }
     }
 }
 

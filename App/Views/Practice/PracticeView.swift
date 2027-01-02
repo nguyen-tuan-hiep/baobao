@@ -75,7 +75,7 @@ struct PracticeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         return Group {
             // Its words first, with the game on their page.
-            if g == .tricky { NavigationLink { ForgottenView().studyTime().eventSky() } label: { label } } else { Button { game = g } label: { label } }
+            if g == .tricky { NavigationLink { ForgottenView().studyTime().eventSky().innerPage() } label: { label } } else { Button { game = g } label: { label } }
         }
         .buttonStyle(SoftStyle(radius: 26))
         .matchedTransitionSource(id: g, in: tiles)

@@ -54,6 +54,12 @@ struct Taps {
     var ago: Double { recent.last?.ago ?? 99 }
 }
 
+/// Home is scrolling: its scene waits meanwhile, as drawing it took the frames the scrolling needed.
+@MainActor @Observable final class HomeScroll {
+    static let shared = HomeScroll()
+    var moving = false
+}
+
 /// An event's scene on Home, for either mascot, to play with by tapping.
 struct EventScene: View {
     let event: SeasonEvent
@@ -72,7 +78,7 @@ struct EventScene: View {
     var body: some View {
         Color.clear.overlay {
             // Pixel art: 30 frames a second is plenty.
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduce || !scrolledTo || !uncovered)) { tl in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduce || !scrolledTo || !uncovered || HomeScroll.shared.moving)) { tl in
                 let taps = Taps(count: count, recent: (reduce ? recent.suffix(1) : recent[...]).map { (reduce ? (event.kit?.still ?? 99) : max(0, tl.date.timeIntervalSince($0.date)), $0.at) })
                 Canvas { ctx, size in
                     var ctx = ctx
@@ -114,8 +120,15 @@ extension View {
 private struct PageSky: ViewModifier {
     /// iPad has one fall over the whole window (see RootView).
     @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.inner) private var inner
     let on: Bool
-    func body(content: Content) -> some View { content.overlay { if on && size != .regular { EventSky() } } }
+    func body(content: Content) -> some View {
+        // The tab bar's too, here as every page has this.
+        content.overlay { if on && size != .regular { EventSky() } }
+            .overlay(alignment: .bottom) { if !inner && size != .regular { BarWash() } }
+            .background { PageBar(inner: inner) }
+            .onAppear { TabBarSlide.shared.pageCame() }
+    }
 }
 
 struct EventSky: View {
