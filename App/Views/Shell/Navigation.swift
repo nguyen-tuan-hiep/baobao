@@ -16,7 +16,7 @@ struct Action<Input>: Equatable {
 }
 
 /// Pages reached from the slide-out menu.
-enum MenuPage: String, Hashable { case explore, practice, radicals, pronunciation, saved, stats, achievements, settings, optimize }
+enum MenuPage: String, Hashable { case translate, explore, practice, radicals, pronunciation, saved, stats, achievements, settings, optimize }
 
 /// A page chosen in the iPhone's menu. It lies on the tab's stack, so the tab keeps its state, but stands as a tab does:
 /// the menu's button, no way back. A bare `MenuPage` is one linked to from another page, and goes back to it.
@@ -30,6 +30,7 @@ struct MenuPageView: View {
     var body: some View {
         Group {
             switch page {
+            case .translate: TranslateView()
             case .explore: ExploreView()
             case .practice: PracticeView()
             case .radicals: RadicalsView()
@@ -57,6 +58,7 @@ struct MenuPageView: View {
     }
     private var icon: Icon {
         switch page {
+        case .translate: .translate
         case .explore: .explore
         case .practice: .practice
         case .radicals: .radicals
@@ -72,6 +74,10 @@ struct MenuPageView: View {
 
 extension EnvironmentValues {
     @Entry var menu = MenuControl()
+    /// The tab a page lies on.
+    @Entry var tab = AppTab.home
+    /// The cards due, as Review's badge has them.
+    @Entry var due = 0
     @Entry var selectTab = Action<AppTab> { _ in }
     /// Shows a level (a book's id) open on Lessons.
     @Entry var openLevel = Action<String> { _ in }
@@ -137,8 +143,8 @@ struct AppDestinations: ViewModifier {
             .navigationDestination(for: Lesson.self) { LessonPage(lesson: $0).studyTime().eventSky().background(PlainBack()) }
             // A radical grows out of the tile tapped, and shrinks back into it.
             .navigationDestination(for: Radical.self) { RadicalDetailView(radical: $0).studyTime().eventSky().background(PlainBack()).navigationTransition(.zoom(sourceID: $0.id, in: space)) }
-            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).eventSky().background(PlainBack()).environment(\.zoom, space) }
-            .navigationDestination(for: MainPage.self) { MenuPageView(page: $0.page, main: true).eventSky().background(PlainBack(main: true)).environment(\.zoom, space) }
+            .navigationDestination(for: MenuPage.self) { MenuPageView(page: $0).eventSky($0 != .translate).background(PlainBack()).environment(\.zoom, space) }
+            .navigationDestination(for: MainPage.self) { MenuPageView(page: $0.page, main: true).eventSky($0.page != .translate).background(PlainBack(main: true)).environment(\.zoom, space) }
             .navigationDestination(for: SettingsPage.self) { SettingsView(page: $0).eventSky().background(PlainBack()) }
     }
 }

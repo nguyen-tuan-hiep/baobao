@@ -308,6 +308,7 @@ struct Sidebar: View {
                     }
                 }
                 Section {
+                    row("Live Translate") { IconView(icon: .translate, size: 28) }.tag(Item.page(.translate))
                     row("Explore") { IconView(icon: .explore, size: 28) }.tag(Item.page(.explore))
                     row("Practice") { IconView(icon: .practice, size: 28) }.tag(Item.page(.practice))
                     row("Radicals") { IconView(icon: .radicals, size: 28) }.tag(Item.page(.radicals))
@@ -381,6 +382,8 @@ private struct MenuPanel: View {
                 TodayCard().padding(.top, 16)
                 LearnedCard().padding(.top, 16)
                 VStack(spacing: 0) {
+                    row("Live Translate", "Camera and photos", .translate, .translate)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Explore", "A map of China", .explore, .explore)
                     RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Practice", "Games with your words", .practice, .practice)

@@ -364,8 +364,6 @@ private struct GeminiReadyCard: View {
 /// The word sheet's AI part: the word explained in the chat's blocks, kept once asked.
 struct WordAI: View {
     let word: Word
-    /// Asks at once when nothing is kept: opened on purpose (Review's AI key), not just scrolled past.
-    var auto = false
     @State private var answer: Gemini.Answer?
     @State private var asking = false
     @State private var error: String?
@@ -405,7 +403,6 @@ struct WordAI: View {
         .wordPopup()
         .task(id: word.id) {
             answer = Gemini.kept(word.id); error = nil
-            if auto && answer == nil && ai.ready { ask() }
         }
     }
 
@@ -522,7 +519,7 @@ private struct AISheet: View {
                             Text(word.meaning).font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    WordAI(word: word, auto: true)
+                    WordAI(word: word)
                 }
                 .foregroundStyle(Ink.label)
                 .padding(.horizontal, 20).padding(.bottom, 24)

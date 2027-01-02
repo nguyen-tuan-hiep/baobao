@@ -108,12 +108,14 @@ struct EventScene: View {
 
 extension View {
     /// The picked event's fall, over this page but under every bar and button of glass laid on it: the top bar's, the tab bar's, Chat's box.
-    func eventSky() -> some View { modifier(PageSky()) }
+    /// Not over the camera (`on` false), where it lay on the text to be read.
+    func eventSky(_ on: Bool = true) -> some View { modifier(PageSky(on: on)) }
 }
 private struct PageSky: ViewModifier {
     /// iPad has one fall over the whole window (see RootView).
     @Environment(\.horizontalSizeClass) private var size
-    func body(content: Content) -> some View { content.overlay { if size != .regular { EventSky() } } }
+    let on: Bool
+    func body(content: Content) -> some View { content.overlay { if on && size != .regular { EventSky() } } }
 }
 
 struct EventSky: View {

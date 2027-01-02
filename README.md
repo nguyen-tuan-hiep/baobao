@@ -16,6 +16,7 @@ App tự học từ vựng tiếng Trung cho iPhone và iPad: học từ theo gi
 | **Search** | Tìm theo chữ Hán, pinyin hoặc nghĩa. |
 | **Saved** | Từ đã lưu, theo bộ sưu tập. |
 | **Practice** | Trò chơi ngắn: ghép cặp, nghe, thanh điệu và các từ hay quên. Không đổi lịch ôn. |
+| **Live Translate** | Hướng camera vào chữ Trung (giản thể, phồn thể, ngang hoặc dọc) hay chọn một ảnh: bản dịch tiếng Việt hoặc tiếng Anh nằm đè lên chữ. Chụm hai ngón để zoom, dừng hình, bật đèn, xem lại chữ gốc; chạm vào một câu để nghe, sao chép và xem các từ có trong giáo trình. Không tính giờ học, không đổi lịch ôn. |
 | **Explore** | Bản đồ Trung Quốc với 459 địa danh, món ăn, nét văn hóa và loài vật vẽ minh họa; zoom vào thì hiện thêm 353 vùng (thành phố, châu, huyện) trong các tỉnh: kéo, zoom, tìm, lọc, nghe phát âm, không cần mạng. Tách khỏi phần học: thời gian xem không tính vào phút học. |
 | **Radicals, Pronunciation** | Bộ thủ; thanh mẫu, vận mẫu, thanh điệu và bảng pinyin. |
 | **Stats, Achievements** | Thời gian học (chỉ tính ở Lessons, Review, Practice, Radicals, Pronunciation), số từ, đường cong trí nhớ; huy hiệu. |
@@ -42,6 +43,7 @@ Chi tiết ở [fsrs.md, mục 4.1](fsrs.md#41-tham-số).
 
 - **Trên máy:** tiến độ lưu bằng SwiftData, không có tài khoản.
 - **Đồng bộ (tùy chọn):** các thiết bị dùng chung một Sync Key. Dữ liệu được mã hóa đầu cuối nên server không đọc được nội dung. Ai có key đều xem và sửa được tiến độ, nên hãy giữ kín. Bản trên server bị xóa nếu 15 ngày không thiết bị nào sync. Server nằm ở thư mục `worker/` của repo web; muốn chạy server riêng thì xem [hướng dẫn deploy](https://github.com/nguyen-tuan-hiep/learn-chinese/blob/main/worker/README.md).
+- **Live Translate** đọc chữ và dịch ngay trên máy (Apple Vision, Apple Translation), không gửi ảnh hay chữ đi đâu, không lưu lại gì. Mỗi cặp ngôn ngữ cần tải một lần qua iOS, sau đó dùng được khi không có mạng. Simulator không có camera và không dịch được: ở đó chỉ thử được phần đọc chữ trong ảnh.
 - **Sao lưu:** xuất và khôi phục bằng file JSON, dùng chung định dạng với web.
 - **Lượt ôn cũ hơn 90 ngày** được gộp lại để dữ liệu không phình to mà không đổi lịch ôn.
 - **Khi không có mạng** app vẫn học và ôn được. Nét chữ của từ chưa xem lần nào cần tải qua mạng.
@@ -69,7 +71,7 @@ xcodebuild -project Baobao.xcodeproj -scheme Baobao -destination 'generic/platfo
 ```
 App/                    điểm vào, SwiftData container
   Model/                thẻ, lượt ôn, giáo trình, sao lưu, huy hiệu, Optimize
-  Services/             đồng bộ, Gemini, nhắc ôn, giọng đọc, Live Activity
+  Services/             đồng bộ, Gemini, nhắc ôn, giọng đọc, Live Activity, camera, đọc chữ, dịch
   Design/               thành phần dùng chung: nút, thẻ, chuyển động, theme
   Views/                các màn hình, mỗi tính năng một thư mục
     Shell/              khung app: tab, menu, điều hướng, màn mở đầu
@@ -77,6 +79,7 @@ App/                    điểm vào, SwiftData container
     Words/              từ đã lưu, tìm kiếm, thứ tự nét, tập viết
     Reference/          phát âm, bảng pinyin, bộ thủ
     Explore/            bản đồ
+    Translate/          Live Translate
     Events/             cảnh theo mùa và lễ hội
   Resources/            dữ liệu giáo trình và âm thanh
 Shared/                 dùng chung cho app và widget
@@ -94,6 +97,6 @@ Tài liệu khác:
 
 ## Công nghệ
 
-SwiftUI, SwiftData, Swift Charts, WidgetKit, ActivityKit, CryptoKit, AVFoundation. Server đồng bộ chạy trên Cloudflare Workers và D1.
+SwiftUI, SwiftData, Swift Charts, WidgetKit, ActivityKit, CryptoKit, AVFoundation, Vision, Translation. Server đồng bộ chạy trên Cloudflare Workers và D1.
 
 Nguồn dữ liệu và giấy phép: xem [LICENSES.md](App/Resources/Data/LICENSES.md). Font: LXGW WenKai GB và Nunito (SIL OFL). Nét chữ: [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data).

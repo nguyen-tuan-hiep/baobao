@@ -20,6 +20,7 @@ struct ChatView: View {
     @State private var template: Template?
     @State private var fills: [String] = []
     @FocusState private var blank: Int?
+    @Environment(\.horizontalSizeClass) private var size
     /// A new chat opened from the box, with its question.
     @State private var asked: Route?
     /// Picking chats to delete several, or all, at once.
@@ -116,7 +117,11 @@ struct ChatView: View {
             .page()
         }
         .background(Ink.paper)
-        .scrollDismissesKeyboard(.immediately)
+        // By hand, as in a chat: the system's own way took the keyboard off in a single frame.
+        .scrollDismissesKeyboard(.never)
+        .onScrollPhaseChange { _, now in
+            if now == .interacting, boxFocused || blank != nil { withAnimation(.smooth(duration: 0.3)) { boxFocused = false; blank = nil } }
+        }
         // Over the list, not an inset: the starters opening and closing then never relay the list out under the glass.
         .contentMargins(.bottom, 120, for: .scrollContent)
         .sensoryFeedback(.selection, trigger: picked)
@@ -156,6 +161,9 @@ struct ChatView: View {
     }
 
     /// While the box is tapped and still empty, until closed; typing puts them away.
+    /// Beside the tab bar's round ends, while it's drawn in and nothing is being asked.
+    private var small: Bool { size == .compact && TabBarShape.shared.small && !boxFocused && draft.isEmpty && template == nil }
+
     private var showsStarters: Bool { boxFocused && draft.isEmpty && template == nil && !startersClosed }
 
     /// The box under the page that starts a new chat, as a chat's own box sits under its messages: the starters,
@@ -185,12 +193,13 @@ struct ChatView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(6)
         }
-        .withBar { controls }
+        .withBar(small: small) { controls }
         .askGlass()
         // A tap on the glass around the field types in it, or in the template's first empty blank.
         .onTapGesture {
             if template != nil { blank = fills.firstIndex { $0.isEmpty } ?? 0 } else { boxFocused = true }
         }
+        .drawnIn(small)
         .padding(.top, 4).padding(.bottom, 8)
         .readable()
     }
@@ -432,7 +441,13 @@ struct ChatThread: View {
     /// The answer being written, so Stop can end it.
     @State private var work: Task<Void, Never>?
     @FocusState private var typing: Bool
+    /// Counted from here, a message that comes doesn't move the earlier ones about.
+    @State private var opened = Date.now
+    /// The end of the chat is in view.
+    @State private var atEnd = true
+    @State private var phase = ScrollPhase.idle
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var size
 
     private var chats: [Gemini.Chat] {
         get { Gemini.savedChats }
@@ -464,10 +479,19 @@ struct ChatThread: View {
     private var talk: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
+                // The last ones not lazily: that guesses the height of what is out of sight, as tall as a long answer. A long chat
+                // opened at its middle, and when the keyboard came up the page jumped to an end that wasn't there, all blank.
+                VStack(alignment: .leading, spacing: 14) {
                     Bubble(m: .init(fromUser: false, text: "Chào bạn! Mình là \(mascot.name) \(mascot.about.emoji) Bạn muốn hỏi gì về tiếng Trung nào?"))
                     if messages.isEmpty { ForEach(starters, id: \.text) { q in AskRow(question: q) { send(q.text, as: q.kind) } } }
-                    ForEach(messages) { m in
+                    // A long chat would take a second or more to open.
+                    let older = max(0, messages.filter { $0.date < opened }.count - 4)
+                    if older > 0 {
+                        LazyVStack(alignment: .leading, spacing: 14) { ForEach(messages.prefix(older)) { Bubble(m: $0).equatable().id($0.id) } }
+                            // Its height is a guess: as the keyboard came up, a message reached out of it over the last ones.
+                            .clipped()
+                    }
+                    ForEach(messages.dropFirst(older)) { m in
                         Bubble(m: m).equatable().id(m.id)
                             // A question springs up from the box; an answer just takes the place of its typing.
                             .transition(.asymmetric(insertion: m.fromUser ? .scale(scale: 0.7, anchor: .bottomTrailing).combined(with: .opacity) : .identity, removal: .identity))
@@ -499,9 +523,10 @@ struct ChatThread: View {
                 .readable()
             }
             .defaultScrollAnchor(.bottom)
-            // Not interactively: the box under the messages didn't follow the finger, and jumped down at the end.
-            // Any scroll puts the keyboard away on its own curve, the box riding it.
-            .scrollDismissesKeyboard(.immediately)
+            // Any scroll puts the keyboard away, the box and the page riding down with it. By hand: the system's own way took
+            // it off in a single frame, and the page jumped.
+            .scrollDismissesKeyboard(.never)
+            .onScrollPhaseChange { _, now in phase = now; if now == .interacting { letGo() } }
             // A short chat doesn't scroll: a swipe down puts the keyboard away there too.
             .gesture(swipeDown)
             .eventSky()
@@ -511,22 +536,37 @@ struct ChatThread: View {
             .background(Ink.paper)
             .onChange(of: messages.count) { withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) } }
             .onChange(of: asking) { withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) } }
-            .onAppear { scroll.scrollTo("end", anchor: .bottom) }
+            // At the end, it stays there as the page slides in and the keyboard comes up: the system's own anchor ended short of
+            // it, under the box. Scrolled away from, it is let be.
+            // (24: the page's margin below its end, and a little.)
+            // Only this is asked of the page: its sizes change several times in the frame that opens it, which SwiftUI complains of.
+            .onScrollGeometryChange(for: Bool.self, of: { $0.contentOffset.y + $0.contentInsets.top + $0.containerSize.height > $0.contentSize.height - 24 }) { _, end in
+                // Out of view with nobody scrolling: the box, the keyboard or a taller page pushed it there.
+                if !end, atEnd, phase == .idle {
+                    // Once the frame is done: scrolled inside it, the page was measured over and over.
+                    Task { withAnimation(typing ? .smooth(duration: 0.3) : nil) { scroll.scrollTo("end", anchor: .bottom) } }
+                } else { atEnd = end }
+            }
         }
     }
 
     /// As the Chat tab's box: the field and Send in one glass.
     /// A swipe down puts the keyboard away. In an animation, so the box rides down with the keyboard instead of snapping.
     private var swipeDown: DownPan {
-        DownPan { if typing { withAnimation(.smooth(duration: 0.3)) { typing = false } } }
+        DownPan { letGo() }
     }
+
+    private func letGo() { if typing { withAnimation(.smooth(duration: 0.3)) { typing = false } } }
+
+    /// As the Chat tab's. Not in a lesson's sheet (the one with starters), which has no tab bar; nor while Stop is needed.
+    private var small: Bool { size == .compact && starters.isEmpty && TabBarShape.shared.small && !typing && draft.isEmpty && !asking }
 
     private var composer: some View {
         TextField("Ask \(mascot.name)…", text: $draft, axis: .vertical)
             .font(.ui(.body, .semibold)).lineLimit(1...5)
             .focused($typing)
             .padding(6)
-            .withBar {
+            .withBar(small: small) {
                 HStack(spacing: 4) {
                     if !draft.isEmpty {
                         Button { draft = ""; typing = true } label: { Glyph("clear", size: 22).frame(width: 36, height: 36).contentShape(.rect) }
@@ -542,6 +582,7 @@ struct ChatThread: View {
         .askGlass()
         // The glass too, which a long question sent shrinks.
         .animation(.snappy(duration: 0.22), value: draft.isEmpty)
+        .drawnIn(small)
         .padding(.top, 4).padding(.bottom, 8)
         .readable()
     }
@@ -986,15 +1027,22 @@ private struct SendButton: View {
 
 private extension View {
     /// A row under the field: the model and its thinking, then the box's buttons.
-    func withBar(@ViewBuilder _ buttons: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    /// Small, only the field is left.
+    func withBar(small: Bool, @ViewBuilder _ buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             self
             // Room for the buttons (76) and a gap. The row stays when there is no model to pick.
-            HStack { AIChoice(); Spacer(minLength: 0) }.frame(minHeight: 36).padding(.trailing, 84)
+            HStack { AIChoice(); Spacer(minLength: 0) }.frame(minHeight: 36).padding(.trailing, 84).padding(.top, 2)
+                .frame(height: small ? 0 : nil, alignment: .top)
+                .opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small)
         }
         // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
-        .overlay(alignment: .bottomTrailing) { buttons() }
+        .overlay(alignment: .bottomTrailing) { buttons().opacity(small ? 0 : 1).allowsHitTesting(!small).accessibilityHidden(small) }
     }
+
+    /// Down between the tab bar's round ends, in the room the bar left, and back. What it took above the bar stays
+    /// empty, so the messages don't jump.
+    func drawnIn(_ small: Bool) -> some View { modifier(DrawnIn(small: small)) }
 
     /// The ask box's one glass, in the Chat tab and in each chat. Not interactive: a tap in the field would
     /// light the whole glass up just as the starters open it.
@@ -1003,6 +1051,20 @@ private extension View {
             // The whole glass takes taps: its empty parts would otherwise pass them to the chat row behind.
             .contentShape(.rect(cornerRadius: 24, style: .continuous))
             .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+    }
+}
+
+private struct DrawnIn: ViewModifier {
+    let small: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, small ? 72 : 0)
+            // The row of buttons it lost.
+            .padding(.top, small ? 38 : 0)
+            // The gap over the bar (8), half the open bar (31) and half the small box (24): level with the round ends.
+            .offset(y: small ? 63 : 0)
+            .animation(reduce ? nil : .smooth(duration: 0.38), value: small)
     }
 }
 

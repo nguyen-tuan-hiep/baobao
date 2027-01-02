@@ -103,6 +103,7 @@ struct BaobaoApp: App {
         assert(Gemini.chatParts("[[我把 书 放下了 。|a|b]]") == [.card(.init(tokens: ["我把书放下了。"], pinyin: "a", vi: "b"))], "Chat spaced hanzi")
         assert(Gemini.lengthNote("Viết đoạn văn (100 chữ)").contains("about 8 sentences") && Gemini.lengthNote("了 và 过?").isEmpty, "Length note")
         ExploreMap.selfCheck(); ExplorePlaces.selfCheck()
+        TextBlock.selfCheck(); Typeset.selfCheck(); TextSheet.selfCheck()
         FSRS.selfCheck()
         Reminders.selfCheck()
         QueueMemo.selfCheck()

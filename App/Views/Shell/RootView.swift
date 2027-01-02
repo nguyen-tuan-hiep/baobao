@@ -48,7 +48,7 @@ struct RootView: View {
     var body: some View {
         ZStack { Color.clear; if built { shell } }
         // On iPhone it falls inside each page instead, behind the glass of the bars (see eventSky).
-        .overlay { if size == .regular { EventSky() } }
+        .overlay { if size == .regular && menuPage != .translate { EventSky() } }
         .environment(\.selectTab, Action { tab = $0; menuPage = nil })
         .environment(\.openLevel, Action { level = $0; paths[.lessons] = NavigationPath(); menuPage = nil; tab = .lessons })
         .environment(\.openLesson, Action { paths[.lessons] = NavigationPath([$0]); menuPage = nil; tab = .lessons })
@@ -129,7 +129,7 @@ struct RootView: View {
             }
         } else {
             let depth = paths[tab]?.count ?? 0, main = depth == 1 && menuTab == tab ? mainPage : nil
-            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
+            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore || $0 == .translate } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
                 // At once: the menu slides away from a page already in place, not from one still being pushed.
                 withTransaction(\.disablesAnimations, true) { paths[tab] = NavigationPath([MainPage(page: page)]) }
                 (menuTab, mainPage) = (tab, page)
@@ -194,6 +194,8 @@ struct RootView: View {
                     .badge(t == .review ? due : 0)
             }
         }
+        // Not on the map: there, down is only another way to look around.
+        .modifier(ShrinkingTabBar(fixed: menuTab == tab && mainPage == .explore && paths[tab]?.isEmpty == false))
         .task(id: tab) { await TabBarIcons.apply(); TabBarIcons.hop(tab) }
         .tint(Ink.label)
         .sensoryFeedback(.selection, trigger: tab)
@@ -220,6 +222,7 @@ struct RootView: View {
             case .search: SearchView(path: path)
             }
         }
+        .environment(\.tab, t).environment(\.due, dueSeen)
     }
 
     private func dueCount() -> Int {

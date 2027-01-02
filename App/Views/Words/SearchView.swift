@@ -134,7 +134,8 @@ struct SearchView: View {
     }
 }
 
-private struct HitRow: View {
+/// A word of the course in a list, with where it is taught.
+struct HitRow: View {
     let word: Word
     let level: Int
     let name: String

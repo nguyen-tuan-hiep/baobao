@@ -61,6 +61,7 @@ enum Icon: String, CaseIterable {
     case mascot, event, sound, backup
     case noteKey, noteQuiz, noteAlert, noteTip, noteBrain, noteLantern, noteMask, noteSparkle, noteRight, noteWrong
     case explore, overview, areas, filter, placeHistory, placeNature, placeCity, placeFood, placeCulture, placeAnimal
+    case photo, camera, freeze, torch, torchOff, page, original
 
     /// Paints the icon; `t` (0 to 1) is where it is in its loop, for those that move.
     func draw(_ c: GraphicsContext, t: Double = 0) {
@@ -348,8 +349,29 @@ enum Icon: String, CaseIterable {
             c.box(12, 4, 24, 16, 3, 0xb9c6cf); c.box(12, 4, 24, 14, 3, 0xffffff)
             c.box(4, 15, 40, 22, 6, 0x7d8c96); c.box(4, 15, 40, 19, 6, 0xa9b6be); c.dot(37, 21, 2.2, 0x58cc02)
             c.box(11, 27, 26, 18, 3, 0xb9c6cf); c.box(11, 27, 26, 16, 3, 0xffffff); c.line("M16 33H32M16 38H27", 0x84d8ff, 2.6)
-        case .eye, .eyeOff:
-            c.shape("M2 26Q12 10 24 10Q36 10 46 26Q36 42 24 42Q12 42 2 26Z", 0x7d8c96); c.shape("M2 24Q12 8 24 8Q36 8 46 24Q36 40 24 40Q12 40 2 24Z", 0xa9b6be)
+        // Live Translate's own, one set: sky blue, with yellow for what shines.
+        case .photo:
+            // A picture of hills under the sun.
+            c.box(3, 9, 42, 35, 8, 0x1899d6); c.box(3, 6, 42, 35, 8, 0x1cb0f6); c.box(7.5, 10.5, 33, 26, 4.5, 0xffffff)
+            c.dot(16, 18.5, 4, 0xffc800)
+            c.shape("M7.500 33L16 25Q18 23 20 25L24 29L30 21Q32 19 34 21L40.500 28V32Q40.500 36.500 36 36.500H12Q7.500 36.500 7.500 33Z", 0x84d8ff)
+        case .camera:
+            c.shape("M17 9H31L34 14H40Q46 14 46 20V38Q46 44 40 44H8Q2 44 2 38V20Q2 14 8 14H14Z", 0x1899d6); c.shape("M17 6H31L34 11H40Q46 11 46 17V35Q46 41 40 41H8Q2 41 2 35V17Q2 11 8 11H14Z", 0x1cb0f6)
+            c.dot(24, 26, 11, 0xffffff); c.dot(24, 26, 7.5, 0x84d8ff); c.dot(24, 26, 4, 0x1899d6); c.dot(39, 18, 2.4, 0xffc800)
+        case .page:
+            c.box(7, 5, 34, 41, 7, 0x1899d6); c.box(7, 2, 34, 41, 7, 0x1cb0f6)
+            c.line("M15 13H33M15 22.500H33", 0xffffff, 4.5); c.line("M15 32H25", 0xffc800, 4.5)
+        case .freeze:
+            for x in [9, 27] as [CGFloat] { c.box(x, 8, 12, 36, 5, 0x1899d6); c.box(x, 5, 12, 36, 5, 0x1cb0f6) }
+        case .torch, .torchOff:
+            // A flashlight standing up, lit or not.
+            let on = self == .torch
+            if on { c.line("M24 2V6M11 4L13.500 8M37 4L34.500 8", 0xffc800, 4) }
+            c.shape("M17 24H31V42Q31 46 27 46H21Q17 46 17 42Z", 0x1899d6); c.shape("M17 24H31V39Q31 43 27 43H21Q17 43 17 39Z", 0x1cb0f6)
+            c.shape("M10 12H38V16Q38 21 31 26H17Q10 21 10 16Z", 0x1899d6); c.box(10, 11, 28, 7, 3, on ? 0xffc800 : 0x84d8ff); c.box(21.5, 30, 5, 8, 2.5, 0xffffff)
+        case .eye, .eyeOff, .original:
+            let blue = self == .original
+            c.shape("M2 26Q12 10 24 10Q36 10 46 26Q36 42 24 42Q12 42 2 26Z", blue ? 0x1899d6 : 0x7d8c96); c.shape("M2 24Q12 8 24 8Q36 8 46 24Q36 40 24 40Q12 40 2 24Z", blue ? 0x1cb0f6 : 0xa9b6be)
             c.shape("M8 24Q15 13 24 13Q33 13 40 24Q33 35 24 35Q15 35 8 24Z", 0xffffff); c.dot(24, 24, 8.5, 0x1cb0f6); c.dot(24, 24, 4.5, 0x3a2418); c.dot(27, 21, 2.2, 0xffffff)
             if self == .eyeOff { c.line("M8 42L40 6", 0xffffff, 10); c.line("M8 42L40 6", 0xff4b4b, 5.5) }
         case .sliders:
