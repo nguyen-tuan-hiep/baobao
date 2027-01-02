@@ -119,11 +119,19 @@ struct ExploreView: View {
 
     private func arrange() {
         guard let places, floor > 0 else { return }
-        spots = MapLabels.arrange(places.shown(without: hidden), floor: floor, size: MapNames.size)
-        let here = Set(spots.map(\.place.id))
-        born = born.filter { here.contains($0.key) }
         coming?.cancel()
-        coming = Task { await come() }
+        coming = Task {
+            let hidden = hidden, floor = floor, grow = MapNames.grow
+            // Off the main thread: it held the page back half-way as the iPhone's menu closed.
+            let found = await Task.detached(priority: .userInitiated) {
+                MapLabels.arrange(places.shown(without: hidden), floor: floor) { MapNames.size($0, grow: grow) }
+            }.value
+            guard !Task.isCancelled else { return }
+            spots = found
+            let here = Set(spots.map(\.place.id))
+            born = born.filter { here.contains($0.key) }
+            await come()
+        }
     }
 
     /// The width a picture is drawn at once and kept: small ones apart, as a big one shrunk that far looks rough.

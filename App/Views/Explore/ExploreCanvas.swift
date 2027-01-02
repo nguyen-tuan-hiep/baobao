@@ -162,17 +162,17 @@ extension ExploreArt {
     private static var kept: [String: (Image, CGSize)] = [:]
 
     // With larger text, up to where names would crowd out the map; the list of places follows it all the way.
-    private static var grow: CGFloat { min(1.35, max(1, UIFontMetrics.default.scaledValue(for: 10) / 10)) }
-    private static func layout(_ p: Place, pad: CGSize) -> (lines: [(String, UIFont)], sizes: [CGSize], size: CGSize) {
+    static var grow: CGFloat { min(1.35, max(1, UIFontMetrics.default.scaledValue(for: 10) / 10)) }
+    nonisolated private static func layout(_ p: Place, pad: CGSize, grow: CGFloat) -> (lines: [(String, UIFont)], sizes: [CGSize], size: CGSize) {
         let big: CGFloat = p.sort == .region ? 16 : p.sort == .nature || p.sort == .area ? 12.5 : 14.5
         let han = UIFont(name: "LXGW WenKai GB", size: big * grow) ?? .systemFont(ofSize: big * grow)
         let lines = [(p.zh, han), (p.vi, Fonts.uiKit((p.sort == .nature || p.sort == .area ? 9.5 : 10.5) * grow, .heavy))]
         let sizes = lines.map { ($0.0 as NSString).size(withAttributes: [.font: $0.1]) }
         return (lines, sizes, CGSize(width: ceil(sizes.map(\.width).max()! + 2 * pad.width), height: ceil(sizes[0].height + sizes[1].height - 2 + 2 * pad.height)))
     }
-    private static let pad = CGSize(width: 2, height: 1)
+    nonisolated private static let pad = CGSize(width: 2, height: 1)
     /// Without drawing it: every name is measured as the map opens, few are seen.
-    static func size(_ p: Place) -> CGSize { layout(p, pad: pad).size }
+    nonisolated static func size(_ p: Place, grow: CGFloat) -> CGSize { layout(p, pad: pad, grow: grow).size }
 
     /// Where the card of what is chosen stands, about its point.
     static func card(_ p: Place, _ size: CGSize) -> CGRect {
@@ -208,7 +208,7 @@ extension ExploreArt {
         let trait = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         let ink = UIColor(color).resolvedColor(with: trait)
         let pad = chosen ? CGSize(width: 10, height: 5.5) : pad
-        let (lines, sizes, plain) = layout(p, pad: pad), more: CGFloat = chosen && p.opens ? 30 : 0
+        let (lines, sizes, plain) = layout(p, pad: pad, grow: grow), more: CGFloat = chosen && p.opens ? 30 : 0
         let size = CGSize(width: plain.width + more, height: plain.height)
         let format = UIGraphicsImageRendererFormat(); format.scale = 3
         // Wide colour takes twice the memory, and these are plain greens and greys.
