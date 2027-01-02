@@ -17,7 +17,7 @@ App tự học từ vựng tiếng Trung cho iPhone và iPad: học từ theo gi
 | **Saved** | Từ đã lưu, theo bộ sưu tập. |
 | **Practice** | Trò chơi ngắn: ghép cặp, nghe, thanh điệu và các từ hay quên. Không đổi lịch ôn. |
 | **Live Translate** | Hướng camera vào chữ Trung (giản thể, phồn thể, ngang hoặc dọc) hay chọn một ảnh: bản dịch tiếng Việt hoặc tiếng Anh nằm đè lên chữ. Chụm hai ngón để zoom, dừng hình, bật đèn, xem lại chữ gốc; chạm vào một câu để nghe, sao chép và xem các từ có trong giáo trình. Không tính giờ học, không đổi lịch ôn. |
-| **Explore** | Bản đồ Trung Quốc với 459 địa danh, món ăn, nét văn hóa và loài vật vẽ minh họa; zoom vào thì hiện thêm 353 vùng (thành phố, châu, huyện) trong các tỉnh: kéo, zoom, tìm, lọc, nghe phát âm, không cần mạng. Tách khỏi phần học: thời gian xem không tính vào phút học. |
+| **Explore** | Bản đồ Trung Quốc với 507 địa danh, món ăn, nét văn hóa và loài vật vẽ minh họa; zoom vào thì hiện thêm 353 vùng (thành phố, châu, huyện) trong các tỉnh: kéo, zoom, tìm, lọc, nghe phát âm, không cần mạng. Tách khỏi phần học: thời gian xem không tính vào phút học. |
 | **Radicals, Pronunciation** | Bộ thủ; thanh mẫu, vận mẫu, thanh điệu và bảng pinyin. |
 | **Stats, Achievements** | Thời gian học (chỉ tính ở Lessons, Review, Practice, Radicals, Pronunciation), số từ, đường cong trí nhớ; huy hiệu. |
 | **Settings** | Mục tiêu ngày, nhắc ôn, cài đặt FSRS, giọng đọc, giao diện, đồng bộ và sao lưu. |

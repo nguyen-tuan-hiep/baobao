@@ -28,6 +28,9 @@ enum ExploreArt: String, CaseIterable {
     case banpo, mawangdui, jinsha, qianling, famen, jiaohe, kizil, yumen, shangdu, nanjingWall, mutianyu, pekingMan, chengdeResort, marcoPolo, grandLisboa, cableway, suzhouMuseum, guangzhouOpera, hkTram, mayFourth, harbinStreet, zifeng, windowWorld, blackBear, pangolin, whiteDolphin, cloudedLeopard, kiang, argali, reeves, bharal, marmot, sikaDeer, whiteLangur, spoonbill, lynx, beardedVulture
     case liangzhu, easternQing, bingling, gaochang, kaiyuan, guangji, nineDragon, jinci, tashilhunpo, loulan, yuanyang, badain, jingpo, songshan, kongtong, yarlung, manasarovar, hohxil, zhijin, wugong, chinaZun, wangfujing, swfc, jiefangbei, globalCenter, shamian, venetian, xinghai, grandBazaar, templeStreet
     case guobaorou, squirrelFish, guilinNoodles, biangbiang, fuqi, claypotRice, doubleSkin, donkeyBurger, instantMutton, suancaiyu, pipa, erhu, hulusi, lacquer, seal, dragonDance, tibetanOpera, wingChun, mahjong, dehua, siberianCrane, mandarinDuck, wolf, monal, stork, goldenEagle, sable, eldsDeer, birdwing, yunnanMonkey
+    case qiaoCompound, shibaozhai, baidicheng, liuhePagoda, huashanArt, generalTomb, xiaoqikong, firstBend, bayanbulak, koktokay, zandaForest, redLand, luoping, xiapu, jilinRime, chaganLake
+    case bankOfChina, springBamboo, zhuhaiTheatre, xiamenTowers, jianghanguan, goldenHorse, goubuli, liangpi, hulatang, pepperFishHead, maoPork, wontonNoodles, chaoshanBeef, mangoSago, steamPotChicken, yanbianNoodles
+    case calligraphy, xiangqi, hanfu, gongfuTea, siheyuan, yaodong, waistDrum, moltenIron, zanhua, sugarPainting, rabbitGod, lusheng, peacockDance, brownPheasant, whiteLippedDeer, chineseMerganser
     // Scenery.
     case mountains, forest, desert
 
@@ -60,6 +63,9 @@ enum ExploreArt: String, CaseIterable {
         case .banpo, .mawangdui, .jinsha, .qianling, .famen, .jiaohe, .kizil, .yumen, .shangdu, .nanjingWall, .mutianyu, .pekingMan, .chengdeResort, .marcoPolo, .grandLisboa, .cableway, .suzhouMuseum, .guangzhouOpera, .hkTram, .mayFourth, .harbinStreet, .zifeng, .windowWorld, .blackBear, .pangolin, .whiteDolphin, .cloudedLeopard, .kiang, .argali, .reeves, .bharal, .marmot, .sikaDeer, .whiteLangur, .spoonbill, .lynx, .beardedVulture: drawFinds(c)
         case .liangzhu, .easternQing, .bingling, .gaochang, .kaiyuan, .guangji, .nineDragon, .jinci, .tashilhunpo, .loulan, .yuanyang, .badain, .jingpo, .songshan, .kongtong, .yarlung, .manasarovar, .hohxil, .zhijin, .wugong, .chinaZun, .wangfujing, .swfc, .jiefangbei, .globalCenter, .shamian, .venetian, .xinghai, .grandBazaar, .templeStreet: drawMarvels(c)
         case .guobaorou, .squirrelFish, .guilinNoodles, .biangbiang, .fuqi, .claypotRice, .doubleSkin, .donkeyBurger, .instantMutton, .suancaiyu, .pipa, .erhu, .hulusi, .lacquer, .seal, .dragonDance, .tibetanOpera, .wingChun, .mahjong, .dehua, .siberianCrane, .mandarinDuck, .wolf, .monal, .stork, .goldenEagle, .sable, .eldsDeer, .birdwing, .yunnanMonkey: drawTreats(c)
+        case .qiaoCompound, .shibaozhai, .baidicheng, .liuhePagoda, .huashanArt, .generalTomb, .xiaoqikong, .firstBend, .bayanbulak, .koktokay, .zandaForest, .redLand, .luoping, .xiapu, .jilinRime, .chaganLake: drawJourneys(c)
+        case .bankOfChina, .springBamboo, .zhuhaiTheatre, .xiamenTowers, .jianghanguan, .goldenHorse, .goubuli, .liangpi, .hulatang, .pepperFishHead, .maoPork, .wontonNoodles, .chaoshanBeef, .mangoSago, .steamPotChicken, .yanbianNoodles: drawFeasts(c)
+        case .calligraphy, .xiangqi, .hanfu, .gongfuTea, .siheyuan, .yaodong, .waistDrum, .moltenIron, .zanhua, .sugarPainting, .rabbitGod, .lusheng, .peacockDance, .brownPheasant, .whiteLippedDeer, .chineseMerganser: drawFolkways(c)
         default: drawFirst(c)
         }
     }
