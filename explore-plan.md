@@ -1,7 +1,7 @@
 # Explore: bản đồ văn hóa Trung Quốc
 
 Bản đồ văn hóa Trung Quốc vẽ minh họa, tương tác, chạy offline, tách khỏi phần học.
-Trạng thái: xong cả 7 phase. 507 địa danh, món ăn, nét văn hóa và loài vật, cùng 28 thành phố, 14 sông, núi, hồ, sa mạc và 33 tỉnh, vùng.
+Trạng thái: xong cả 7 phase. 517 địa danh, món ăn, nét văn hóa và loài vật, cùng 28 thành phố, 3 con sông và 33 tỉnh, vùng.
 
 ## 1. Kiến trúc hiện tại
 

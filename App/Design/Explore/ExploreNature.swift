@@ -86,13 +86,6 @@ extension ExploreArt {
             solid("M2 82H94Q92 90 48 90Q4 90 2 82Z", 0x59b7d6, 0x3d94b5, dx: 0, dy: 3)
             for (x, y, r) in [(20, 80, 7), (32, 82, 6), (44, 80, 7), (56, 82, 6), (68, 80, 7), (78, 81, 6)] as [(CGFloat, CGFloat, CGFloat)] { c.dot(x, y, r, foam) }
 
-        case .desert:
-            let sand: UInt32 = 0xf0cd86, sandShade: UInt32 = 0xd3a659
-            solid("M8 76Q30 40 50 44Q58 50 88 76Z", sand, sandShade, dx: 0, dy: 0)
-            c.shape("M50 44Q58 50 88 76H52Q46 58 50 44Z", sandShade)
-            solid("M1 88Q18 60 34 62Q46 66 60 88Z", 0xf6d897, sandShade, dx: 0, dy: 0); c.shape("M34 62Q46 66 60 88H34Q30 74 34 62Z", 0xdcb067)
-            c.shape("M38 88Q60 68 74 70Q86 74 95 88Z", 0xf6d897); c.shape("M74 70Q86 74 95 88H72Q68 78 74 70Z", 0xdcb067)
-
         default: break
         }
     }

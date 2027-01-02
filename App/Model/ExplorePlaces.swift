@@ -13,12 +13,12 @@ struct Place: Identifiable, Sendable, Equatable {
     let from: CGFloat
     /// The region it is in, or is.
     let region: String?
-    /// The scale it is gone by: inside a city its dot means nothing, and one picture can't stand for a range of mountains.
+    /// The scale it is gone by: inside a city its dot means nothing.
     /// Closer than its, a region is wider than the screen: its name leaves the room to what is in it.
-    var until: CGFloat { sort == .city ? 5 : sort == .region ? 2 : sort == .nature && art != nil ? 1.6 : .infinity }
+    var until: CGFloat { sort == .city ? 5 : sort == .region ? 2 : .infinity }
     var kind: Kind?
     var art: ExploreArt?
-    /// Found all over an area: the map shows it at one spot of it only.
+    /// Found all over an area, or a whole range or desert: the map shows it at one spot of it only.
     var wide = false
     var text = ""
     /// An area's: city, autonomous, prefecture, league, county or forest.
@@ -43,7 +43,7 @@ struct ExplorePlaces: Sendable {
         struct Landmark: Decodable {
             let id, zh, pinyin, en, vi: String, kind: Place.Kind, at: [Double]?, region: String?, from: CGFloat, wide: Bool?, text: String, sources: [String]
         }
-        struct Spot: Decodable { let zh, pinyin, en, vi: String, at: [Double], from: CGFloat, art: String? }
+        struct Spot: Decodable { let zh, pinyin, en, vi: String, at: [Double], from: CGFloat, art: String?, text: String?, sources: [String]? }
         let landmarks: [Landmark], cities, nature: [Spot], pinyin: [String: String]
     }
 
@@ -52,7 +52,7 @@ struct ExplorePlaces: Sendable {
         func spot(_ s: File.Spot, _ sort: Place.Sort) -> Place {
             let at = point(s.at)
             return Place(id: "\(sort) \(s.en)", sort: sort, zh: s.zh, pinyin: s.pinyin, en: s.en, vi: s.vi, at: at, from: s.from,
-                         region: sort == .city ? map.region(at: at)?.id : nil, art: s.art.flatMap(ExploreArt.init))
+                         region: sort == .city ? map.region(at: at)?.id : nil, art: s.art.flatMap(ExploreArt.init), text: s.text ?? "", sources: s.sources ?? [])
         }
         let landmarks = file.landmarks.compactMap { l -> Place? in
             // One that stands for a whole region goes where the region's name does.
@@ -122,8 +122,8 @@ struct ExplorePlaces: Sendable {
                 var c = c, glyph = CGGlyph()
                 assert(CTFontGetGlyphsForCharacters(font, &c, &glyph, 1), "\(p.id): the font lacks a character; run scripts/add-font-characters.py")
             }
-            guard p.sort == .landmark else { continue }
-            assert(p.region != nil && p.art != nil && !p.text.isEmpty && !p.sources.isEmpty, "\(p.id): in a region, drawn, told and sourced")
+            guard p.sort == .landmark || p.sort == .nature else { continue }
+            assert((p.region != nil || p.sort == .nature) && p.art != nil && !p.text.isEmpty && !p.sources.isEmpty, "\(p.id): in a region, drawn, told and sourced")
         }
         for (id, region) in [("greatWall", "CN-BJ"), ("potala", "CN-XZ"), ("mogao", "CN-GS"), ("panda", "CN-SC"), ("tulou", "CN-FJ"), ("sophia", "CN-HL"), ("westLake", "CN-ZJ"), ("everest", "CN-XZ"), ("heavenLake", "CN-JL"), ("victoriaHarbour", "HK"), ("saintPaul", "MO"), ("nanshanGuanyin", "CN-HI"), ("hangingTemple", "CN-SX"), ("camel", "CN-XJ"), ("antelope", "CN-QH")] {
             assert(places.all.first { $0.id == id }?.region == region, "\(id) is in \(region)")
@@ -141,7 +141,7 @@ struct ExplorePlaces: Sendable {
         assert(places.all.filter { $0.sort == .city }.allSatisfy { c in map.area(at: c.at).map { $0.zh == c.zh } ?? ["CN-BJ", "CN-SH", "CN-TJ", "CN-CQ", "HK", "MO"].contains(c.region) }, "a city is in its own area")
         assert(places.search("").count == places.all.count && places.search("dai ly").contains { $0.id == "CN-YN Dali" }, "everything is listed, areas too")
         assert(places.inside(areas.first { $0.id == "CN-SC Ngawa" }!).contains { $0.id == "jiuzhaigou" }, "what is in an area")
-        assert(!places.all.contains { ($0.kind == .history || $0.kind == .nature) && $0.wide }, "a sight stands where it is")
+        assert(!places.all.contains { $0.kind == .history && $0.wide }, "a sight stands where it is")
         for only in Place.Kind.allCases + [nil] as [Place.Kind?] {
             let some = places.shown(without: Set(Place.Kind.allCases.filter { $0 != only }))
             assert(some.allSatisfy { $0.group == only } && some.isEmpty == (only == nil)
@@ -161,7 +161,7 @@ struct MapLabels {
         let place: Place
         /// Around the place's point, in screen points. Pictures stand on it, at their full size; a city's is its dot.
         let picture: CGRect?, label: CGRect
-        /// A picture is big enough for its name from `pictureFrom`; scenery shows from there.
+        /// A picture is big enough for its name from `pictureFrom`.
         let pictureFrom, labelFrom: CGFloat
         /// How wide the picture is at each step of the zoom.
         let sizes: [CGFloat]
@@ -171,18 +171,18 @@ struct MapLabels {
     /// Sizes are found for scales this much apart.
     static let step: CGFloat = 1.06
     /// Wherever there is room for it. Smaller on a phone, where the whole country is some 380 points wide.
-    static func pictureSize(_ p: Place, floor: CGFloat) -> CGFloat { (p.sort == .landmark ? 1 : 0.6) * (floor < 0.1 ? 73 : 94) }
+    static func pictureSize(floor: CGFloat) -> CGFloat { floor < 0.1 ? 73 : 94 }
     /// Where there is no room.
     static func smallest(_ p: Place, floor: CGFloat) -> CGFloat { p.sort == .city ? 5 : floor < 0.1 ? 15 : 20 }
 
     /// What a picture is drawn in at a zoom. A landmark or a city isn't gone for want of room among the others: it
-    /// stands there small, and may be covered until it isn't (`whole`). Only under a region's name it is gone, 0 wide.
+    /// stands there small, and may be covered, by a region's name too, until it isn't (`whole`).
     static func picture(_ s: Spot, at k: CGFloat, floor: CGFloat) -> (box: CGRect, whole: Bool)? {
         guard let box = s.picture else { return nil }
         let x = min(CGFloat(s.sizes.count - 1), max(0, log(k / floor) / log(step))), i = min(Int(x), s.sizes.count - 2)
         let from = s.sizes[i], t = min(1, max(0, (k / (floor * pow(step, CGFloat(i))) - 1) / (step - 1)))
         let size = from + (s.sizes[i + 1] - from) * t
-        return (box.scaled(size / box.width), s.place.sort == .nature || size > smallest(s.place, floor: floor) + 0.01)
+        return (box.scaled(size / box.width), size > smallest(s.place, floor: floor) + 0.01)
     }
 
     /// `floor` is the farthest zoom; `size` a name's.
@@ -221,10 +221,10 @@ struct MapLabels {
         let box = CGRect(x: -0.5, y: -88 / 96, width: 1, height: 1)
         /// From the farthest zoom in, step by step: all grow together, a level at a time, each until it meets another, and keep
         /// what they have. So where it is crowded all are small, and only the smallest cover each other. The regions' names
-        /// were there first: none grows into one, and those under one are gone.
+        /// were there first: none grows into one, and those under one stay small.
         func growPictures(_ all: [Place]) {
             guard let one = all.first else { return }
-            let n = all.count, full = pictureSize(one, floor: floor), small = smallest(one, floor: floor)
+            let n = all.count, full = pictureSize(floor: floor), small = smallest(one, floor: floor)
             var now = [CGFloat](repeating: small, count: n), levels = [full]
             while levels[0] > small * 1.2 { levels.insert(levels[0] / 1.2, at: 0) }
             var sizes = [[CGFloat]](repeating: [], count: n), next = [[(j: Int, d: CGPoint, end: Int)]](repeating: [], count: n)
@@ -237,8 +237,8 @@ struct MapLabels {
                     next[j].append((i, CGPoint(x: -d.x, y: -d.y), end))
                 }
             }
-            /// How wide each can be for the names, now and closer in, and whether it is under one.
-            var widest = [[CGFloat]](repeating: [CGFloat](repeating: full, count: steps), count: n), under = [[Bool]](repeating: [Bool](repeating: false, count: steps), count: n)
+            /// How wide each can be for the names, now and closer in.
+            var widest = [[CGFloat]](repeating: [CGFloat](repeating: full, count: steps), count: n)
             for (i, p) in all.enumerated() {
                 for t in taken {
                     let d = CGPoint(x: t.place.at.x - p.at.x, y: t.place.at.y - p.at.y), name = t.box.insetBy(dx: -3, dy: -3)
@@ -247,7 +247,6 @@ struct MapLabels {
                         if s >= t.there {
                             let b = name.offsetBy(dx: d.x * scales[s], dy: d.y * scales[s])
                             let room = max(b.minX / box.maxX, b.maxX / box.minX, b.minY / box.maxY, b.maxY / box.minY)
-                            if room < small { under[i][s] = true }
                             least = min(least, room)
                         }
                         widest[i][s] = min(widest[i][s], least)
@@ -278,7 +277,7 @@ struct MapLabels {
                         now[i] = max(now[i], room)
                     }
                 }
-                for i in 0..<n { sizes[i].append(under[i][s] ? 0 : now[i]) }
+                for i in 0..<n { sizes[i].append(now[i]) }
             }
             for (i, p) in all.enumerated() {
                 // Big enough for its name.
@@ -293,13 +292,6 @@ struct MapLabels {
             pictures[p.id] = (dot, from, scales.indices.map { $0 < from ? smallest(p, floor: floor) : 8 })
             taken.append(Taken(place: p, box: dot, sizes: nil, reach: 4, there: from))
         }
-        /// Scenery shows only where there is room for all of it.
-        func addScenery(_ p: Place) {
-            guard p.art != nil else { return }
-            let size = pictureSize(p, floor: floor), box = box.scaled(size), from = clear(p, box, first(p.from))
-            pictures[p.id] = (box, from, scales.map { _ in size })
-            taken.append(Taken(place: p, box: box, sizes: nil, reach: reach(box), there: from))
-        }
         func addLabel(_ p: Place) {
             let s = size(p), under = pictures[p.id]?.from ?? 0, edge: CGFloat = (floor < 0.1 ? 73 : 94) / 2 + 4
             func box(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(x: x - s.width / 2, y: y - s.height / 2, width: s.width, height: s.height) }
@@ -310,7 +302,7 @@ struct MapLabels {
                          // Beside or over the picture that hides it.
                          box(edge + s.width / 2, 0), box(-edge - s.width / 2, 0), box(0, -2 * edge - s.height / 2)]
             case .region, .area: [box(0, 0), box(0, 34), box(0, -34), box(44, 0), box(-44, 0)]
-            case .nature: p.art == nil ? [box(0, 12), box(0, -12)] : [box(0, 5 + s.height / 2)]
+            case .nature: [box(0, 12), box(0, -12)]
             }
             // The first place that is nearly as early as the best.
             let from = p.sort == .landmark ? under : max(under, first(p.from))
@@ -327,7 +319,7 @@ struct MapLabels {
         let cities = sorted.filter { $0.sort == .city }
         cities.forEach(addDot); cities.forEach(addLabel)
         sorted.filter { $0.sort == .landmark }.forEach(addLabel)
-        sorted.filter { $0.sort == .nature }.forEach { addScenery($0); addLabel($0) }
+        sorted.filter { $0.sort == .nature }.forEach(addLabel)
         sorted.filter { $0.sort == .area }.forEach(addLabel)
         func scale(_ i: Int) -> CGFloat { i < steps ? scales[i] : .infinity }
         return sorted.map { p in
@@ -348,18 +340,18 @@ struct MapLabels {
             let spots = arrange(places.all, floor: floor) { CGSize(width: CGFloat(max($0.zh.count * 14, $0.vi.count * 6)), height: 28) }
             assert(spots.count == places.all.count, "each place is arranged")
             for p in spots where p.place.sort == .landmark { assert(p.pictureFrom < closest && p.labelFrom < closest, "\(p.place.id) can be reached by zooming in") }
-            for p in spots { assert(zip(p.sizes, p.sizes.dropFirst()).allSatisfy { $0 <= $1 || $1 == 0 }, "\(p.place.id) never shrinks as the map grows, but under a name") }
+            for p in spots { assert(zip(p.sizes, p.sizes.dropFirst()).allSatisfy { $0 <= $1 }, "\(p.place.id) never shrinks as the map grows") }
             for k in [floor, 0.1234, 0.2, 0.5, 2, 12] as [CGFloat] where k >= floor {
-                // What is drawn: the smallest pictures may cover each other, but nothing else.
-                let boxes = spots.flatMap { s -> [(id: String, box: CGRect, name: Bool, small: Bool)] in
+                // What is drawn: the smallest pictures may cover each other and be under a region's name, but nothing else.
+                let boxes = spots.flatMap { s -> [(id: String, box: CGRect, region: Bool, small: Bool)] in
                     guard k < s.place.until else { return [] }
                     func at(_ b: CGRect) -> CGRect { b.offsetBy(dx: s.place.at.x * k, dy: s.place.at.y * k).insetBy(dx: 0.3, dy: 0.3) }
-                    let picture = s.place.sort == .city || s.place.sort == .nature && s.pictureFrom > k ? nil : picture(s, at: k, floor: floor)
-                    return [picture.flatMap { $0.box.width < smallest(s.place, floor: floor) ? nil : $0 }.map { (s.place.id, at($0.box), false, !$0.whole) }, s.labelFrom <= k ? (s.place.id, at(s.label), true, false) : nil].compactMap { $0 }
+                    let picture = s.place.sort == .city ? nil : picture(s, at: k, floor: floor)
+                    return [picture.flatMap { $0.box.width < smallest(s.place, floor: floor) ? nil : $0 }.map { (s.place.id, at($0.box), false, !$0.whole) }, s.labelFrom <= k ? (s.place.id, at(s.label), s.place.sort == .region, false) : nil].compactMap { $0 }
                 }
                 for (i, a) in boxes.enumerated() {
                     for b in boxes[(i + 1)...] where a.id != b.id && a.box.intersects(b.box) {
-                        assert(a.small && b.small, "\(a.id) and \(b.id) at \(k)")
+                        assert((a.small || a.region) && (b.small || b.region) && !(a.region && b.region), "\(a.id) and \(b.id) at \(k)")
                     }
                 }
             }
@@ -374,6 +366,6 @@ extension CGRect {
 }
 
 extension Place {
-    /// Cities and scenery that aren't landmarks are with the landmarks of their kind.
+    /// Cities and rivers that aren't landmarks are with the landmarks of their kind.
     var group: Kind { kind ?? (sort == .city ? .cities : sort == .area ? .areas : sort == .region ? .regions : .nature) }
 }

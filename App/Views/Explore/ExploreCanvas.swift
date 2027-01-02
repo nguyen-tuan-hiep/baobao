@@ -17,7 +17,6 @@ enum MapInk {
     static let regionName = Ink.dyn(0xad4309, 0xffab91)
     static let areaName = Ink.dyn(0x43800a, 0xa5dd86)
     static let waterName = Ink.dyn(0x1278ad, 0x84d8ff)
-    static let landName = Ink.dyn(0x94600f, 0xffc56b)
 }
 
 struct MapCanvas: View {
@@ -96,7 +95,7 @@ struct MapCanvas: View {
                 let p = camera.screen(s.place.at), come = come(s.place)
                 if s.place.sort == .city { return dot(box.width * come, at: p, there(s)) }
                 guard let art = s.place.art else { return }
-                put(art.image(model.pixels(s, box)), box.scaled(come), at: p, s.place.sort == .nature ? MapLabels.opacity(s.pictureFrom, until: s.place.until, at: k, floor: floor) : there(s))
+                put(art.image(model.pixels(s, box)), box.scaled(come), at: p, there(s))
             }
             // The most important last, on top; the small ones over them all, or the big would hide them; then the names.
             for s in spots.reversed() where !marks.contains(where: { $0.place == s.place && $0.grown(now) > 0 }) {
@@ -116,7 +115,7 @@ struct MapCanvas: View {
                 let was = spots.first { $0.place == chosen }.flatMap { MapLabels.picture($0, at: k, floor: floor)?.box.width } ?? 0
                 if chosen.sort == .city { dot(was + (12 - was) * v, at: p, 1) }
                 if let picture = chosen.art {
-                    let full = MapLabels.pictureSize(chosen, floor: floor), art = was + (1.25 * full - was) * v
+                    let full = MapLabels.pictureSize(floor: floor), art = was + (1.25 * full - was) * v
                     put(picture.image(1.25 * full), CGRect(x: -art / 2, y: -art * 88 / 96, width: art, height: art), at: p, 1)
                 }
                 let (name, size) = MapNames.image(chosen, dark: scheme == .dark, chosen: true)
@@ -203,7 +202,7 @@ extension ExploreArt {
         case .landmark, .city: MapInk.name
         case .region: MapInk.regionName
         case .area: MapInk.areaName
-        case .nature: p.art == nil ? MapInk.waterName : MapInk.landName
+        case .nature: MapInk.waterName
         }
         let trait = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         let ink = UIColor(color).resolvedColor(with: trait)
@@ -225,7 +224,13 @@ extension ExploreArt {
             if more > 0 { info(context.cgContext, at: CGPoint(x: plain.width - 2, y: (size.height - 3 - 24) / 2), size: 24) }
             var y = pad.height - (chosen ? 1.5 : 0)
             for (line, s) in zip(lines, sizes) {
-                (line.0 as NSString).draw(at: CGPoint(x: (plain.width - s.width) / 2, y: y), withAttributes: [.font: line.1, .foregroundColor: ink])
+                let at = CGPoint(x: (plain.width - s.width) / 2, y: y)
+                if p.sort == .region, !chosen {
+                    // Small pictures lie under it: an edge of the land's colour keeps it clear of them.
+                    context.cgContext.setLineJoin(.round)
+                    (line.0 as NSString).draw(at: at, withAttributes: [.font: line.1, .strokeColor: UIColor(MapInk.land).resolvedColor(with: trait), .strokeWidth: 350 / line.1.pointSize])
+                }
+                (line.0 as NSString).draw(at: at, withAttributes: [.font: line.1, .foregroundColor: ink])
                 y += s.height - 2
             }
         }

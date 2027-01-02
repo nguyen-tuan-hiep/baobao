@@ -31,8 +31,8 @@ enum ExploreArt: String, CaseIterable {
     case qiaoCompound, shibaozhai, baidicheng, liuhePagoda, huashanArt, generalTomb, xiaoqikong, firstBend, bayanbulak, koktokay, zandaForest, redLand, luoping, xiapu, jilinRime, chaganLake
     case bankOfChina, springBamboo, zhuhaiTheatre, xiamenTowers, jianghanguan, goldenHorse, goubuli, liangpi, hulatang, pepperFishHead, maoPork, wontonNoodles, chaoshanBeef, mangoSago, steamPotChicken, yanbianNoodles
     case calligraphy, xiangqi, hanfu, gongfuTea, siheyuan, yaodong, waistDrum, moltenIron, zanhua, sugarPainting, rabbitGod, lusheng, peacockDance, brownPheasant, whiteLippedDeer, chineseMerganser
-    // Scenery.
-    case mountains, forest, desert
+    // Ranges, forests, deserts and rivers.
+    case yangtze, yellowRiver, huangpu, himalaya, tianshan, kunlun, qilian, qinling, hengduan, khingan, changbai, banna, taklamakan
 
     static let marble: UInt32 = 0xf3ead8, marbleShade: UInt32 = 0xd6c8ac, gold: UInt32 = 0xffc83d, goldShade: UInt32 = 0xe09b1c
     static let red: UInt32 = 0xd9483b, redShade: UInt32 = 0xad3228, tile: UInt32 = 0x2f7fd6, tileShade: UInt32 = 0x1f5dab
@@ -42,7 +42,7 @@ enum ExploreArt: String, CaseIterable {
     func draw(_ c: GraphicsContext) {
         switch self {
         case .greatWall, .forbiddenCity, .terracottaArmy, .potala, .leshanBuddha, .mogao, .tulou, .yellowCrane, .suzhouGarden, .cantonTower, .sophia: drawBuilding(c)
-        case .jiuzhaigou, .huangshan, .liRiver, .westLake, .huangguoshu, .desert: drawNature(c)
+        case .jiuzhaigou, .huangshan, .liRiver, .westLake, .huangguoshu: drawNature(c)
         case .pekingDuck, .hotpot, .dimSum, .beefNoodles, .porcelain, .yurt, .goldenMonkey, .redCrownedCrane: drawLife(c)
         case .longmen, .shaolin, .anjiBridge, .nanshanGuanyin, .mukdenPalace, .westernXia, .confuciusTemple, .yingxianPagoda, .hangingTemple, .tianjinEye, .lijiang, .victoriaHarbour, .saintPaul, .goosePagoda, .fenghuang, .iceFestival, .hongcun: drawHeritage(c)
         case .heavenLake, .taishan, .everest, .danxia, .stoneForest, .riceTerraces, .threeGorges, .tiger, .antelope, .camel, .elephant, .grapes, .puerTea, .pekingOpera, .sanxingdui: drawWonders(c)
@@ -66,6 +66,7 @@ enum ExploreArt: String, CaseIterable {
         case .qiaoCompound, .shibaozhai, .baidicheng, .liuhePagoda, .huashanArt, .generalTomb, .xiaoqikong, .firstBend, .bayanbulak, .koktokay, .zandaForest, .redLand, .luoping, .xiapu, .jilinRime, .chaganLake: drawJourneys(c)
         case .bankOfChina, .springBamboo, .zhuhaiTheatre, .xiamenTowers, .jianghanguan, .goldenHorse, .goubuli, .liangpi, .hulatang, .pepperFishHead, .maoPork, .wontonNoodles, .chaoshanBeef, .mangoSago, .steamPotChicken, .yanbianNoodles: drawFeasts(c)
         case .calligraphy, .xiangqi, .hanfu, .gongfuTea, .siheyuan, .yaodong, .waistDrum, .moltenIron, .zanhua, .sugarPainting, .rabbitGod, .lusheng, .peacockDance, .brownPheasant, .whiteLippedDeer, .chineseMerganser: drawFolkways(c)
+        case .yangtze, .yellowRiver, .huangpu, .himalaya, .tianshan, .kunlun, .qilian, .qinling, .hengduan, .khingan, .changbai, .banna, .taklamakan: drawLands(c)
         default: drawFirst(c)
         }
     }
@@ -139,30 +140,6 @@ enum ExploreArt: String, CaseIterable {
             c.shape("M64 52Q66 40 78 40Q76 51 64 52Z", Self.leaf); c.shape("M65 52Q74 48 83 55Q74 61 65 52Z", Self.leafShade)
             c.line("M28 61Q32 72 44 71", black, 9); c.line("M68 61Q66 68 55 66", black, 9)
 
-        case .mountains:
-            let rock: UInt32 = 0x6fa093, rockShade: UInt32 = 0x4c7d72, far: UInt32 = 0x8fb3a8, farShade: UInt32 = 0x6b9389, snow: UInt32 = 0xf7fafa
-            solid("M2 88L24 46Q27 42 30 46L52 88Z", far, farShade, dx: 11, dy: 0)
-            solid("M46 88L70 40Q73 36 76 40L95 88Z", far, farShade, dx: 11, dy: 0)
-            solid("M16 88L45 22Q48 17 51 22L82 88Z", rock, rockShade, dx: 17, dy: 0)
-            solid("M45 22Q48 17 51 22L59.5 40L54 37L49 43L44 37L37 40.5Z", snow, 0xcfdde0, dx: 6, dy: 0)
-            c.shape("M24 46Q27 42 30 46L35 55.5L30 53L26 57L19 55.5Z", snow)
-            c.shape("M70 40Q73 36 76 40L81 52L76 50L71 54L64.5 51Z", snow)
-            solid("M4 88Q20 76 38 84Q58 74 92 88Z", Self.leaf, Self.leafShade, dx: 3, dy: 3)
-
-        case .forest:
-            func fir(_ x: CGFloat, _ y: CGFloat, _ k: CGFloat) {
-                var f = c; f.translateBy(x: x, y: y); f.scaleBy(x: k, y: k)
-                f.box(-2.5, -10, 5, 10, 1, Self.bark)
-                for (top, half) in [(-34, 15), (-45, 12), (-55, 9)] as [(CGFloat, CGFloat)] {
-                    let d = "M0 \(top - 5)L\(half) \(top + 22)Q0 \(top + 27) \(-half) \(top + 22)Z"
-                    Flat.shaded(f, SVGPath.cached(d), Self.pine, Self.pineShade, dx: 5, dy: 1.5)
-                }
-            }
-            c.oval(48, 86, 42, 5, Self.leafShade)
-            fir(30, 86, 1.08); fir(66, 86, 1.27)
-            for (x, y, r) in [(48, 58, 14), (16, 71, 10), (82, 72, 9.5)] as [(CGFloat, CGFloat, CGFloat)] {
-                c.line("M\(x) \(y)V86", Self.bark, 4.5); ball(x, y, r, Self.leaf, Self.leafShade)
-            }
         default: break
         }
     }

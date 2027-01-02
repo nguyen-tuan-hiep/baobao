@@ -241,11 +241,11 @@ struct ExploreView: View {
         chosen = before
     }
 
-    /// The nearest of what is drawn under a finger. Regions are found by their name and their land; nature is scenery.
+    /// The nearest of what is drawn under a finger. Regions are found by their name and their land, areas by their land.
     private func place(at p: CGPoint) -> Place? {
         guard let camera else { return nil }
         var best: (Place, CGFloat)?
-        for s in spots where s.place.sort == .landmark || s.place.sort == .city || s.place.sort == .region {
+        for s in spots where s.place.sort != .area {
             let at = camera.screen(s.place.at), picture = MapLabels.picture(s, at: camera.scale, floor: floor)
             func shows(_ from: CGFloat) -> Bool { MapLabels.opacity(from, until: s.place.until, at: camera.scale, floor: floor) > 0.4 }
             let boxes = [shows(0) ? picture?.box : nil, shows(s.labelFrom) ? s.label : nil]

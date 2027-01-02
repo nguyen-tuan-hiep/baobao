@@ -29,7 +29,7 @@ extension Place.Kind {
 
 extension Place {
     /// Whether a sheet tells about it.
-    var opens: Bool { sort == .landmark || sort == .area }
+    var opens: Bool { sort == .landmark || sort == .area || sort == .nature }
     fileprivate var icon: Icon {
         switch sort {
         case .landmark: kind?.icon ?? .explore
