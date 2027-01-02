@@ -31,19 +31,9 @@ import ImageIO
     var resting = false
 
     let translator = Translator()
-    let source = Camera()
-    private var tracker = TextTracker()
-    private var translating = false
-    /// Which of the camera's runs this is.
-    @ObservationIgnored private var run = 0
-    private var notBefore = Date.distantPast
-    /// The frame the tracker's blocks are placed in, and the last one seen.
-    @ObservationIgnored private var base = Motion()
-    @ObservationIgnored private var latest = Motion()
-    /// The blocks are of what the camera looks at now.
-    @ObservationIgnored private var current = false
-
-    init() {
+    /// Made when first asked for: that takes long enough to hold the screen up (see TranslateView.settled).
+    @ObservationIgnored private(set) lazy var source: Camera = {
+        let source = Camera()
         source.changed = { [weak self] in
             self?.camera = $0
             if $0 != .running { self?.torch = false }
@@ -55,7 +45,18 @@ import ImageIO
             // Nothing to move, or nothing that moves.
             if still == nil, !blocks.isEmpty, m != motion { motion = m }
         }
-    }
+        return source
+    }()
+    private var tracker = TextTracker()
+    private var translating = false
+    /// Which of the camera's runs this is.
+    @ObservationIgnored private var run = 0
+    private var notBefore = Date.distantPast
+    /// The frame the tracker's blocks are placed in, and the last one seen.
+    @ObservationIgnored private var base = Motion()
+    @ObservationIgnored private var latest = Motion()
+    /// The blocks are of what the camera looks at now.
+    @ObservationIgnored private var current = false
 
     // MARK: Camera
 

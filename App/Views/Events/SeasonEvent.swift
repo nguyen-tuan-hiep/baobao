@@ -125,7 +125,7 @@ private struct PageSky: ViewModifier {
     func body(content: Content) -> some View {
         // The tab bar's too, here as every page has this.
         content.overlay { if on && size != .regular { EventSky() } }
-            .overlay(alignment: .bottom) { if !inner && size != .regular { BarWash() } }
+            .overlay(alignment: .bottom) { if on && !inner && size != .regular { BarWash() } }
             .background { PageBar(inner: inner) }
             .onAppear { TabBarSlide.shared.pageCame() }
     }

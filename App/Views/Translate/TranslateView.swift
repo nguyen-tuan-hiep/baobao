@@ -12,6 +12,8 @@ struct TranslateView: View {
     @State private var original = false
     @State private var opened: TextBlock?
     @State private var listing = false
+    /// The menu has slid shut over the page. The camera and the languages wait for it: starting them made it stutter.
+    @State private var settled = false
     /// The zoom a pinch began at.
     @State private var pinched: CGFloat?
     @Environment(\.scenePhase) private var phase
@@ -26,7 +28,7 @@ struct TranslateView: View {
         // The camera's picture fills the page; a photo, and no picture at all, lie on paper like everywhere else.
         let full = model.still?.frozen ?? (model.camera == .running)
         ZStack {
-            full ? Color.black : Ink.paper
+            (full ? Color.black : Ink.paper).animation(.smooth(duration: 0.25), value: full)
             picture
             if live, let trouble { Trouble(text: trouble, settings: model.camera == .denied) { picking = true } }
         }
@@ -38,12 +40,14 @@ struct TranslateView: View {
                 notice.frame(maxWidth: 460)
                 controls
             }
-            // On iPhone where the tab bar stood.
-            .padding(.horizontal, compact ? 21 : 16).padding(.bottom, compact ? 21 : 10)
+            // On iPhone right above the tab bar, or in its place once it's swiped away.
+            .padding(.horizontal, compact ? 21 : 16).padding(.bottom, !compact ? 10 : away ? 21 : 91)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(edges: compact ? .bottom : [])
             .animation(reduce ? nil : .smooth(duration: 0.25), value: translator.state)
+            .animation(reduce ? nil : .smooth(duration: 0.38), value: away)
         }
+        .task { try? await Task.sleep(for: .milliseconds(500)); settled = true }
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         // The clock too: white over the picture. On iPad it stands over the sidebar.
         .toolbarColorScheme(full && width != .regular ? .dark : nil, for: .navigationBar)
@@ -61,10 +65,10 @@ struct TranslateView: View {
             }
         }
         // Not asleep while inactive: the camera's own question, and the system's download sheet, make the app that.
-        .task(id: Work(still: model.still?.id, script: live ? nil : translator.source.id, awake: live && phase != .background)) {
-            if !live { await model.readStill() } else if phase != .background { await model.live() }
+        .task(id: Work(still: model.still?.id, script: live ? nil : translator.source.id, awake: live && settled && phase != .background)) {
+            if !live { await model.readStill() } else if settled, phase != .background { await model.live() }
         }
-        .task(id: translator.pair) { await model.prepare() }
+        .task(id: settled ? translator.pair : nil) { if settled { await model.prepare() } }
         // A download goes on after its sheet is closed, or from Settings: looked for until it is in.
         .task(id: wanting && phase == .active) {
             while !Task.isCancelled, wanting, phase == .active {
@@ -87,6 +91,7 @@ struct TranslateView: View {
 
     private var wanting: Bool { [.needsDownload, .downloading].contains(model.translator.state) }
     private var compact: Bool { width != .regular }
+    private var away: Bool { TabBarSlide.shared.away }
 
     // MARK: The picture
 
@@ -101,8 +106,9 @@ struct TranslateView: View {
                     }
                 }
                 .id(still.id)
-            } else {
+            } else if settled {
                 CameraPreview(camera: model.source).accessibilityHidden(true).opacity(model.camera == .running ? 1 : 0)
+                    .animation(.smooth(duration: 0.25), value: model.camera == .running)
                 let fit = PictureFit(model.size, in: g.size, fills: true)
                 if model.camera == .running { overlay(fit, g.size.width).modifier(Riding(model: model, fit: fit)) }
             }

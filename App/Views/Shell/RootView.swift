@@ -129,13 +129,10 @@ struct RootView: View {
             }
         } else {
             let depth = paths[tab]?.count ?? 0, main = depth == 1 && menuTab == tab ? mainPage : nil
-            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
+            MenuShell(edge: depth == 0 || main != nil, strip: main.map { $0 == .explore || $0 == .translate } ?? (tab == .review), below: main == nil ? 0 : 1) { page in
                 // At once: the menu slides away from a page already in place, not from one still being pushed.
-                withTransaction(\.disablesAnimations, true) { 
-                    // Live Translate takes the whole screen, and goes back to the tab it was opened over.
-                    paths[tab] = page == .translate ? NavigationPath([page]) : NavigationPath([MainPage(page: page)])
-                }
-                (menuTab, mainPage) = (page == .translate ? nil : tab, page)
+                withTransaction(\.disablesAnimations, true) { paths[tab] = NavigationPath([MainPage(page: page)]) }
+                (menuTab, mainPage) = (tab, page)
             } content: {
                 pages
             }
@@ -197,6 +194,7 @@ struct RootView: View {
         }
         .tabBarMinimizeBehavior(.never)
         .onChange(of: menuTab == tab && mainPage == .explore && paths[tab]?.isEmpty == false, initial: true) { TabBarSlide.shared.stays = $1 }
+        .onChange(of: menuTab == tab && mainPage == .translate && paths[tab]?.isEmpty == false, initial: true) { TabBarSlide.shared.anywhere = $1 }
         .task(id: tab) {
             await TabBarIcons.apply()
             if let bar = TabBarIcons.shown() { TabBarSlide.shared.follow(bar) }

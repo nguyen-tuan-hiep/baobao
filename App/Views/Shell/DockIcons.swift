@@ -92,6 +92,8 @@ extension AppTab {
     @ObservationIgnored fileprivate var inner = false { didSet { move() } }
     /// On the map, say: there, down is only another way to look around.
     @ObservationIgnored var stays = false
+    /// In Live Translate: nothing scrolls there, but the same swipes move the bar.
+    @ObservationIgnored var anywhere = false
     /// Chat's pages are sliding, as long as the finger takes.
     @ObservationIgnored var turning = false
     @ObservationIgnored private let pan = UIPanGestureRecognizer()
@@ -105,6 +107,8 @@ extension AppTab {
         pan.addTarget(self, action: #selector(panned))
         pan.delegate = self
         pan.cancelsTouchesInView = false
+        // Not a pinch.
+        pan.maximumNumberOfTouches = 1
     }
 
     func follow(_ bar: UITabBarController) {
@@ -154,7 +158,7 @@ extension AppTab {
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         (down, mark) = (nil, 0)
-        long = g.view.map { scrolls($0.hitTest(g.location(in: $0), with: nil)) } ?? false
+        long = anywhere || g.view.map { scrolls($0.hitTest(g.location(in: $0), with: nil)) } ?? false
         return true
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
