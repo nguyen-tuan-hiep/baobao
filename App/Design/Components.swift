@@ -6,6 +6,11 @@ func columns(_ count: Int, spacing: CGFloat) -> [GridItem] {
     Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
 }
 
+/// The line between two rows. Not a Divider: one pixel of it came out uneven wherever the screen is shown smaller.
+struct RowLine: View {
+    var body: some View { Ink.separator.frame(height: 1) }
+}
+
 /// A Form's sections drawn in a ScrollView: header, rows in one rounded group with lines between, footer.
 /// Not a Form: beside the iPad sidebar a List took the sidebar's width only at the end of its slide, and jumped.
 struct FormStack<Content: View>: View {
@@ -22,7 +27,7 @@ struct FormStack<Content: View>: View {
                     if !section.content.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(section.content.enumerated()), id: \.element.id) { i, row in
-                                if i > 0 { Divider().padding(.leading, 56) }
+                                if i > 0 { RowLine().padding(.leading, 56) }
                                 row.frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 16)
                             }
                         }

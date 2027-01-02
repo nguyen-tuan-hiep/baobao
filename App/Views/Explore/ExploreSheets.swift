@@ -89,7 +89,7 @@ struct PlaceSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     row(place.icon, "Category", Text(place.typeName))
                     if let region {
-                        Divider().overlay(Ink.separator)
+                        RowLine()
                         row(.explore, place.wide ? "Shown in" : "Location", Text("\(Text(region.zh).font(.han(18)))  \(Text(region.vi))"))
                     }
                 }
@@ -100,7 +100,7 @@ struct PlaceSheet: View {
                         Text("In this area").font(.ui(.headline, .heavy)).accessibilityAddTraits(.isHeader)
                         ForEach(inside) { p in
                             Button { model.next = p; dismiss() } label: { PlaceRow(place: p, region: nil) }.buttonStyle(.press)
-                            if p != inside.last { Divider().overlay(Ink.separator).padding(.leading, 60) }
+                            if p != inside.last { RowLine().padding(.leading, 60) }
                         }
                     }
                 }
@@ -159,7 +159,7 @@ struct MapFilter: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.press)
-                Divider().overlay(Ink.separator).padding(.vertical, 4)
+                RowLine().padding(.vertical, 4)
                 ForEach(Place.Kind.allCases, id: \.self) { k in
                     let on = !model.hidden.contains(k)
                     Button { if on { model.hidden.insert(k) } else { model.hidden.remove(k) } } label: {
@@ -211,7 +211,7 @@ struct PlaceFinder: View {
                 LazyVStack(spacing: 0) {
                     ForEach(found) { p in
                         Button { model.next = p; dismiss() } label: { PlaceRow(place: p, region: p.sort == .region ? nil : model.places?.region(of: p)) }.buttonStyle(.press)
-                        if p != found.last { Divider().overlay(Ink.separator).padding(.leading, 76) }
+                        if p != found.last { RowLine().padding(.leading, 76) }
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)

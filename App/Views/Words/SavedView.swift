@@ -40,14 +40,12 @@ struct SavedView: View {
                 ForEach(lists) { list in
                     card(row(.list(list), icon: list.symbol, tint: CollectionTint.color(list.color), subtitle: counted(counts[list.id, default: 0], "word"), count: nil),
                          picked: selecting && picked.contains(list.id))
+                        // Lifted in its own shape: in the system's, its corners showed until the lift ended.
+                        .contentShape(.contextMenuPreview, RaisedRow.shape)
                         .contextMenu {
-                            Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil") }
-                            Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash") }
+                            Button { editing = .edit(list) } label: { Label("Edit", menuGlyph: "pencil", color: Palette.accent) }
+                            Button(role: .destructive) { confirmDelete(list) } label: { Label("Delete", menuGlyph: "trash", color: Palette.cherry) }
                         }
-                        .rowSwipe(!selecting, [
-                            RowAction(glyph: "pencil", label: "Edit", color: Color(hex: Palette.accent)) { editing = .edit(list) },
-                            .delete { confirmDelete(list) },
-                        ])
                 }
                 card(Button { editing = .new } label: {
                     HStack(spacing: 8) { Glyph("plus"); Text("New Collection").font(.ui(.headline, .heavy)) }
@@ -56,7 +54,7 @@ struct SavedView: View {
                 .foregroundStyle(Palette.accentInk))
                 .disabled(selecting).opacity(selecting ? 0.5 : 1)
                 if !selecting {
-                    Text(lists.isEmpty ? "Group saved words to review them together." : "Swipe a collection left to edit or delete it. Tap Select to delete several.")
+                    Text(lists.isEmpty ? "Group saved words to review them together." : "Hold a collection to edit or delete it. Tap Select to delete several.")
                         .font(.ui(.footnote)).foregroundStyle(Ink.secondary)
                         .padding(.horizontal, 16).padding(.top, 4)
                 }
@@ -165,9 +163,10 @@ struct SavedView: View {
 struct RaisedRow: View {
     /// Picked while selecting: edged in the accent, so the picked rows read at a glance.
     var picked = false
+    /// As round as the section, which clips its first and last rows.
+    static let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
     var body: some View {
-        // As round as the section, which clips its first and last rows.
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        let shape = Self.shape
         // Picked: tinted as the review's Easy button, a pale face on a stronger edge.
         let face = picked ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : Ink.card
         let edge = picked ? GlassCard.pastel(Palette.sky, 0.5, 0.5) : Ink.cardEdge
@@ -229,7 +228,7 @@ struct SavedWordsView: View {
                     .padding(.bottom, -6)
                     LazyVStack(spacing: 0) {
                         ForEach(Array(words.enumerated()), id: \.element.1.word.id) { i, pair in
-                            if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84).padding(.trailing, 2) }
+                            if i > 0 { RowLine().padding(.leading, 84).padding(.trailing, 2) }
                             row(pair.1.word, lesson: pair.1.lesson, book: pair.1.book, saved: pair.0)
                         }
                     }
@@ -309,9 +308,6 @@ struct SavedWordsView: View {
         // Picked: the pale blue of RaisedRow's picked face.
         .background(selecting && on ? GlassCard.pastel(Palette.sky, 0.16, 0.2) : .clear)
         .foregroundStyle(Ink.label)
-        .rowSwipe(!selecting, [.delete("Remove") { withAnimation(.smooth) { remove(saved) } }])
-        // Inside the card: the row slides under its edge, not out over the page.
-        .clipped()
     }
 
     /// From All it unsaves the word; from a collection it leaves that one.
@@ -462,10 +458,7 @@ struct CollectionEditor: View {
                             .font(.ui(.title3, .bold)).multilineTextAlignment(.center)
                             .focused($typing).submitLabel(.done)
                             .padding(.vertical, 12)
-                            .background {
-                                let box = RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                box.fill(Ink.card).overlay { box.strokeBorder(typing ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
-                            }
+                            .fieldBox(typing, in: .rect(cornerRadius: 16, style: .continuous))
                     }
                     .padding(.vertical, 8)
                     .listRowBackground(Ink.group)

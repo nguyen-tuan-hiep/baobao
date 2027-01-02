@@ -161,7 +161,7 @@ struct MenuShell<Content: View>: View {
 
     private func settle(_ open: Bool, velocity: CGFloat = 0) {
         // It covered the bottom of the menu.
-        if open { hideKeyboard(); OpenRow.shared.id = nil } // and a swiped row is put back
+        if open { hideKeyboard() }
         isOpen = open
         mounted = true
         let target = open ? width : 0
@@ -382,19 +382,19 @@ private struct MenuPanel: View {
                 LearnedCard().padding(.top, 16)
                 VStack(spacing: 0) {
                     row("Explore", "A map of China", .explore, .explore)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Practice", "Games with your words", .practice, .practice)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Radicals", "Parts of characters", .radicals, .radicals)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Pronunciation", "Tones and pinyin", .speaker, .pronunciation)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Saved", "Words you saved", .bookmark, .saved)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Stats", "Study time and progress", .chart, .stats)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Achievements", "Badges you have earned", .trophy, .achievements)
-                    Divider().overlay(Ink.separator).padding(.leading, 64).padding(.trailing, 2)
+                    RowLine().padding(.leading, 64).padding(.trailing, 2)
                     row("Settings", "Goal, reviews, speech", .gear, .settings)
                 }
                 .glassCard()

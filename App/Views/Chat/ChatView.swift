@@ -102,13 +102,14 @@ struct ChatView: View {
                     row(chat)
                         .padding(.horizontal, 16).padding(.vertical, 6)
                         .background(RaisedRow(picked: selecting && picked.contains(chat.id)))
+                        // Lifted in its own shape: in the system's, its corners showed until the lift ended.
+                        .contentShape(.contextMenuPreview, RaisedRow.shape)
                         .contextMenu {
-                            Button(role: .destructive) { confirmDelete(chat) } label: { Label("Delete", menuGlyph: "trash") }
+                            Button(role: .destructive) { confirmDelete(chat) } label: { Label("Delete", menuGlyph: "trash", color: Palette.cherry) }
                         }
-                        .rowSwipe(!selecting, [.delete { confirmDelete(chat) }])
                 }
                 if !chats.isEmpty && !selecting {
-                    Text("Swipe a chat left to delete it, or tap Select to delete several.").font(.ui(.footnote)).foregroundStyle(Ink.secondary)
+                    Text("Hold a chat to delete it, or tap Select to delete several.").font(.ui(.footnote)).foregroundStyle(Ink.secondary)
                         .padding(.horizontal, 16).padding(.top, 4)
                 }
             }
@@ -117,7 +118,7 @@ struct ChatView: View {
         .background(Ink.paper)
         .scrollDismissesKeyboard(.immediately)
         // Over the list, not an inset: the starters opening and closing then never relay the list out under the glass.
-        .contentMargins(.bottom, 80, for: .scrollContent)
+        .contentMargins(.bottom, 120, for: .scrollContent)
         .sensoryFeedback(.selection, trigger: picked)
         .eventSky()
         .overlay(alignment: .bottom) {
@@ -182,11 +183,9 @@ struct ChatView: View {
                 if let template { filling(template) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Room for the controls (76) and a gap.
-            .padding(.leading, 6).padding(.vertical, 6).padding(.trailing, 84)
+            .padding(6)
         }
-        // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
-        .overlay(alignment: .bottomTrailing) { controls }
+        .withBar { controls }
         .askGlass()
         // A tap on the glass around the field types in it, or in the template's first empty blank.
         .onTapGesture {
@@ -523,23 +522,23 @@ struct ChatThread: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
-                TextField("Ask \(mascot.name)…", text: $draft, axis: .vertical)
-                    .font(.ui(.body, .semibold)).lineLimit(1...5)
-                    .focused($typing)
-                if !draft.isEmpty {
-                    Button { draft = ""; typing = true } label: { Glyph("clear", size: 20) }
-                        .buttonStyle(.press).accessibilityLabel("Clear")
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        TextField("Ask \(mascot.name)…", text: $draft, axis: .vertical)
+            .font(.ui(.body, .semibold)).lineLimit(1...5)
+            .focused($typing)
+            .padding(6)
+            .withBar {
+                HStack(spacing: 4) {
+                    if !draft.isEmpty {
+                        Button { draft = ""; typing = true } label: { Glyph("clear", size: 22).frame(width: 36, height: 36).contentShape(.rect) }
+                            .buttonStyle(.press).accessibilityLabel("Clear")
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                    // While Baobao answers, the send button stops the answer instead.
+                    SendButton(ready: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, stops: asking) {
+                        if asking { work?.cancel() } else { send(draft) }
+                    }
                 }
             }
-            .padding(.leading, 6).padding(.vertical, 6)
-            // While Baobao answers, the send button stops the answer instead.
-            SendButton(ready: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, stops: asking) {
-                if asking { work?.cancel() } else { send(draft) }
-            }
-        }
         .askGlass()
         // The glass too, which a long question sent shrinks.
         .animation(.snappy(duration: 0.22), value: draft.isEmpty)
@@ -702,7 +701,7 @@ struct Bubble: View, Equatable {
             }
             Text(rich(s.note)).font(.ui(.subheadline, .semibold)).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(s.examples.enumerated()), id: \.offset) { _, e in
-                Divider().overlay(Ink.separator)
+                RowLine()
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Self.linked(e.tokens)).font(.han(20))
@@ -986,6 +985,17 @@ private struct SendButton: View {
 }
 
 private extension View {
+    /// A row under the field: the model and its thinking, then the box's buttons.
+    func withBar(@ViewBuilder _ buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            self
+            // Room for the buttons (76) and a gap. The row stays when there is no model to pick.
+            HStack { AIChoice(); Spacer(minLength: 0) }.frame(minHeight: 36).padding(.trailing, 84)
+        }
+        // Pinned to the box's corner, outside the stack that folds the starters, so the buttons never ride its layout.
+        .overlay(alignment: .bottomTrailing) { buttons() }
+    }
+
     /// The ask box's one glass, in the Chat tab and in each chat. Not interactive: a tap in the field would
     /// light the whole glass up just as the starters open it.
     func askGlass() -> some View {

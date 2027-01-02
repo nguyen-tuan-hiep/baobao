@@ -705,8 +705,7 @@ private struct Flashcard: View {
                         .onChange(of: typed.text) { _, t in if Pinyin.marked(t) != t { typed.text = Pinyin.marked(t) } }
                         .onSubmit { withAnimation(.smooth(duration: 0.35)) { flipped = true } }
                         .padding(.horizontal, 16).frame(minHeight: 48)
-                        .background(Ink.fill, in: .capsule)
-                        .overlay { Capsule().strokeBorder(focused ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
+                        .fieldBox(focused, in: .capsule, fill: Ink.fill)
                 }
             }
             .modifier(FaceVisibility(angle: flipped ? 180 : 0, back: false))

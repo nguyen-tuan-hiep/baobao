@@ -436,7 +436,7 @@ private struct ScoreView: View {
                         SectionTitle(text: "Look again").padding(.top, 20).popIn(6)
                         VStack(spacing: 0) {
                             ForEach(Array(result.missed.enumerated()), id: \.element.id) { i, w in
-                                if i > 0 { Divider().overlay(Ink.separator) }
+                                if i > 0 { RowLine() }
                                 Button { word = w } label: {
                                     HStack(spacing: 12) {
                                         Text(w.hanzi).font(.han(24)).lineLimit(1).minimumScaleFactor(0.6)

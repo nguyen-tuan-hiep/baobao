@@ -2,21 +2,24 @@ import SwiftUI
 
 /// Settings › AI › Gemini: the key, the model, and what has been used. Apple Intelligence is a row of its own in Settings.
 struct AISettingsView: View {
-    @Bindable private var ai = Gemini.shared
+    private var ai: Gemini { .shared }
     @State private var entering = false
     @State private var typed = ""
-    @State private var editingLimits = false
-    @State private var perDay = ""
-    @State private var perMinute = ""
+    /// The model whose limits are edited.
+    @State private var limited: Gemini.Model?
+    /// The short name being explained.
+    @State private var term: Term?
+    /// The days of use shown.
+    @State private var range = 1
     /// A key was just saved, and its models are still being tested.
     @State private var proving = false
     @State private var readyCard = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let today = ai.usage(days: 1)
         // Only models that answered, and only those the picker offers: tests of other models aren't use.
-        let today = ai.usage(days: 1).filter { $0.value.requests > 0 && Gemini.suits($0.key) }
-        let month = ai.usage(days: 30).filter { $0.value.requests > 0 && Gemini.suits($0.key) }
+        let spent = ai.usage(days: range).filter { $0.value.requests > 0 && Gemini.suits($0.key) }
         Form {
             Group {
                 Section {
@@ -48,48 +51,23 @@ struct AISettingsView: View {
                         } else if ai.models.isEmpty {
                             Button("Load Models", icon: .sync) { Task { await ai.loadModels() } }
                         } else {
-                            Picker(selection: $ai.model) {
-                                ForEach(ai.models) { Text($0.displayName ?? $0.id).tag($0.id) }
-                            } label: { Label("Model", icon: .sliders) }
+                            terms
+                            ForEach(ai.models) { limitRow($0, today: today[$0.id]?.requests ?? 0) }
                         }
-                    } header: { Text("Model") } footer: { Group {
+                    } header: { Text("Models") } footer: { Group {
                         if let error = ai.lastError { Text(error).foregroundStyle(.red) }
-                        else { Text("Only models that answered a test request from this key are listed: one request each, once a week. Lighter models (Flash-Lite) usually allow the most free requests a day.\(ai.model.isEmpty ? "" : " Now: \(ai.model).")") }
+                        else { Text("Only models that answered a test request from this key are listed: one request each, once a week. Lighter models (Flash-Lite) usually allow the most free requests a day. The limits are the free tier's: tap a model to change them.") }
                     }.font(.ui(.footnote)) }
                     .task { if ai.models.isEmpty || ai.stale { await ai.loadModels() } }
-
-                    if !ai.model.isEmpty {
-                        let used = today[ai.model]?.requests ?? 0, limit = ai.limit(ai.model)
-                        Section {
-                            meter("Today", used, limit?.perDay)
-                            meter("Last minute", ai.lastMinute, limit?.perMinute)
-                            Button(limit == nil ? "Set Limits" : "Edit Limits", icon: .sliders) {
-                                perDay = limit.map { String($0.perDay) } ?? ""; perMinute = limit.map { String($0.perMinute) } ?? ""
-                                editingLimits = true
-                            }
-                        } header: { Text("Free limit · \(ai.model)") } footer: { Group {
-                            if let limit {
-                                Text("\(max(0, limit.perDay - used)) requests left today; the count starts again at \(Gemini.resetTime). Google doesn't tell apps the limits, so they're set here: check them in AI Studio.")
-                            } else {
-                                Text("Google doesn't tell apps the limits. Copy this model's from AI Studio › Rate limit.")
-                            }
-                        }.font(.ui(.footnote)) }
-                    }
                 }
 
                 Section {
-                    if today.isEmpty { Text("No requests yet.").foregroundStyle(Ink.secondary) }
-                    ForEach(today.keys.sorted(), id: \.self) { usageRow($0, today[$0]!) }
-                } header: { Text("Today") } footer: { Group {
-                    Text("Google's day, which resets at \(Gemini.resetTime). Free limits are per model and per day; AI Studio shows yours.")
-                }.font(.ui(.footnote)) }
-
-                Section {
-                    if month.isEmpty { Text("No requests yet.").foregroundStyle(Ink.secondary) }
-                    ForEach(month.keys.sorted(), id: \.self) { usageRow($0, month[$0]!) }
+                    Segmented(options: [(1, "Today"), (7, "7 days"), (30, "30 days")], selection: $range).listRowSeparator(.hidden, edges: .bottom)
+                    if spent.isEmpty { Text("No requests yet.").foregroundStyle(Ink.secondary) }
+                    ForEach(spent.keys.sorted(), id: \.self) { usageRow($0, spent[$0]!) }
                     Link(destination: URL(string: "https://aistudio.google.com/rate-limit")!) { Label("Limits in AI Studio", icon: .chart) }
-                } header: { Text("Last 30 days") } footer: { Group {
-                    Text("Counted on this device from Gemini's own token counts, and kept for 31 days.")
+                } header: { Text("Usage") } footer: { Group {
+                    Text("Counted on this device from Gemini's own token counts, and kept for 31 days. A day is Google's, which resets at \(Gemini.resetTime).")
                 }.font(.ui(.footnote)) }
             }
             .font(.ui(.body, .bold))
@@ -120,27 +98,71 @@ struct AISettingsView: View {
                 if !key.isEmpty { ai.models = []; proving = true; ai.key = key; Task { await ai.loadModels() } }
             }
         } message: { Text("From Google AI Studio › Get API key.") }
-        .alert("Free Limit", isPresented: $editingLimits) {
-            TextField("Requests a day", text: $perDay).keyboardType(.numberPad)
-            TextField("Requests a minute", text: $perMinute).keyboardType(.numberPad)
-            Button("Cancel", role: .cancel) {}
-            Button("Use Default") { ai.setLimit(nil, for: ai.model) }
-            Button("Save") {
-                if let d = Int(perDay), let m = Int(perMinute), d > 0, m > 0 { ai.setLimit(.init(perDay: d, perMinute: m), for: ai.model) }
+        .sheet(item: $limited) { LimitSheet(model: $0) }
+    }
+
+    /// AI Studio's short names for the limits, explained when tapped.
+    private enum Term: String, CaseIterable {
+        case rpm = "RPM", tpm = "TPM", rpd = "RPD"
+        var width: CGFloat { switch self { case .rpm: 42; case .tpm: 62; case .rpd: 64 } }
+        var meaning: String {
+            switch self {
+            case .rpm: "Requests per minute: used in the last minute / the most allowed."
+            case .tpm: "Tokens per minute: input tokens (the text sent to the model) in the last minute / the most allowed."
+            case .rpd: "Requests per day: used today / the most allowed. It starts again at \(Gemini.resetTime)."
             }
-        } message: { Text("As AI Studio › Rate limit shows them for \(ai.model): RPD and RPM.") }
+        }
+        /// "14.4K", as AI Studio writes it.
+        static func short(_ n: Int) -> String { n.formatted(.number.notation(.compactName).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US"))) }
+    }
+
+    /// The table's head; a tapped name is explained under it.
+    private var terms: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text("Model").frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(Term.allCases, id: \.self) { t in
+                    Button { withAnimation(.snappy) { term = term == t ? nil : t } } label: {
+                        Text(t.rawValue).underline(pattern: .dot).foregroundStyle(term == t ? Palette.accentInk : Ink.secondary)
+                            .frame(width: t.width, alignment: .leading).frame(minHeight: 32).contentShape(.rect)
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityHint("Explains it")
+                }
+            }
+            .font(.ui(.footnote, .bold))
+            if let term { Text(term.meaning).font(.ui(.footnote, .semibold)) }
+        }
+        .foregroundStyle(Ink.secondary)
+    }
+
+    /// A model's use against its free limits, as AI Studio › Rate limit; a tap edits them.
+    private func limitRow(_ m: Gemini.Model, today: Int) -> some View {
+        let limit = ai.limit(m.id), minute = ai.lastMinute(m.id)
+        return Button { limited = m } label: {
+            HStack(spacing: 10) {
+                Text(m.displayName ?? m.id).font(.ui(.subheadline, .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                meter(.rpm, minute.requests, limit?.perMinute)
+                meter(.tpm, minute.input, Gemini.tokenLimit(m.id))
+                meter(.rpd, today, limit?.perDay)
+            }
+            .contentShape(.rect)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Edits its limits")
     }
 
     /// Used against the limit, with a bar that turns red when it's reached.
-    private func meter(_ label: String, _ used: Int, _ limit: Int?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LabeledContent(label) { Text(limit.map { "\(used) / \($0)" } ?? "\(used)") }
-            if let limit {
-                ProgressBar(value: min(1, Double(used) / Double(max(limit, 1))),
-                            fill: AnyShapeStyle(Color(hex: used >= limit ? Palette.cherry : Palette.accent)), height: 10)
-            }
+    private func meter(_ term: Term, _ used: Int, _ most: Int?) -> some View {
+        let full = used >= most ?? .max
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("\(Term.short(used)) / \(most.map(Term.short) ?? "–")").font(.ui(.caption, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(full ? .red : Ink.secondary)
+                .accessibilityLabel("\(term.rawValue) \(used) of \(most.map(String.init) ?? "unknown")")
+            ProgressBar(value: min(1, Double(used) / Double(max(most ?? 1, 1))), fill: AnyShapeStyle(Color(hex: full ? Palette.cherry : Palette.accent)), height: 6)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .frame(width: term.width, alignment: .leading)
     }
 
     private func usageRow(_ model: String, _ u: Gemini.Usage) -> some View {
@@ -155,6 +177,165 @@ struct AISettingsView: View {
                 .font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The model that answers and how much it thinks first, picked together where AI is asked: one choice for the whole app.
+struct AIChoice: View {
+    @State private var open = false
+    private var ai: Gemini { .shared }
+    var body: some View {
+        if !ai.usesOnDevice, ai.key != nil, !ai.models.isEmpty {
+            Button { open = true } label: {
+                HStack(spacing: 6) {
+                    Text(ai.models.first { $0.id == ai.model }?.displayName ?? ai.model).lineLimit(1)
+                    if !Gemini.levels(ai.model).isEmpty { Text("· \(AIPanel.name(ai.level))").fixedSize() }
+                    Glyph("chevronDown", size: 11)
+                }
+                .font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(Ink.fill, in: .capsule).contentShape(.rect)
+            }
+            .buttonStyle(.press)
+            .accessibilityHint("Picks the model and its thinking")
+            .popover(isPresented: $open) { AIPanel() }
+        }
+    }
+}
+
+/// The models, and the slider of how much the picked one thinks: Google's own default first, then from least to most.
+private struct AIPanel: View {
+    private var ai: Gemini { .shared }
+    static func name(_ level: String) -> String { level.isEmpty ? "Auto" : level.capitalized }
+
+    var body: some View {
+        let levels = [""] + Gemini.levels(ai.model)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(ai.models) { m in
+                        Button { ai.model = m.id } label: {
+                            HStack(spacing: 12) {
+                                PickMark(on: m.id == ai.model, size: 22)
+                                Text(m.displayName ?? m.id).font(.ui(.subheadline, .bold)).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.press)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(m.id == ai.model ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 8)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            thinking(levels)
+        }
+        .foregroundStyle(Ink.label)
+        .frame(width: 330)
+        .presentationBackground(Ink.paper)
+        .presentationCompactAdaptation(.popover)
+    }
+
+    @ViewBuilder private func thinking(_ levels: [String]) -> some View {
+        RowLine().padding(.vertical, 4)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Thinking").font(.ui(.footnote, .bold)).foregroundStyle(Ink.secondary)
+            if levels.count > 1 {
+                Stops(index: Binding { levels.firstIndex(of: ai.level) ?? 0 } set: { ai.level = levels[$0] },
+                      labels: levels.map(Self.name), name: "Thinking", value: Self.name(ai.level), small: true)
+            } else {
+                Text("This model has no thinking levels.").font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.tertiary)
+            }
+        }
+        // As tall without a slider, so the models don't move under the finger.
+        .frame(maxWidth: .infinity, minHeight: 80, alignment: .topLeading)
+        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
+    }
+}
+
+/// A model's limits, as typed. Equal to the free tier's, they aren't kept, so they follow it.
+private struct LimitSheet: View {
+    let model: Gemini.Model
+    @State private var minute: String
+    @State private var day: String
+    @State private var height: CGFloat = 345
+    @State private var home: CGFloat = 0
+    @FocusState private var typing: String?
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: Gemini.Model) {
+        self.model = model
+        let now = Gemini.shared.limit(model.id)
+        _minute = State(initialValue: now.map { String($0.perMinute) } ?? "")
+        _day = State(initialValue: now.map { String($0.perDay) } ?? "")
+    }
+
+    private var typed: Gemini.Limit? {
+        guard let m = Int(minute), let d = Int(day), m > 0, d > 0 else { return nil }
+        return .init(perDay: d, perMinute: m)
+    }
+
+    var body: some View {
+        let free = Gemini.freeLimit(model.id)
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Text(model.displayName ?? model.id).font(.display(22, .black, relativeTo: .title3))
+                Text("Match AI Studio › Rate limit. This only changes what Baobao shows, not how much Google allows.")
+                    .font(.ui(.subheadline, .semibold)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            VStack(spacing: 0) {
+                field("RPM", "Requests per minute", $minute)
+                RowLine()
+                field("RPD", "Requests per day", $day)
+            }
+            .padding(.horizontal, 16).background(Ink.group, in: .rect(cornerRadius: 22, style: .continuous))
+            if let free {
+                HStack {
+                    Text("Free tier: \(free.perMinute) RPM, \(free.perDay.formatted()) RPD").foregroundStyle(Ink.secondary)
+                    Spacer()
+                    if typed != free {
+                        Button("Reset") { minute = String(free.perMinute); day = String(free.perDay) }.foregroundStyle(Palette.accentInk).buttonStyle(.press)
+                    }
+                }
+                .font(.ui(.footnote, .bold)).padding(.horizontal, 16)
+            }
+            HStack(alignment: .bottom, spacing: 12) {
+                Button { dismiss() } label: { Text("Cancel").font(.ui(.callout, .bold)).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(SoftStyle(radius: 16))
+                Button("Save") { Gemini.shared.setLimit(typed == free ? nil : typed, for: model.id); dismiss() }
+                    .buttonStyle(.inkPillFull).disabled(typed == nil).opacity(typed == nil ? 0.5 : 1)
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 20)
+        .fixedSize(horizontal: false, vertical: true)
+        // The sheet is as tall as what is in it, down to the screen's edge.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(.container, edges: .bottom)
+        // The system adds the home indicator's room to a detent's height.
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { home = $0 }
+        .foregroundStyle(Ink.label)
+        .presentationDetents([.height(height - home)])
+        .presentationBackground(Ink.paper)
+    }
+
+    private func field(_ name: String, _ hint: String, _ value: Binding<String>) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.ui(.body, .bold))
+                Text(hint).font(.ui(.footnote, .semibold)).foregroundStyle(Ink.secondary)
+            }
+            .accessibilityHidden(true)
+            Spacer()
+            TextField("0", text: value).keyboardType(.numberPad).multilineTextAlignment(.trailing).font(.ui(.body, .bold)).monospacedDigit()
+                .focused($typing, equals: name)
+                .padding(.horizontal, 12).frame(width: 112, height: 40)
+                .fieldBox(typing == name, in: .rect(cornerRadius: 12, style: .continuous))
+                .accessibilityLabel(hint)
+        }
+        .frame(minHeight: 60)
     }
 }
 
@@ -200,6 +381,7 @@ struct WordAI: View {
                     AITools(inset: 0) { AILink("Ask Again", icon: .sync) { ask() } }.padding(.vertical, -8).offset(y: -2)
                 }
             }
+            AIChoice()
             VStack(alignment: .leading, spacing: 14) {
                 if asking && answer == nil { Loading(size: 40).frame(maxWidth: .infinity) }
                 if let answer { content(answer) }
@@ -380,6 +562,7 @@ struct LessonPassage: View {
                         }
                     }
                 }
+                AIChoice()
                 VStack(alignment: .leading, spacing: 14) {
                     if asking && passage == nil { Loading(size: 40).frame(maxWidth: .infinity) }
                     if let passage {

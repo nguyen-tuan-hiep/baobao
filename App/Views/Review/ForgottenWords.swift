@@ -25,7 +25,7 @@ struct ForgottenView: View {
                     Button { playing = true } label: { Text("Practice") }.buttonStyle(.inkPillFull)
                     LazyVStack(spacing: 0) {
                         ForEach(Array(all.enumerated()), id: \.element.wordId) { i, card in
-                            if i > 0 { Divider().overlay(Ink.separator).padding(.leading, 84).padding(.trailing, 2) }
+                            if i > 0 { RowLine().padding(.leading, 84).padding(.trailing, 2) }
                             ForgottenRow(card: card, open: $open).padding(.horizontal, 14).padding(.vertical, 10)
                         }
                     }

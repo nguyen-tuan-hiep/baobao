@@ -125,42 +125,46 @@ private struct DoneButton: View {
 }
 
 /// A discrete slider: a dot per stop, the track filled up to a raised knob, a label under each stop. Tap or drag.
-private struct Stops: View {
+struct Stops: View {
     @Binding var index: Int
     let labels: [String?]
     let name: String
     let value: String
+    /// For a menu.
+    var small = false
     @GestureState private var held = false
 
     var body: some View {
+        // The track's height and middle, and the knob's size.
+        let track: CGFloat = small ? 12 : 24, mid: CGFloat = small ? 18 : 24, knob: CGFloat = small ? 26 : 44
         GeometryReader { geo in
-            let inset: CGFloat = 22, w = geo.size.width - 2 * inset, last = max(labels.count - 1, 1)
+            let inset: CGFloat = small ? 16 : 22, w = geo.size.width - 2 * inset, last = max(labels.count - 1, 1)
             let x = { (i: Int) in inset + w * CGFloat(i) / CGFloat(last) }
-            let color = Color(hex: Palette.accent), filled = x(index) - inset + 24
+            let color = Color(hex: Palette.accent), filled = x(index) - inset + track
             ZStack {
-                Capsule().fill(Ink.fill).frame(width: w + 24, height: 24).position(x: inset + w / 2, y: 24)
+                Capsule().fill(Ink.fill).frame(width: w + track, height: track).position(x: inset + w / 2, y: mid)
                 // The glossy streak of the app's progress bars.
                 Capsule().fill(color)
-                    .overlay(alignment: .top) { Capsule().fill(.white.opacity(0.35)).frame(height: 5).padding(.horizontal, 12).padding(.top, 4) }
-                    .frame(width: filled, height: 24).position(x: (inset + x(index)) / 2, y: 24)
+                    .overlay(alignment: .top) { Capsule().fill(.white.opacity(0.35)).frame(height: small ? 3 : 5).padding(.horizontal, track / 2).padding(.top, small ? 2 : 4) }
+                    .frame(width: filled, height: track).position(x: (inset + x(index)) / 2, y: mid)
                 ForEach(labels.indices, id: \.self) { i in
-                    Circle().fill(i <= index ? .white.opacity(0.9) : Ink.tertiary.opacity(0.6)).frame(width: 8, height: 8).position(x: x(i), y: 24)
+                    Circle().fill(i <= index ? .white.opacity(0.9) : Ink.tertiary.opacity(0.6)).frame(width: small ? 4 : 8, height: small ? 4 : 8).position(x: x(i), y: mid)
                     if let l = labels[i] {
-                        Text(l).font(.ui(.footnote, i == index ? .black : .bold))
+                        Text(l).font(.ui(small ? .caption : .footnote, i == index ? .black : .bold))
                             .foregroundStyle(i == index ? Ink.label : Ink.tertiary).fixedSize()
-                            .position(x: x(i), y: 68)
+                            .position(x: x(i), y: small ? 46 : 68)
                     }
                 }
                 // A round key like the app's buttons: a face over its darker edge, sinking onto it while held.
                 Circle().fill(Palette.edge(Palette.accent))
                     .overlay {
-                        Circle().fill(color).overlay { Circle().fill(.white).frame(width: 18, height: 18) }
-                            .offset(y: held ? -1 : -4)
+                        Circle().fill(color).overlay { Circle().fill(.white).frame(width: small ? 10 : 18, height: small ? 10 : 18) }
+                            .offset(y: held ? -1 : small ? -2 : -4)
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(width: knob, height: knob)
                     // Moved as one piece: letting go restarts the face's own move without the bounce, baring the edge beneath it.
                     .geometryGroup()
-                    .position(x: x(index), y: 26)
+                    .position(x: x(index), y: small ? mid + 1 : 26)
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).updating($held) { _, h, _ in h = true }.onChanged { g in
@@ -169,7 +173,7 @@ private struct Stops: View {
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: index)
             .animation(.snappy(duration: 0.12), value: held)
         }
-        .frame(height: 82)
+        .frame(height: small ? 56 : 82)
         .sensoryFeedback(.selection, trigger: index)
         .accessibilityElement()
         .accessibilityLabel(name)

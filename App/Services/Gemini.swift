@@ -93,14 +93,31 @@ import Observation
     private static let limitsKey = "geminiLimits"
     private var limits: [String: Limit] = (UserDefaults.standard.data(forKey: Gemini.limitsKey)).flatMap { try? JSONDecoder().decode([String: Limit].self, from: $0) } ?? [:]
     /// shortcut: Flash-Lite's 15 a minute and 500 a day are what guides report for the free tier, not Google; edit if AI Studio differs.
-    /// What a 429 taught, else the free tier: Flash-Lite 500 a day; Gemma 4 14,400 a day, 30 a minute (AI Studio, Dec 2026).
-    func limit(_ model: String) -> Limit? {
-        limits[model] ?? (model.contains("flash-lite") ? Limit(perDay: 500, perMinute: 15)
-            : model.hasPrefix("gemma") ? Limit(perDay: 14_400, perMinute: 30) : nil)
+    /// The free tier: Flash-Lite 500 a day; Gemma 4 14,400 a day, 30 a minute; other Flash 20 a day, 5 a minute (AI Studio, Jan 2027).
+    static func freeLimit(_ model: String) -> Limit? {
+        model.contains("flash-lite") ? Limit(perDay: 500, perMinute: 15)
+            : model.hasPrefix("gemma") ? Limit(perDay: 14_400, perMinute: 30)
+            : model.contains("flash") ? Limit(perDay: 20, perMinute: 5) : nil
     }
+    /// What a 429 taught or was typed in, else the free tier's.
+    func limit(_ model: String) -> Limit? { limits[model] ?? Self.freeLimit(model) }
+    /// Input tokens a minute on the free tier (AI Studio, Jan 2027).
+    static func tokenLimit(_ model: String) -> Int { model.hasPrefix("gemma") ? 16_000 : 250_000 }
     func setLimit(_ limit: Limit?, for model: String) {
         limits[model] = limit
         Self.d.set(try? JSONEncoder().encode(limits), forKey: Self.limitsKey)
+    }
+    private static let thinkingKey = "geminiThinking"
+    private var thinking = (UserDefaults.standard.dictionary(forKey: Gemini.thinkingKey) as? [String: String]) ?? [:]
+    /// How much `model` can be told to think before it answers; none for Gemma and Gemini 2, which refuse a level (Google's docs, Jan 2027).
+    nonisolated static func levels(_ model: String) -> [String] {
+        guard model.hasPrefix("gemini"), !model.hasPrefix("gemini-2") else { return [] }
+        return (model.contains("flash-lite") || model.hasPrefix("gemini-3-flash") ? ["minimal"] : []) + ["low", "medium", "high"]
+    }
+    /// The level picked for the model in use; "" leaves it to Google's default.
+    var level: String {
+        get { thinking[model].flatMap { Self.levels(model).contains($0) ? $0 : nil } ?? "" }
+        set { thinking[model] = newValue; Self.d.set(thinking, forKey: Self.thinkingKey) }
     }
     private static let plainKey = "geminiPlainModels"
     private var plainModels = Set(UserDefaults.standard.stringArray(forKey: Gemini.plainKey) ?? [])
@@ -177,10 +194,6 @@ import Observation
         return try? JSONDecoder().decode(T.self, from: data)
     }
 
-    /// Requests sent in the last minute, for the per-minute limit. Not kept: a minute passes before a relaunch matters.
-    private var sent: [Date] = []
-    var lastMinute: Int { sent.filter { $0 > Date.now.addingTimeInterval(-60) }.count }
-
     private init() {
         key = Sync.stored(Self.keyService)
         model = Self.d.string(forKey: Self.modelKey) ?? ""
@@ -213,7 +226,14 @@ import Observation
         return out
     }
 
+    /// For the limits a minute. Not kept: a minute passes before a relaunch matters.
+    private var recent: [(at: Date, model: String, use: Usage)] = []
+    func lastMinute(_ model: String) -> Usage {
+        recent.filter { $0.model == model && $0.at > .now.addingTimeInterval(-60) }.reduce(Usage()) { $0 + $1.use }
+    }
+
     private func record(_ u: Usage, model: String) {
+        recent = recent.filter { $0.at > .now.addingTimeInterval(-60) } + [(.now, model, u)]
         let today = Self.day()
         usage["\(today) \(model)", default: Usage()] = usage["\(today) \(model)", default: Usage()] + u
         // Kept for 31 days: enough for the month shown.
@@ -393,6 +413,7 @@ import Observation
     /// Asks the chosen model about a word, keeps the answer and counts what it used.
     /// `partial` gets the answer as it is written.
     func explain(_ word: Word, level: String?, partial: @escaping (Answer) -> Void = { _ in }) async throws -> Answer {
+        let by = usesOnDevice ? OnDevice.name : model // it may be changed while this one answers
         let prompt = "Word: \(word.hanzi) (\(word.pinyin))\(level.map { ", \($0)" } ?? ""). Course meaning: \(word.meaning)."
         // The small on-device model keeps to the fixed shape: it can't hold all the blocks' rules.
         var answer: Answer
@@ -402,7 +423,7 @@ import Observation
             let text = try await send([(true, prompt + Self.depthNote)], instructions: instructions, schema: nil) { partial(written($0)) }
             answer = written(text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        answer.model = usesOnDevice ? OnDevice.name : model; answer.date = .now
+        answer.model = by; answer.date = .now
         Self.keep(answer, as: word.id)
         return answer
     }
@@ -453,13 +474,14 @@ import Observation
 
     /// A dialogue built on one lesson's words, kept until asked again.
     func passage(_ lesson: Lesson, book: String, partial: @escaping (Passage) -> Void = { _ in }) async throws -> Passage {
+        let by = usesOnDevice ? OnDevice.name : model // it may be changed while this one answers
         let words = lesson.words.map { "\($0.hanzi) (\($0.pinyin)): \($0.meaning)" }.joined(separator: "\n")
         let names = lesson.properNouns.map { "\($0.hanzi) (\($0.meaning))" }.joined(separator: ", ")
         let prompt = "\(book), lesson \(lesson.number): \(lesson.title)\nNew words:\n\(words)" + (names.isEmpty ? "" : "\nProper nouns: \(names)")
         var passage: Passage = usesOnDevice ? try await OnDevice.passage(prompt, partial: partial)
             : try await generate(prompt, instructions: Self.passageInstructions, schema: Self.passageSchema,
                                  blank: ["title": "", "lines": []], partial: partial)
-        passage.model = usesOnDevice ? OnDevice.name : model; passage.date = .now
+        passage.model = by; passage.date = .now
         Self.keep(passage, as: "lesson " + lesson.id)
         return passage
     }
@@ -489,6 +511,7 @@ import Observation
         let plain = plainModels.contains(model)
         var contents: [[String: Any]] = turns.map { ["role": $0.user ? "user" : "model", "parts": [["text": $0.text]]] }
         var config: [String: Any] = ["maxOutputTokens": maxTokens]
+        if !level.isEmpty { config["thinkingConfig"] = ["thinkingLevel": level] }
         var body: [String: Any] = [:]
         if plain {
             var lead = instructions
@@ -504,7 +527,6 @@ import Observation
         body["contents"] = contents
         body["generationConfig"] = config
         do {
-            sent = sent.filter { $0 > Date.now.addingTimeInterval(-60) } + [.now]
             var (text, used, finish) = try await Self.streamed(request("models/\(model):streamGenerateContent?alt=sse", body: Data(Self.ordered(body).utf8)), progress)
             record(used, model: model)
             // Google now and then closes a stream before its last event: once, ask again by itself before showing an error.
@@ -521,7 +543,7 @@ import Observation
             return text
         } catch {
             // "Developer instruction is not enabled for this model", or JSON mode: ask again the plain way, and remember.
-            if case Failure.http(400, let message) = error, !plain, message.contains("not enabled") || message.contains("not supported") {
+            if case Failure.http(400, let message) = error, !plain, message.contains("not enabled") || (message.contains("not supported") && !message.contains("Thinking")) {
                 record(Usage(errors: 1), model: model)
                 plainModels.insert(model)
                 Self.d.set(Array(plainModels), forKey: Self.plainKey)
@@ -577,7 +599,7 @@ import Observation
     nonisolated static func closes(_ error: Error) -> Bool {
         switch error {
         case Failure.http(404, _), Failure.http(403, _): true
-        case Failure.http(_, let m): m.contains("no longer available") || m.contains("is not found") || m.contains("not supported")
+        case Failure.http(_, let m): m.contains("no longer available") || m.contains("is not found") || (m.contains("not supported") && !m.contains("Thinking"))
         case Failure.quota(let q?): q.limit == 0
         default: false
         }
@@ -1115,6 +1137,8 @@ import Observation
         let built = buildContext(from: [long, Message(fromUser: true, text: "了?", kind: .usage), long], currentQuestion: "在?", maxTokens: 200)
         assert(built.map(\.user) == [true, false, true] && built[0].text.contains("usage") && built[1].text.count == 100
                && built[2].text == "在?", "Chat context")
+        assert(levels("gemini-3.8-flash") == ["low", "medium", "high"] && levels("gemini-3.5-flash-lite").first == "minimal" && levels("gemma-4-26b-a4b-it").isEmpty, "Gemini thinking levels")
+        assert(!closes(Failure.http(400, "Thinking level is not supported for this model.")), "Gemini refused level keeps the model")
         assert(closed(#"{"answer":"Xin ch"#) == #"{"answer":"Xin ch"}"#, "Gemini stream: open string")
         assert(closed(#"{"ans"#) == #"{"ans":null}"#, "Gemini stream: key with no value")
         assert(closed(#"{"a":"x","lines":[{"s":"1"},{"s":"#) == #"{"a":"x","lines":[{"s":"1"}]}"#, "Gemini stream: half an item left out")

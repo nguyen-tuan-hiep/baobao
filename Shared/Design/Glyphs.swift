@@ -11,13 +11,13 @@ struct Glyph: View {
         Self.image(name, size: side.rounded()).frame(width: side, height: side).accessibilityHidden(true)
     }
 
-    /// As a bare picture, for menus and swipe buttons, which take nothing else. `white` for swipe buttons, which leave it uncoloured.
-    @MainActor static func image(_ name: String, size: CGFloat, white: Bool = false) -> Image {
-        Drawn.image("glyph-\(name)\(white)", size: size, template: !white) { c, s in
+    /// As a bare picture, for menus, which take nothing else. Without a `color` it takes the text's.
+    @MainActor static func image(_ name: String, size: CGFloat, color: UInt32? = nil) -> Image {
+        Drawn.image("glyph-\(name)\(color ?? 0)", size: size, template: color == nil) { c, s in
             // Its own layer, so the cuts go through the mark and not through what is under it.
             c.drawLayer { l in
                 l.scaleBy(x: s.width / 48, y: s.height / 48)
-                for p in all[name] ?? [] { p.paint(l, white ? 0xffffff : 0) }
+                for p in all[name] ?? [] { p.paint(l, color ?? 0) }
             }
         }
     }
@@ -155,5 +155,5 @@ extension Label where Title == Text, Icon == Glyph {
 }
 extension Label where Title == Text, Icon == Image {
     /// For menus, which show only bare pictures.
-    @MainActor init(_ title: String, menuGlyph: String) { self.init { Text(title) } icon: { Glyph.image(menuGlyph, size: 20) } }
+    @MainActor init(_ title: String, menuGlyph: String, color: UInt32? = nil) { self.init { Text(title) } icon: { Glyph.image(menuGlyph, size: 20, color: color) } }
 }

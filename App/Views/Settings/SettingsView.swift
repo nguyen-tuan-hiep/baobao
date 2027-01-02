@@ -338,7 +338,7 @@ struct SettingsView: View {
         case .goal:
             ValueSheet("Daily goal", icon: .target, selection: $goal, values: [5, 10, 15, 20, 30, 45, 60], text: { "\($0) min" }) { "\($0)" }
         case .retention:
-            ValueSheet("Desired retention", icon: .brain, selection: $retention, values: [0.8, 0.85, 0.9, 0.95, 0.99], text: Self.percent,
+            ValueSheet("Desired retention", icon: .brain, selection: $retention, values: [0.8, 0.85, 0.9, 0.95, 0.97, 0.99], text: Self.percent,
                        note: { _ in retentionNote }) { Self.percent($0) }
         case .newPerDay:
             ValueSheet("New words a day", icon: .cards, selection: $newPerDay, values: [5, 10, 15, 20, 30], text: { "\($0)" }, stepper: true) { "\($0)" }
@@ -360,7 +360,7 @@ struct SettingsView: View {
     private static func speed(_ rate: Double) -> String { (rate / 0.5).formatted(.number.precision(.fractionLength(1))) + "×" }
 
     private var retentionNote: String {
-        retention > 0.97 ? "Very high retention can increase the review workload sharply."
+        retention >= 0.97 ? "Very high retention can increase the review workload sharply."
             : retention < 0.85 ? "Fewer reviews, but you are more likely to forget cards between sessions."
             : "Higher retention means shorter intervals and more reviews."
     }

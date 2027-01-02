@@ -35,7 +35,7 @@ struct SearchView: View {
                             ForEach(hits, id: \.word.id) { hit in
                                 Button { open = hit.word } label: { HitRow(word: hit.word, level: hit.book.level, name: hit.book.name, lesson: hit.lesson.number) }
                                     .buttonStyle(.press)
-                                if hit.word.id != hits.last?.word.id { Divider().padding(.leading, 86).padding(.trailing, 2) }
+                                if hit.word.id != hits.last?.word.id { RowLine().padding(.leading, 86).padding(.trailing, 2) }
                             }
                         }
                         .glassCard(radius: 26)
@@ -194,10 +194,7 @@ struct SearchField: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                shape.fill(Ink.card).overlay { shape.strokeBorder(on ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) }
-            }
+            .fieldBox(on, in: .rect(cornerRadius: 18, style: .continuous))
             .contentShape(.rect)
             .onTapGesture { focused.wrappedValue = true }
 

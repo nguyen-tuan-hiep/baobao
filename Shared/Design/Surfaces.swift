@@ -32,6 +32,11 @@ struct GlassCard: ViewModifier {
 
 extension View {
     func glassCard(radius: CGFloat = 28, tint: UInt32? = nil) -> some View { modifier(GlassCard(radius: radius, tint: tint)) }
+
+    /// The box around a text field: its edge turns blue while it is typed in.
+    func fieldBox(_ typing: Bool, in shape: some InsettableShape, fill: Color = Ink.card) -> some View {
+        background { shape.fill(fill).overlay { shape.strokeBorder(typing ? Color(hex: Palette.accent) : Ink.cardEdge, lineWidth: 2.5) } }
+    }
 }
 
 /// A face standing on a darker edge, which it presses down into.
